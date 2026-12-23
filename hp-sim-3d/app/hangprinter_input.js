@@ -462,10 +462,9 @@ export class InputSystem {
     this.world.addComponent(jointE, new RenderableComponent('line', '#888888'));
 
     const pathE = this.world.createEntity();
-    this.world.addComponent(
-      pathE,
-      new CablePathComponent(this.world, [jointE], ['attachment', 'attachment'], [true, true], GRAB_SPRING_STIFFNESS * GRAB_REST_LENGTH)
-    );
+    const spring = new CablePathComponent(this.world, [jointE], ['attachment', 'attachment'], [true, true], GRAB_SPRING_STIFFNESS * GRAB_REST_LENGTH);
+    spring.touchesNothing = true;
+    this.world.addComponent(pathE, spring);
 
     this.grabSpring = { ptrE, jointE, pathE, ballE: closestBall };
     this.world.setResource('grabbedBall', closestBall);

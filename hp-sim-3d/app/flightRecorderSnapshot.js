@@ -110,26 +110,30 @@ export function cableTargetLengthDelta(world, path) {
 function collectCables(world, geometryDetail) {
   const gravity = world.getResource('gravity');
   const up = gravity?.lengthSq() > 1e-9 ? gravity.clone().normalize().scale(-1) : new Vector3(0, 0, 1);
+  const contacts = world.getResource('cableSolverBackend')?.lineContacts?.();
   return world.query([CablePathComponent]).map((id) => {
     const path = world.getComponent(id, CablePathComponent);
     const joints = path.jointEntities.map((jointId) => world.getComponent(jointId, CableJointComponent));
     const segments = joints.map((joint, index) => {
-      const geometricLength = joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world);
-      const subdivisions = geometryDetail === 'full' && joint.restLength > geometricLength + 1e-9 ? 16 : 1;
-      const positions = new Float64Array((subdivisions + 1) * 3);
-      if (geometryDetail === 'full') writeSlackCablePositions(positions, joint.attachmentPointA_world, joint.attachmentPointB_world, joint.restLength, up, subdivisions);
-      else {
-        positions.set(xyz(joint.attachmentPointA_world), 0);
-        positions.set(xyz(joint.attachmentPointB_world), 3);
+      const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
+      // Where the solver bends the span over something it touches
+      const bends = contacts?.get(path.jointEntities[index]) ?? [];
+      const corners = [a, ...Array.from({ length: bends.length / 3 }, (_, i) => new Vector3(...bends.slice(3 * i, 3 * i + 3))), b];
+      const geometricLength = corners.slice(1).reduce((sum, corner, i) => sum + corners[i].distanceTo(corner), 0);
+      let points = corners.map(xyz);
+      if (geometryDetail === 'full' && !bends.length && joint.restLength > geometricLength + 1e-9) {
+        const positions = new Float64Array(17 * 3);
+        writeSlackCablePositions(positions, a, b, joint.restLength, up, 16);
+        points = Array.from({ length: 17 }, (_, point) => Array.from(positions.subarray(point * 3, point * 3 + 3)));
       }
       const force = Math.max(0, joint.constraintForceMagnitude || 0, joint.transferredConstraintForceMagnitude || 0);
-      const direction = joint.attachmentPointB_world.clone().subtract(joint.attachmentPointA_world).normalize();
+      const direction = corners[1].clone().subtract(a).normalize();
       return {
         name: entityName(world, path.jointEntities[index]),
-        points: Array.from({ length: subdivisions + 1 }, (_, point) => Array.from(positions.subarray(point * 3, point * 3 + 3))),
+        points,
         rest_length: joint.restLength,
         geometric_length: geometricLength,
-        force_n: force, force_vector_n: xyz(direction.scale(force)), origin: xyz(joint.attachmentPointA_world),
+        force_n: force, force_vector_n: xyz(direction.scale(force)), origin: xyz(a),
       };
     });
     const guideLength = path.stored.slice(1, -1).reduce((sum, value) => sum + value, 0);

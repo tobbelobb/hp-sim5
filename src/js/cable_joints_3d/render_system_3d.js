@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import Vector3 from './vector3.js';
 import { buildPlaneBasis } from './geometry3.js';
 import { writeSlackCablePositions } from './cable_shape.js';
+import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
+import { LineSurfaces } from './line_surfaces.js';
+import { bedSize, linesTouch } from './print_bed.js';
 import { Stage3D } from './stage_3d.js';
 import { CableLineBatch } from './cable_lines_3d.js';
 import { DEFAULT_COLOR_THEME, resolveColorTheme } from './color_themes.js';
@@ -28,6 +31,15 @@ import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.j
 import { SpoolStateComponent, getSpoolLocalAxis } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 
 const EPSILON = 1e-9;
+
+// How far it is along a free span, bent or not.
+function spanLength({ attachmentPointA_world: a, attachmentPointB_world: b }, bends) {
+  if (!bends) return a.distanceTo(b);
+  const points = [a.x, a.y, a.z, ...bends, b.x, b.y, b.z];
+  let sum = 0;
+  for (let i = 3; i < points.length; i += 3) sum += Math.hypot(points[i] - points[i-3], points[i+1] - points[i-2], points[i+2] - points[i-1]);
+  return sum;
+}
 const ARC_SEGMENTS = 48;
 const JOINT_LINE_SEGMENTS = 24;
 const CABLE_LINE_WIDTH_PX = 1.6;
@@ -488,6 +500,7 @@ export class RenderSystem3D {
 
     this.stage = new Stage3D(this.scene, this.renderer);
     this._stageMovingMembers = new Set();
+    this.surfaces = new LineSurfaces();
     this.root = new THREE.Group();
     this.scene.add(this.root);
 
@@ -530,6 +543,8 @@ export class RenderSystem3D {
     this.cableLines = new CableLineBatch(this.root, { linewidth: CABLE_LINE_WIDTH_PX });
     this.cableLines.setResolution(width, height);
     this._lineScratch = new Float32Array((ARC_SEGMENTS + 1) * 3);
+    this._spanPoints = new Float32Array(MAX_DRAPE_POINTS * 3);
+    this._spanLengths = new Float32Array(MAX_DRAPE_POINTS);
     this.machineDetails = new MachineDetails3D(this.root, { collectEdges: collectRigidGroupEdges });
     this.colorThemeId = null;
     this._applyColorTheme(DEFAULT_COLOR_THEME);
@@ -1039,7 +1054,7 @@ export class RenderSystem3D {
     this.colorThemeId = themeId;
     const theme = resolveColorTheme(themeId);
     this.colorTheme = theme;
-    this.stage.setColors(this.workshop?.backdrop ?? theme.backdrop, theme.floor);
+    this.stage.setColors(this.workshop?.backdrop ?? theme.backdrop, theme.floor, theme.eyelet, theme.axesOpacity);
     const axisColors = this.axes.geometry.attributes.color;
     const color = new THREE.Color();
     theme.axes.forEach((hex, axis) => {
@@ -1182,6 +1197,11 @@ export class RenderSystem3D {
       if (!moving.has(entityId)) lowestZ = Math.min(lowestZ, (pos.z || 0.0) - pad);
     }
     this.stage.setLayout({ reach: maxAbs + MACHINE_EXTENT_MARGIN, floorZ: lowestZ - STAGE_FLOOR_CLEARANCE });
+    if (this.workshop) return;
+    // Lines that bend over the bed's edge in thin air would only confuse.
+    const bounds = this.referenceMetadata?.bounds;
+    this.surfaces.update(this.stage.floor.position.z, bounds);
+    this.stage.setBed(linesTouch(world) ? bedSize(bounds) : null);
   }
 
   _syncCircles(world) {
@@ -1246,11 +1266,18 @@ export class RenderSystem3D {
   }
 
   // The free span of a line as it is drawn: straight when taut, sagging when
-  // slack. Realistic also rests it on the bed and the floor. Writes xyz triples
-  // and returns the number of points, at most MAX_DRAPE_POINTS.
-  writeSpan(world, joint, positions) {
-    if (this.workshop) return this.workshop.writeSpan(joint, positions);
+  // slack. Realistic also rests it on the bed and the floor. So does Simple when
+  // the solver lets lines touch things. Writes xyz triples and returns the
+  // number of points, at most MAX_DRAPE_POINTS.
+  writeSpan(world, jointId, positions) {
+    const joint = world.getComponent(jointId, CableJointComponent);
+    const bends = world.getResource('cableSolverBackend')?.lineContacts?.().get(jointId);
+    if (this.workshop) return this.workshop.writeSpan(joint, bends, positions);
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
+    if (linesTouch(world)) {
+      const around = this.surfaces.around(joint, this._stageMovingMembers, this.surfaces.touch, bends);
+      return writeDrapedCable(positions, this._spanLengths, a, b, joint.restLength, around);
+    }
     const segments = a.distanceTo(b) > joint.restLength + 1e-6 ? 1 : JOINT_LINE_SEGMENTS;
     writeSlackCablePositions(positions, a, b, joint.restLength, getUpDirection(world), segments);
     return segments + 1;
@@ -1272,6 +1299,8 @@ export class RenderSystem3D {
     const lines = this.workshop?.lines ?? this.cableLines;
     const lineColor = (entityId, pathId) => pathId === this.highlightedPath ? HIGHLIGHT_COLOR : this.workshop ? WORKSHOP_LINE_COLOR : theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
     const upDirection = getUpDirection(world);
+    // Joint to the points where the solver bends its span over something
+    const bends = world.getResource('cableSolverBackend')?.lineContacts?.();
 
     const jointSpecs = [], arcSpecs = [], knotSpecs = [], forceSignSpecs = [];
 
@@ -1286,8 +1315,8 @@ export class RenderSystem3D {
         const jointId = path.jointEntities[index];
         const joint = world.getComponent(jointId, CableJointComponent);
         if (!joint) continue;
-        const taut = joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world) > joint.restLength + 1e-6;
-        const spec = { joint, color: taut || !highlightSlack ? lineColor(jointId, pathId) : theme.slack, taut };
+        const taut = spanLength(joint, bends?.get(jointId)) > joint.restLength + 1e-6;
+        const spec = { joint, jointId, straight: path.touchesNothing, color: taut || !highlightSlack ? lineColor(jointId, pathId) : theme.slack, taut };
         jointSpecs.push(spec);
         if (guideStarts) {
           spec.radiusOnLine = radiusOnLine;
@@ -1314,8 +1343,8 @@ export class RenderSystem3D {
         const radius = Number.isFinite(bodyRadius) ? bodyRadius + (layering ? Math.max(0.0, path.cableHalfWidth ?? 0.0) : 0.0) : bodyRadius;
         if (!center || !Number.isFinite(radius) || radius <= EPSILON) continue;
         const basis = buildPlaneBasis(getRenderPlaneNormal(world, rollerId, this.defaultPlaneNormal));
-        const tautBoth = prevJoint.attachmentPointA_world.distanceTo(prevJoint.attachmentPointB_world) > prevJoint.restLength + 1e-6
-          && nextJoint.attachmentPointA_world.distanceTo(nextJoint.attachmentPointB_world) > nextJoint.restLength + 1e-6;
+        const tautBoth = [[prevJoint, i - 1], [nextJoint, i]]
+          .every(([joint, k]) => spanLength(joint, bends?.get(path.jointEntities[k])) > joint.restLength + 1e-6);
         arcSpecs.push({
           center, radius, basis, radiusOnLine, start: guideStarts?.[i], end: guideStarts ? guideStarts[i] + path.stored[i] : 0,
           startAngle: angleOnPlane(prevJoint.attachmentPointB_world, center, basis),
@@ -1372,19 +1401,20 @@ export class RenderSystem3D {
     const viewportHeight = this._viewportHeight();
     spreadForceSignSpecs(forceSignSpecs, this.camera, viewportHeight);
 
-    const positions = this._lineScratch;
+    const positions = this._lineScratch, spanPoints = this._spanPoints;
     const time = world.getResource('researchClock')?.time ?? 0;
     for (const spec of jointSpecs) {
-      if (this.workshop) {
-        this.workshop.moveSpan(spec.joint, spec.start, time, spec.stiffness, totalConstraintForceMagnitude(spec.joint));
-        const { spanPoints, spanLengths } = this.workshop;
-        const count = this.workshop.writeSpan(spec.joint);
-        lines.addPolyline(spanPoints, count, spec.color, spec.radiusOnLine, spec.start, spec.end, spanLengths);
+      if (spec.straight) {
+        const { attachmentPointA_world: a, attachmentPointB_world: b } = spec.joint;
+        positions.set([a.x, a.y, a.z, b.x, b.y, b.z]);
+        lines.addPolyline(positions, 2, spec.color, spec.radiusOnLine, spec.start, spec.end);
         continue;
       }
-      const segments = spec.taut ? 1 : JOINT_LINE_SEGMENTS;
-      writeSlackCablePositions(positions, spec.joint.attachmentPointA_world, spec.joint.attachmentPointB_world, spec.joint.restLength, upDirection, segments);
-      lines.addPolyline(positions, segments + 1, spec.color, spec.radiusOnLine, spec.start, spec.end);
+      if (this.workshop) {
+        this.workshop.moveSpan(spec.joint, spec.start, time, spec.stiffness, totalConstraintForceMagnitude(spec.joint), bends?.get(spec.jointId));
+      }
+      const count = this.writeSpan(world, spec.jointId, spanPoints);
+      lines.addPolyline(spanPoints, count, spec.color, spec.radiusOnLine, spec.start, spec.end, this.workshop?.spanLengths);
     }
     for (const spec of arcSpecs) {
       const count = writeArcPositions(positions, spec.center, spec.radius, spec.basis, spec.startAngle, spec.endAngle, spec.cw);

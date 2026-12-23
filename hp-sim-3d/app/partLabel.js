@@ -94,7 +94,7 @@ export function bindPartLabel({ document, world, dom, now = () => performance.no
       if (path === inputs()?.grabSpring?.pathE) continue;
       for (const id of scene.getComponent(path, CablePathComponent).jointEntities ?? []) {
         const joint = scene.getComponent(id, CableJointComponent);
-        const points = joint ? renderer.writeSpan(scene, joint, span) : 0;
+        const points = joint ? renderer.writeSpan(scene, id, span) : 0;
         for (let i = 1; i < points; ++i) {
           if (!projectSegment(renderer, i - 1, i)) continue;
           const distance = distanceToSegment(x, y, from, to);
