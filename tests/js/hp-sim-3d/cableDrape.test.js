@@ -42,6 +42,14 @@ test('a line with only rounding error to spare is drawn straight', () => {
   expect(drape(a, b, distance(a, b) + 1e-15).points).toEqual([a, b]);
 });
 
+test('a hair of slack is all there in a line that bends over the edge of the bed', () => {
+  const a = v(0, 0, 0), b = v(3, 0, .001), on = { floorZ: -.4, bed: { z: 0, halfX: .5, halfY: .5 } };
+  for (const spare of [1e-9, 1e-7, 1e-5]) {
+    const length = tautLength(a, b, on) + spare;
+    expect(Math.abs(drape(a, b, length, on).lengths.at(-1) - length)).toBeLessThan(.001 * spare);
+  }
+});
+
 // The slopes of a straight line nearly straight up are too steep to subtract.
 test.each([0, 1e-7, 2e-6, 1e-5, 1e-4, 1e-3])('a line %s m from straight up has its length, taut or with rounding to spare', across => {
   const a = v(1.1, .2, -.1), b = v(1.1 + across, .2, 1.9), length = distance(a, b);

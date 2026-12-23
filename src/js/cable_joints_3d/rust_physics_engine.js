@@ -1,5 +1,6 @@
 import * as ecs from './ecs.js';
 import { bedSize, LINE_FRICTION, LINE_RADIUS } from './print_bed.js';
+import { printRelief } from './print_relief.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent, SwivelPulleyComponent } from './cable_joints_core.js';
 import { SpoolStateComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -39,6 +40,8 @@ export class RustPhysicsEngine {
     this._spoolParamCache = null;
     this._lazyResourcesInstalled = false;
     this.lineBed = undefined;
+    this.contactsRead = null; // see _readLineContacts
+    this.bendsRead = null; // see lineBends
   }
   refreshMemory() { this.transport.refresh?.(this.regions); }
   region(data, read) {
@@ -149,7 +152,10 @@ export class RustPhysicsEngine {
     }
     // The spool states hold the contacts of lines with this bed.
     this._syncLineContact(this.world, contact);
-    this.lineBends = null;
+    this.contactsRead = null;
+    // Pictures start afresh, print and all.
+    if (this.bendsRead) this.transport.clearPrint();
+    this.bendsRead = null;
     if (Array.isArray(checkpoint.spoolStates)) {
       if (checkpoint.spoolStates.length !== this.pathIds.length) {
         throw new Error(`Checkpoint spoolStates count mismatch: ${checkpoint.spoolStates.length} vs ${this.pathIds.length}`);
@@ -202,7 +208,7 @@ export class RustPhysicsEngine {
     this.syncSpoolHistory(this.world);
     this.unbind();
     this.transport.destroy();
-    this.activeContact = null; this.lineBed = undefined; this.lineBends = null;
+    this.activeContact = null; this.lineBed = undefined; this.contactsRead = this.bendsRead = null;
     this.regions = []; this.revision = -1; this.world = null; this.pathIds = []; this.pathIndices = new WeakMap();
     this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
@@ -534,18 +540,41 @@ export class RustPhysicsEngine {
   lineTensions() { return this._readLineContacts().tensions; }
   _readLineContacts() {
     if (!this.world || this.lineBed === undefined) return NO_CONTACTS;
-    if (this.lineBends?.version !== this.observationVersion) {
-      const values = this.transport.lineContacts?.() ?? [], bends = new Map(), tensions = new Map();
-      for (let i = 0; i < values.length; i += 7) {
-        const [path, segment, x, y, z, before, after] = values.subarray(i, i + 7);
-        const joint = this.pathShapes[path].path.jointEntities[segment];
-        if (!bends.has(joint)) { bends.set(joint, []); tensions.set(joint, [before, after]); }
-        bends.get(joint).push(x, y, z);
-        tensions.get(joint)[1] = after;
-      }
-      this.lineBends = { version: this.observationVersion, bends, tensions };
+    if (this.contactsRead?.version !== this.observationVersion) {
+      this.contactsRead = { version: this.observationVersion, ...this._decodeBends(this.transport.lineContacts?.() ?? []) };
     }
-    return this.lineBends;
+    return this.contactsRead;
+  }
+  _decodeBends(values) {
+    const bends = new Map(), tensions = new Map();
+    for (let i = 0; i < values.length; i += 7) {
+      const [path, segment, x, y, z, before, after] = values.subarray(i, i + 7);
+      const joint = this.pathShapes[path].path.jointEntities[segment];
+      if (!bends.has(joint)) { bends.set(joint, []); tensions.set(joint, [before, after]); }
+      bends.get(joint).push(x, y, z);
+      tensions.get(joint)[1] = after;
+    }
+    return { bends, tensions };
+  }
+  // Like lineContacts, for pictures: where lines bend over the bed and the
+  // print, whether or not they touch in the solver. It costs nothing until
+  // asked for, and changes no physics.
+  lineBends() {
+    const { world, observationVersion: version, transport } = this;
+    if (!world || !transport.lineBends) return NO_CONTACTS.bends;
+    const bounds = world.resources.partBounds ?? null, relief = printRelief(world), { count } = relief, last = this.bendsRead;
+    if (last?.version === version && last.bounds === bounds && last.relief === relief && last.count === count) return last.bends;
+    if (!last || last.bounds !== bounds) {
+      const { x, y } = bedSize(bounds);
+      transport.showLineContact(x / 2 + LINE_RADIUS, y / 2 + LINE_RADIUS, LINE_RADIUS, LINE_FRICTION);
+    }
+    if (last && last.relief !== relief) transport.clearPrint();
+    const known = last?.relief === relief ? last.count : 0;
+    if (count > known) transport.raisePrint(relief.since(known));
+    const { bends } = this._decodeBends(transport.lineBends());
+    this.refreshMemory();
+    this.bendsRead = { version, bounds, relief, count, bends };
+    return bends;
   }
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);

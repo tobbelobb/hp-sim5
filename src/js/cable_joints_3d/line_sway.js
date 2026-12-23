@@ -1,4 +1,5 @@
 import { MAX_DRAPE_POINTS, sagShare, tautLength, writeDrapedCable } from './cable_drape.js';
+import { cutsPrint } from './print_relief.js';
 
 // How a tight or nearly tight line moves. The solver's lines have no mass, so
 // their slack and tension can change from one step to the next, and a hair of
@@ -125,7 +126,7 @@ export class LineSway {
 
   // Like writeDrapedCable
   write(points, lengths, surfaces) {
-    const { sag, swing, down, before, left } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
+    const { sag, swing, down, left } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
     const taut = tautLength(a, b, surfaces), depth = Math.max(0, sag[0] * down[0] + sag[1] * down[1] + sag[2] * down[2]);
     const count = writeDrapedCable(points, lengths, a, b, taut + sagShare(a, b, surfaces.bends) * 8 / 3 * depth * depth / taut, surfaces);
     // What is not sag: added as half a wave, or as the shape from before
@@ -134,9 +135,19 @@ export class LineSway {
     const sz = this.free * (sag[2] - depth * down[2] + this.shown * swing[2]);
     if (Math.hypot(sx, sy, sz) < UNSEEN && !left) return count;
 
-    const { floorZ, bed } = surfaces, total = lengths[count - 1] || 1;
     shape.set(points.subarray(0, 3 * count));
     along.set(lengths.subarray(0, count));
+    // A wall beside the line leaves less room for it.
+    for (let share = 1; ; share = share > .2 ? share / 2 : 0) {
+      const used = this._move(points, lengths, count, surfaces, share * sx, share * sy, share * sz, share * left);
+      if (!share || !surfaces.print || !cutsPrint(surfaces.print, points, used)) return used;
+    }
+  }
+
+  // Writes the `count` points in `shape`, moved sideways and towards the shape
+  // from before by the share `left`.
+  _move(points, lengths, count, { floorZ, bed, print }, sx, sy, sz, left) {
+    const { before } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint, total = along[count - 1] || 1;
     let used = 1;
     for (let i = 1, k = 3; i < count; ++i, k += 3) {
       const from = along[i-1], parts = Math.ceil(PARTS * (along[i] - from) / total) || 1;
@@ -152,7 +163,10 @@ export class LineSway {
           py += (a.y + (b.y - a.y) * t + before[n+1] * (1 - r) + before[n+4] * r - py) * left;
           pz += (a.z + (b.z - a.z) * t + before[n+2] * (1 - r) + before[n+5] * r - pz) * left;
         }
-        const ground = bed && z >= bed.z - 1e-4 && Math.abs(px) < bed.halfX && Math.abs(py) < bed.halfY ? bed.z : floorZ;
+        let ground = bed && z >= bed.z - 1e-4 && Math.abs(px) < bed.halfX && Math.abs(py) < bed.halfY ? bed.z : floorZ;
+        const top = print ? print.heights.at(px, py) : 0;
+        // Beside the print, a line does not jump onto it.
+        if (top && z >= top + print.up - 1e-3) ground = Math.max(ground, top + print.up);
         points[3*used] = px; points[3*used+1] = py; points[3*used+2] = Math.max(pz, Math.min(z, ground));
         lengths[used] = s;
       }
