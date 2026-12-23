@@ -183,6 +183,13 @@ pub unsafe extern "C" fn engine_line_contacts(world: *const PhysicsWorld, out: *
 pub unsafe extern "C" fn engine_show_line_contact(world: *mut PhysicsWorld, half_x: f64, half_y: f64, top: f64, friction: f64) {
     (*world).show_line_contact(bed(half_x, half_y, top), friction);
 }
+/// Whether a line may be inside a block: see `PhysicsWorld::lines_inside`.
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_lines_inside(world: *const PhysicsWorld, low_x: f64, low_y: f64, high_x: f64, high_y: f64, top: f64) -> u32 {
+    (*world).lines_inside(&Block { low: [low_x, low_y], high: [high_x, high_y], top }).into()
+}
 /// Raises `len` / 3 cells of the print: see `PhysicsWorld::raise_print`.
 /// # Safety
 /// `world` must be live and `cells` must point to `len` readable f64s.

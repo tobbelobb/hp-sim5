@@ -49,6 +49,7 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
       showLineContact(halfX, halfY, top, friction) {
         exports.engine_show_line_contact?.(handle, halfX, halfY, top, friction);
       },
+      linesInside: (...block) => exports.engine_lines_inside?.(handle, ...block) !== 0,
       raisePrint(cells) {
         if (!exports.engine_raise_print || !cells.length) return;
         const ptr = exports.alloc_buffer(cells.length);

@@ -67,9 +67,10 @@ impl Block {
         }
         gap
     }
-    /// Whether a contact is on one of this block's own edges.
+    /// Whether a contact is on one of this block's own edges, or on the print,
+    /// which looks after its own.
     fn owns(&self, contact: &Contact) -> bool {
-        (0..3).all(|k| match (contact.out[k], k) {
+        contact.printed || (0..3).all(|k| match (contact.out[k], k) {
             (0.0, 2) => contact.ends[1] == self.top,
             (0.0, _) => contact.ends == [self.low[k], self.high[k]],
             (_, 2) => contact.at[2] == self.top,
@@ -193,8 +194,10 @@ impl Contact {
             // Follow the line as it turns.
             self.out = norm([out[0], out[1], 0.0]);
         }
-        self.edge = norm(cross(along, out));
+        // Up and down a wall, or sideways on a top.
+        self.edge = if top { norm(cross(along, out)) } else { Z };
         let was = self.at;
+        let length = |at: V| length(sub(before, at)) + length(sub(after, at));
         if !self.hold(before, after, ground.friction) {
             return false;
         }
@@ -208,10 +211,10 @@ impl Contact {
         if rest < self.at[2] - CLIMB {
             return false;
         }
-        if rest > self.at[2] + CLIMB && self.at != was {
-            self.at = was; // Up against a wall
-        } else {
-            self.at[2] = rest;
+        self.at[2] = rest;
+        // A line slides only to get shorter, and not up a wall or a slope.
+        if self.at[..2] != was[..2] && length(self.at) > length(was) {
+            self.at = was;
         }
         true
     }
@@ -449,7 +452,13 @@ impl Span {
         while k < self.contacts.len() {
             let (before, after) = (self.point(k, ends), self.point(k + 2, ends));
             let contact = &mut self.contacts[k];
-            let holds = if contact.printed { contact.cling(before, after, ground) } else { contact.hold(before, after, ground.friction) };
+            // One that has slid up to its neighbour on the print does nothing
+            // more, and leaves the solver no length to work with.
+            let holds = if contact.printed {
+                contact.cling(before, after, ground) && [before, after].iter().all(|&p| length(sub(p, contact.at)) > 0.25 * CELL)
+            } else {
+                contact.hold(before, after, ground.friction)
+            };
             if holds { k += 1 } else { self.release(k, ends) }
         }
         let full = self.contacts.len() == MOST;
@@ -509,12 +518,33 @@ impl Span {
     }
 }
 
+/// What a step looks at for each span that is clear: `Span::leg` once more, side
+/// by side, with where the span's ends are.
+#[derive(Clone)]
+struct Guard {
+    leg: Leg,
+    path: usize,
+    ends: usize,
+}
+impl Guard {
+    fn new(span: &Span) -> Self {
+        Self { leg: span.leg, path: span.path, ends: span.offset + seg::POINT_A }
+    }
+    #[inline]
+    fn holds(&self, cables: &[Cable]) -> bool {
+        let ends = &cables[self.path].data[self.ends..self.ends + 6];
+        self.leg.covers(&[[ends[0], ends[1], ends[2]], [ends[3], ends[4], ends[5]]])
+    }
+}
+
 /// The blocks lines can touch, and the spans that can reach them.
 #[derive(Clone, Default)]
 pub(super) struct Contacts {
     bed: Option<Block>,
     friction: f64,
     spans: Vec<Span>,
+    /// One for each span, or none when any span may have changed since.
+    guards: Vec<Guard>,
     /// Contacts from another world's state, until its bed is set too.
     imported: Vec<Span>,
     /// The spans' entities or records have changed since they were listed.
@@ -546,6 +576,7 @@ impl Contacts {
     pub fn configure(&mut self, bed: Option<Block>, friction: f64, entities: &[Entity], cables: &[Cable], shared: &[Vec<(usize, usize)>]) {
         let was = std::mem::replace(&mut self.bed, bed);
         self.friction = friction;
+        self.guards.clear();
         if bed.is_none() {
             self.spans.clear();
         } else if was.is_none() {
@@ -566,6 +597,7 @@ impl Contacts {
         };
         self.outdated = false;
         self.spans.clear();
+        self.guards.clear();
         let bed = self.bed;
         let imported = std::mem::take(&mut self.imported);
         for (p, c) in cables.iter().enumerate() {
@@ -586,12 +618,13 @@ impl Contacts {
     pub fn forget(&mut self) {
         self.imported.clear();
         self.spans.clear();
+        self.guards.clear();
         self.before.clear();
         self.outdated = true;
     }
     /// Finds this step's contacts. True when there are any.
     #[inline]
-    pub fn find(&mut self, entities: &[Entity], cables: &mut [Cable], shared: &[Vec<(usize, usize)>], dt: f64) -> bool {
+    pub fn find(&mut self, entities: &[Entity], cables: &mut [Cable], shared: &[Vec<(usize, usize)>], print: &Relief, dt: f64) -> bool {
         self.before.clear();
         let Some(bed) = self.bed else {
             self.imported.clear();
@@ -600,20 +633,24 @@ impl Contacts {
         if self.outdated {
             self.watch(entities, cables, shared);
         }
-        let print = Relief::default();
-        let ground = Ground { bed, print: &print, friction: self.friction, radius: bed.top };
+        let ground = Ground { bed, print, friction: self.friction, radius: bed.top };
+        if self.guards.len() != self.spans.len() {
+            self.guards = self.spans.iter().map(Guard::new).collect();
+        }
         let mut any = false;
-        for (k, span) in self.spans.iter_mut().enumerate() {
-            let cable = &mut cables[span.path];
-            if span.leg.covers(&[cable.point(span.segment, 0), cable.point(span.segment, 1)]) {
+        for (k, guard) in self.guards.iter_mut().enumerate() {
+            if guard.holds(cables) {
                 continue;
             }
+            let span = &mut self.spans[k];
+            let cable = &mut cables[span.path];
             let held = !span.contacts.is_empty();
             let state = (cable.strain.get(span.segment).copied(), cable.reaction_valid.get(span.segment).copied());
             if held {
                 self.before.push((k, span.clone(), state.0, state.1));
             }
             span.follow(cable, &ground, dt);
+            guard.leg = span.leg;
             if !span.contacts.is_empty() {
                 any = true;
                 if !held {
@@ -639,10 +676,19 @@ impl Contacts {
             }
         }
     }
+    /// Whether a line that can touch things may be inside `block`.
+    pub fn inside(&self, cables: &[Cable], block: &Block) -> bool {
+        self.bed.is_some() && (self.outdated || self.spans.iter().any(|span| {
+            let (a, b) = (cables[span.path].point(span.segment, 0), cables[span.path].point(span.segment, 1));
+            let beside = |k: usize| a[k].min(b[k]) > block.high[k] || a[k].max(b[k]) < block.low[k];
+            !(beside(0) || beside(1) || a[2].min(b[2]) > block.top) && block.clearance(a, b) <= 0.0
+        }))
+    }
     /// The print has grown inside `block`.
     pub fn beware(&mut self, block: &Block) {
         let Some(bed) = self.bed else { return };
         let block = Block { top: block.top + bed.top, ..*block };
+        self.guards.clear();
         for span in &mut self.spans {
             span.leg.beware(&block);
             span.legs.iter_mut().for_each(|leg| leg.beware(&block));
@@ -655,6 +701,7 @@ impl Contacts {
             self.spare.push(std::mem::replace(&mut c.data, host.data));
             swap_state(c, host.fresh.unwrap_or(host.state));
         }
+        self.guards.clear();
         for (k, span, strain, solved) in self.before.drain(..) {
             let c = &mut cables[span.path];
             if let (Some(strain), Some(solved)) = (strain, solved) {
@@ -814,7 +861,7 @@ impl Contacts {
             out.extend([span.segment as f64, span.contacts.len() as f64, span.loan]);
             for contact in &span.contacts {
                 out.extend(contact.at.iter().chain(&contact.edge).chain(&contact.out).chain(&contact.ends).map(|&x| finite(x)));
-                out.push(contact.slip);
+                out.extend([contact.slip, f64::from(contact.printed)]);
             }
             for piece in &span.pieces {
                 out.extend([
@@ -826,7 +873,7 @@ impl Contacts {
     }
     /// Reads `export`'s values back. None if they are not from this path.
     pub fn import(&self, p: usize, cable: &Cable, mut data: &[f64]) -> Option<Vec<Span>> {
-        const CONTACT: usize = 12;
+        const CONTACT: usize = 13;
         const PIECE: usize = 6;
         let mut spans = Vec::new();
         while !data.is_empty() {
@@ -851,6 +898,7 @@ impl Contacts {
                 }
                 let mut contact = Contact::new(v(c, 0), v(c, 3), v(c, 6), [c[9], c[10]]);
                 contact.slip = c[11];
+                contact.printed = c[12] != 0.0;
                 span.contacts.push(contact);
             }
             for value in own[count * CONTACT..].chunks(PIECE) {
@@ -870,6 +918,7 @@ impl Contacts {
             self.imported.extend(spans);
             return;
         }
+        self.guards.clear();
         for span in self.spans.iter_mut().filter(|span| span.path == p) {
             *span = spans.iter().find(|s| s.segment == span.segment)
                 .map_or_else(|| Span::new(p, span.segment, span.offset), |known| known.on(self.bed));
