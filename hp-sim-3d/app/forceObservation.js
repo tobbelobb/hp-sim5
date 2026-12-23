@@ -16,10 +16,11 @@ function moverBodies(world, bodyOf) {
 }
 
 // `bends` are the points where the leg bends over something it touches, as flat
-// xyz from end A to end B. The mover feels a pull towards the nearest one.
-function readLeg(joint, moverAtA, moverAtB, bends) {
+// xyz from end A to end B, and `tensions` those at the ends. The mover feels the
+// pull at its own end, towards the nearest bend.
+function readLeg(joint, moverAtA, moverAtB, bends, tensions) {
   const distal = moverAtA !== moverAtB;
-  const tension_n = Math.max(0, joint.constraintForceMagnitude, joint.transferredConstraintForceMagnitude);
+  const tension_n = tensions?.[moverAtA ? 0 : 1] ?? Math.max(0, joint.constraintForceMagnitude, joint.transferredConstraintForceMagnitude);
   const leg = { distal, tension_n };
   if (distal) {
     const [mover, other] = moverAtA ? [joint.attachmentPointA_world, joint.attachmentPointB_world]
@@ -43,7 +44,8 @@ function appendStrands(world, motors) {
   const bodyOf = id => world.getComponent(id, RigidBodyMemberComponent)?.bodyEntity ?? id;
   const movers = moverBodies(world, bodyOf);
   const joint = id => world.getComponent(id, CableJointComponent);
-  const bends = world.getResource('cableSolverBackend')?.lineContacts?.();
+  const backend = world.getResource('cableSolverBackend');
+  const bends = backend?.lineContacts?.(), tensions = backend?.lineTensions?.();
   for (const path of world.query([CablePathComponent])) {
     const component = world.getComponent(path, CablePathComponent);
     const segments = component.jointEntities;
@@ -54,7 +56,7 @@ function appendStrands(world, motors) {
     if (!drums.length) continue;
     for (const segment of segments) {
       const current = joint(segment);
-      const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)), bends?.get(segment));
+      const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)), bends?.get(segment), tensions?.get(segment));
       for (const drum of drums) {
         const proximal = (drum === start && segment === segments[0]) || (drum === end && segment === segments.at(-1));
         const stored = proximal ? component.stored?.[segment === segments[0] && drum === start ? 0 : segments.length] : undefined;

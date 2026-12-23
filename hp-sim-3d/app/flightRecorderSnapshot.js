@@ -110,7 +110,8 @@ export function cableTargetLengthDelta(world, path) {
 function collectCables(world, geometryDetail) {
   const gravity = world.getResource('gravity');
   const up = gravity?.lengthSq() > 1e-9 ? gravity.clone().normalize().scale(-1) : new Vector3(0, 0, 1);
-  const contacts = world.getResource('cableSolverBackend')?.lineContacts?.();
+  const backend = world.getResource('cableSolverBackend');
+  const contacts = backend?.lineContacts?.(), tensions = backend?.lineTensions?.();
   return world.query([CablePathComponent]).map((id) => {
     const path = world.getComponent(id, CablePathComponent);
     const joints = path.jointEntities.map((jointId) => world.getComponent(jointId, CableJointComponent));
@@ -127,13 +128,14 @@ function collectCables(world, geometryDetail) {
         points = Array.from({ length: 17 }, (_, point) => Array.from(positions.subarray(point * 3, point * 3 + 3)));
       }
       const force = Math.max(0, joint.constraintForceMagnitude || 0, joint.transferredConstraintForceMagnitude || 0);
-      const direction = corners[1].clone().subtract(a).normalize();
+      // Of the pull at `origin`
+      const direction = corners[1].clone().subtract(a).normalize(), pull = tensions?.get(path.jointEntities[index])?.[0] ?? force;
       return {
         name: entityName(world, path.jointEntities[index]),
         points,
         rest_length: joint.restLength,
         geometric_length: geometricLength,
-        force_n: force, force_vector_n: xyz(direction.scale(force)), origin: xyz(a),
+        force_n: force, force_vector_n: xyz(direction.scale(pull)), origin: xyz(a),
       };
     });
     const guideLength = path.stored.slice(1, -1).reduce((sum, value) => sum + value, 0);

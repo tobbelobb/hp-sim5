@@ -26,7 +26,7 @@ export const CONTACT_LAYOUT = Object.freeze({
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };
 const putQ = (a, o, q) => { if (q) a.set([q.x, q.y, q.z, q.w], o); };
-const NO_CONTACTS = new Map();
+const NO_CONTACTS = { bends: new Map(), tensions: new Map() };
 export class RustPhysicsEngine {
   fullEngine = true;
   update(world, dt = world.getResource('dt')) { this.stepPhysics(world, dt); }
@@ -134,6 +134,7 @@ export class RustPhysicsEngine {
       }
       this.regions[i].data.set(decode(checkpoint.regions[i]));
     }
+    this.lineBends = null;
     if (Array.isArray(checkpoint.spoolStates)) {
       if (checkpoint.spoolStates.length !== this.pathIds.length) {
         throw new Error(`Checkpoint spoolStates count mismatch: ${checkpoint.spoolStates.length} vs ${this.pathIds.length}`);
@@ -510,18 +511,24 @@ export class RustPhysicsEngine {
   }
   // Where the solver bends free spans over things they touch: by joint, the
   // points in order from end A to end B as flat xyz. Never changed afterwards.
-  lineContacts() {
+  lineContacts() { return this._readLineContacts().bends; }
+  // The tension at end A and at end B of the same spans. The joint itself
+  // holds the largest one along the span.
+  lineTensions() { return this._readLineContacts().tensions; }
+  _readLineContacts() {
     if (!this.world || this.lineBed === undefined) return NO_CONTACTS;
     if (this.lineBends?.version !== this.observationVersion) {
-      const values = this.transport.lineContacts?.() ?? [], bends = new Map();
-      for (let i = 0; i < values.length; i += 5) {
-        const joint = this.pathShapes[values[i]].path.jointEntities[values[i+1]];
-        if (!bends.has(joint)) bends.set(joint, []);
-        bends.get(joint).push(values[i+2], values[i+3], values[i+4]);
+      const values = this.transport.lineContacts?.() ?? [], bends = new Map(), tensions = new Map();
+      for (let i = 0; i < values.length; i += 7) {
+        const [path, segment, x, y, z, before, after] = values.subarray(i, i + 7);
+        const joint = this.pathShapes[path].path.jointEntities[segment];
+        if (!bends.has(joint)) { bends.set(joint, []); tensions.set(joint, [before, after]); }
+        bends.get(joint).push(x, y, z);
+        tensions.get(joint)[1] = after;
       }
-      this.lineBends = { version: this.observationVersion, bends };
+      this.lineBends = { version: this.observationVersion, bends, tensions };
     }
-    return this.lineBends.bends;
+    return this.lineBends;
   }
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);
