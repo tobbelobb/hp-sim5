@@ -275170,5 +275170,1788 @@
       "wrongly_rejected": 0,
       "missed": 0
     }
+  },
+  {
+    "metric": "payload-sag",
+    "series": "COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1",
+    "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
+    "value": 49.82766325930555,
+    "protocol": {
+      "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
+      "simulation_pose": "P1",
+      "measurement_pose": "P0",
+      "inputs_sha256": {
+        "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "cb6834223a9387d7f9793639d6d345b741444adcb53e63d10678f8ec3eb787cf",
+        "src/wasm/cable_solver/tests/common/mod.rs": "c516e7d1e4eb4acada2fd763aeef0f79e1c5952bd1c26ffd301e7eaf24a0bfee",
+        "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
+        "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "d6b36244464dea68b67d34c318efc69c1ccf1ee7a8c524ba36caa7af3e77d7d0",
+    "experiment_fingerprint": "690aa7894bc9c10fb928cb62bd393bc3884f203a2ac0397f705175de2e303ec6",
+    "date": "2026-12-23T10:27:06+01:00"
+  },
+  {
+    "metric": "payload-sag",
+    "series": "COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1",
+    "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
+    "value": 57.97401754601276,
+    "protocol": {
+      "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
+      "simulation_pose": "P1",
+      "measurement_pose": "P1",
+      "inputs_sha256": {
+        "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "cb6834223a9387d7f9793639d6d345b741444adcb53e63d10678f8ec3eb787cf",
+        "src/wasm/cable_solver/tests/common/mod.rs": "c516e7d1e4eb4acada2fd763aeef0f79e1c5952bd1c26ffd301e7eaf24a0bfee",
+        "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
+        "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "76ae1d45feefd7ad0bbedec169ce984ec11c51b1c7058923086dd28d5254f2a6",
+    "experiment_fingerprint": "e7a143898fe0a8022debbab998a2420e947557d1afbeb035fa1e0158c83ca037",
+    "date": "2026-12-23T10:27:06+01:00"
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "20_Std_Load13900",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 27.308295421463455,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "20_Std_Load13900"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "ef3775072462fecde6b71168f6d20e989a212b26466d1b5b56de4b354fa5d7a8",
+    "experiment_fingerprint": "b548e1c3c118fc52e8cfa790d8744146bc4832374cdb99dd8c2077db9c72ad97",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "40_Apc_Load13900_V25",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 26.924835526254167,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "40_Apc_Load13900_V25"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "66c42dc80078b6613f69030bedb77ef453dbae567949d005ee8b472430b53fd2",
+    "experiment_fingerprint": "9ad992c10dbf877e9a76bee7bbe7d461c642d11ace72f79bdadeb3482b28dffa",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "41_Apc_Load13900_V50",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 24.69904824688801,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "41_Apc_Load13900_V50"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "6105241fd6d433166a70ec0463a117801931cf2ad4e8dcc48c389bec86889a77",
+    "experiment_fingerprint": "6c19de63cbc7279de7034ece8bba853332750fbf9a5646e39f90c7b404ce4f0e",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "42_Apc_Load13900_V75",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 23.99979318022845,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "42_Apc_Load13900_V75"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "13bd6f64e69e42f5d7aedc4db79e68375dcbe93ea424773dcb95d15ac449aa61",
+    "experiment_fingerprint": "b3aa640de89ba62173bf9f02ea14946bc2ef42cef65e95a1246796147d8d1e60",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "10_Std_Load29100",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 31.95938719672241,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "10_Std_Load29100"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "fb47ae5881eca083095999042dfb9f3aeded0e2fb64d670954ad952a4a08775b",
+    "experiment_fingerprint": "f08dfa971937196a4d894faac7b661e469549385f38b28c0694a1041aba7ff97",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "30_Apc_Load29100_V25",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 30.433519765624926,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "30_Apc_Load29100_V25"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "785562a4d99b46d3ac6f7352a63a5a8510811fd8c454014dca5d4ef9fdda1405",
+    "experiment_fingerprint": "acc18f6dc57e46becaed04cbd0256b86eff167cde7bdb80e3ed8e116760996cd",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "31_Apc_Load29100_V50",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 30.232202512342454,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "31_Apc_Load29100_V50"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "f23185bf657fc5a128b713943a933394f28a07bb695d3aa9df3498f45fac5999",
+    "experiment_fingerprint": "2f5b9fdcdc48f4783cc6ee549c7bc11eb8447550bc5b066cc74fd80a19efa9e0",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-circpath",
+    "series": "32_Apc_Load29100_V75",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 26.05054674304323,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "case": "32_Apc_Load29100_V75"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "cf69ee7bebd1f893ba40993957b9220395527f6b15162929e0c5f695911e1f98",
+    "experiment_fingerprint": "09be197e495db9471c7f2d32bab5e69ed06838e8582bc7ebae0734973c6ac20e",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-trajectory",
+    "series": "CircPath simulator, mean of 8 cases",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 27.700953574070887,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector_rms_mm",
+      "aggregate": "mean of cases"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "a0afaabc4ee1fd69d411493497f9e1c934cd67d57e572ab53e9535c95f772c94",
+    "experiment_fingerprint": "75a7216aececfd1f6ee74a007c1f44ae206bd1853bd1909109c0b5700e3afeea",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-trajectory",
+    "series": "CircPath rigid controller pose, mean of 8 cases",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 30.23780024252461,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "controller_pose_rms_mm",
+      "aggregate": "mean of cases"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "6e9bf47aa7ad889e28f5c7d5380300e9993a8c0c2ad2e555fe5948415534ac40",
+    "experiment_fingerprint": "d96fca356a7cacdbfec481da594add174f4f9ec3b61ee79fd8e878465f7af080",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-trajectory",
+    "series": "PlaneA encoder-driven replay",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 16.02763215181466,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "replay": "planeAEncoders"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "236ad4fc1248412b7fcadec6f3a5d683350e316250180e272014a5bc1760bc39",
+    "experiment_fingerprint": "43bc1f58b396ad815d6073eb18d63832d59f07d0900b88e9674986be0eee7ae4",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-planea-pose",
+    "series": "P1",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 1.745832793979551,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "settled reflector RMS vs FARO",
+      "replay": "planeAEncoders",
+      "pose": "P1"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "cc1ae8e61bdb11bf3f6c02e27ad915772d761d008e149daf1e1f7ce3bc5deefa",
+    "experiment_fingerprint": "eefd6354529f44d3d80ef6c68ae2096da220f2a642917f499e3c9ec3720e07da",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-planea-pose",
+    "series": "P2",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 16.113581787238015,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "settled reflector RMS vs FARO",
+      "replay": "planeAEncoders",
+      "pose": "P2"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "19e5e3303c1f1bb90fe905678bd6e6350d9443a8c87face797dd93e5b2fb94f2",
+    "experiment_fingerprint": "8db1112f41460115809b2b10871a66449d0caaf00ce93872cea3b89dc958cc0e",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-planea-pose",
+    "series": "P3",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 18.765316183387608,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "settled reflector RMS vs FARO",
+      "replay": "planeAEncoders",
+      "pose": "P3"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "a561b8913dadf9bc2f18e6991c196437e78aef6ef400dda1fe325a897549ba2c",
+    "experiment_fingerprint": "3eccca72e0ae445edafc8d2ad51e976e9e4f34cdb2dcc570b562caa12858864a",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-planea-pose",
+    "series": "P4",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 19.89223376266895,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "settled reflector RMS vs FARO",
+      "replay": "planeAEncoders",
+      "pose": "P4"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "cd09c6e65984f8656504b032ef4faf95be0cbd4a940eb69f97f6c7da0d52f910",
+    "experiment_fingerprint": "00b3ca365c3c8afe7d6c0686878a0293f41466c9de96ef257e5aaf5ccfddee58",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-planea-pose",
+    "series": "P5",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 20.43112897664115,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "settled reflector RMS vs FARO",
+      "replay": "planeAEncoders",
+      "pose": "P5"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "2d11d0b0c7d669f732e58fee728df92ed7f7120fc939c123770cb582b00403e5",
+    "experiment_fingerprint": "777eb0466d834ffed2af99ae8be62d9243a3559f687b1aa0d22bc6042614f566",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-trajectory",
+    "series": "PlaneA firmware-commanded replay",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 25.514740944652228,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "reflector RMS vs FARO",
+      "replay": "planeATargets"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "2116c9d29edba1c4c820e87ec1b72e2dac0ec69bdb52f1e4d51519fccf30912a",
+    "experiment_fingerprint": "ded79ae8acb90c25c42f5250f4f241995d5e13ae8c4f0fc99c6f86092f28a6fa",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "iso9283-trajectory",
+    "series": "PlaneA rigid controller pose",
+    "source": "scripts/reference_data/measure_iso9283.mjs",
+    "value": 27.035118988831893,
+    "protocol": {
+      "wasm_source": "rebuilt",
+      "inputs_sha256": {
+        "scripts/reference_data/measure_iso9283.mjs": "545fc4d401ad7ff7b8a8c242e9aa4e9873479cc73da881ff8da7fc10fcc0bcc8",
+        "scripts/reference_data/circpath_contract.mjs": "982da75bd6012ff3c0e13900511e45ce2819e31d3f1ad4bea6a165c2891c44c8",
+        "scripts/reference_data/replay_4614_circpath.mjs": "2d9d0f5b9ff990f43c7227e99d7e2f9eee2a646a883d801c13752a39d2ceb4d2",
+        "scripts/reference_data/validate_4614_replay.mjs": "7bd7a5598a4e23051bf1af0f844f3787578e89ce2bc7ba4d9f9ed58aeffb622c",
+        "tests/fixtures/reference_data/circpath/contract.json": "b3039071ad53bebb802cbb0d51293295e4e22f8e093bed3e3266b6c262b7ec61",
+        "tests/fixtures/reference_data/circpath/cases.json": "499b1cfc0014181a5e975eb3b82877f1bfd415e3e92780be9da891ce1f6fae73",
+        "tests/fixtures/reference_data/darus4614_planeA_cycle.csv": "3cf5f146481d9246e3225d7a88d056d4b52c4706b8f21763fec86c6a7ec8bed6"
+      },
+      "observable": "nominal_rms_mm",
+      "replay": "planeAEncoders"
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "16a297296bba1fa586611cb60f558ed99899a19376db49fb4f7b0180afcd6d05",
+    "experiment_fingerprint": "35f54ae6fc0e30b515032fa62d40b08077bb9bbb5c8ef56b1f1c2eafd6ad681f",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "artifact_sha256": "d9a3bfc9d0312001ffb9d8f5e4c44715001cd0e4cc4a2b9be3497cba8226455f"
+    }
+  },
+  {
+    "metric": "robustness-clean",
+    "series": "hangprinter_3",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.8849528922082754,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "clean",
+      "machine": "hangprinter_3",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.45,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/benchmark_923c2baa_hangprinter_3.json": "40c886681fcc3b14ff1ab8e078f897adff07ca7afa048e26eb49213bd2e9a7cc"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "3e97015eefb79486bac0f0332a1b5afa737f8e8196e2ba1f022b749ad33889cf",
+    "experiment_fingerprint": "2ecb5f5a149631c0d7ea29e20423e5afa248ff0d9d02cba4965edfec90075888",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-clean",
+    "series": "hangprinter_4",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.39563798650516685,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "clean",
+      "machine": "hangprinter_4",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.2,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/benchmark_923c2baa_hangprinter_4.json": "fc7467bfc961306ba331b2fa4f79a70d7c588987dfb0ec04baa0a82c12e8c681"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "0538cd7831f1e3cb4860ffa332033449d41e304b1f0a5055cfc2d8440f99d963",
+    "experiment_fingerprint": "2be77f93ef417a3784bfc0853222eeaafdd4ae9f7e3a1c4d0e59aec802a941e6",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-clean",
+    "series": "hangprinter_5",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.4697868871785431,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "clean",
+      "machine": "hangprinter_5",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.4,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/benchmark_923c2baa_hangprinter_5.json": "7df9428698f3cd97c655f3ef670a0c4a937255b408cff1ecfce55866c98f3a15"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "85138b8d6a06c5db45d52bdb79da38188eace58ffb26bef3d0707e125d09ab32",
+    "experiment_fingerprint": "35acaca02596aecfe9c1ba89f52d2a85aa1efea5fdd9095948bb36c06268929b",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-clean",
+    "series": "hangprinter_5_pulley_reduced",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 1.0659413895257448,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "clean",
+      "machine": "hangprinter_5_pulley_reduced",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.8,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/benchmark_923c2baa_hangprinter_5_pulley_reduced.json": "e3deb33e74b47ad7083848526ccd08e68139fd4ed0ab223a62ffe962cec815c5"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "287952b0e997746672b121625fd005a434709bc565287f3fa671c87d7b7a0f50",
+    "experiment_fingerprint": "1b288b2920f3a1a11213ee31ca9b529918ce69eac5476ca3dcd70e204a3e347c",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-disturbed",
+    "series": "hangprinter_3",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.8893099289120983,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "disturbed",
+      "machine": "hangprinter_3",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.45,
+      "acceptance": "max anchor error <= limit_mm and exactly the disturbed points rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/disturbed_benchmark_923c2baa_hangprinter_3.json": "de0270bdb3940d23ea91f3f18ad7bceb9f2d43010e4f652fa4e8235be7ca9fdb"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "fa33537e8a218c2c7716b7dbb258042dde652845ee4a825af680fef0d86a1917",
+    "experiment_fingerprint": "5e17fe2d8471642fafbf6fc39525c57b87cdefdf18633d64115b76fd7a7e0406",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 15,
+      "disturbed_points": 15,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-disturbed",
+    "series": "hangprinter_4",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.3860469445441387,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "disturbed",
+      "machine": "hangprinter_4",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.2,
+      "acceptance": "max anchor error <= limit_mm and exactly the disturbed points rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/disturbed_benchmark_923c2baa_hangprinter_4.json": "2b1a88b12655f32ced2aa34f265e564cba3522446d573d059859b7abae368ac6"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "ada99438160914a4ab5bf5751454ab870d642edd8b4ea68f51881d7b365cea35",
+    "experiment_fingerprint": "0e3be45de78f34c5ecb8f7e3fef04f4f1a402a7fa9cafc934ac05641a8852202",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 14,
+      "disturbed_points": 14,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-disturbed",
+    "series": "hangprinter_5",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.47863822073236406,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "disturbed",
+      "machine": "hangprinter_5",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.4,
+      "acceptance": "max anchor error <= limit_mm and exactly the disturbed points rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/disturbed_benchmark_923c2baa_hangprinter_5.json": "7e9c8aa80a14268f3367b565e08edd6bd2d90e3558c440cd2c70be5805de4242"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "2202549b3ae7ccd0ed67c00b76d887b969f0640fb5ca8a4ec0be70cf8dbeed5e",
+    "experiment_fingerprint": "33fa98013cd96a290b955ce76da2e631adbc57d634b28a84fefd04dc70cb19a6",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 13,
+      "disturbed_points": 13,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-disturbed",
+    "series": "hangprinter_5_pulley_reduced",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.8419128713191211,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "disturbed",
+      "machine": "hangprinter_5_pulley_reduced",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.8,
+      "acceptance": "max anchor error <= limit_mm and exactly the disturbed points rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/disturbed_benchmark_923c2baa_hangprinter_5_pulley_reduced.json": "b3dfdb68ebcf61210b0d222455d41ba8bd518b6f50cb5b0e7b720d5842a2908d"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "62cf79fa80cbaf06ea634dbc38733e95676fc74767bdce6e36eecee60c275b49",
+    "experiment_fingerprint": "1e3af1e94127d86e9ef47128f16223330397e7a664aa28389738a9f79ca75394",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 13,
+      "disturbed_points": 13,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.05mm",
+    "series": "hangprinter_3",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.6887596081804589,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.05mm",
+      "machine": "hangprinter_3",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.45,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p05mm_benchmark_923c2baa_hangprinter_3.json": "a75297f99c5504fabb62200a533ea365f7c5e9f6de4f48a0c3ef09267719b149"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "1257c4b5179e376d3c43524e94b665921b458a52abbc504dc9808ce24cfeeaf9",
+    "experiment_fingerprint": "482aab2dbb21546aec8af2ed1fa1bf1e21d1934438b8d5063837c5098d28cef3",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.05mm",
+    "series": "hangprinter_4",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 0.9174694053509911,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.05mm",
+      "machine": "hangprinter_4",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.2,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p05mm_benchmark_923c2baa_hangprinter_4.json": "84684fa5099e85051b55d59ac2e16fc09ac28be4d61a24c2ce193a9e02a0f8f2"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "bcb28298bad2246a58116c69616688ed470b90e80a9f9db5d6e427c1e2bca7c8",
+    "experiment_fingerprint": "900cb3eb2304e6e84c3477b39eb957ae6f8bea811f17e1081dd2be5e6971263e",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.05mm",
+    "series": "hangprinter_5",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 1.3634688075104713,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.05mm",
+      "machine": "hangprinter_5",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.4,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p05mm_benchmark_923c2baa_hangprinter_5.json": "5867e7bbee144dd5d7e39fefd1c8b1a220b5e7ded2454f88c1aa14dcba26aa8a"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "e01864dd57b415001e63d8116fb4d3e7193d6ca890a6448c4380819051e37adb",
+    "experiment_fingerprint": "c71d09f7d4c184371b74b15e3dbeb55ce1698b928ce8fc75b47dd858020addaa",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.05mm",
+    "series": "hangprinter_5_pulley_reduced",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 1.6425166469270547,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.05mm",
+      "machine": "hangprinter_5_pulley_reduced",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.8,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p05mm_benchmark_923c2baa_hangprinter_5_pulley_reduced.json": "92155d77a1d29360e5e6e18e584ceb585da9c66cfd9b43b372c4117c781f4759"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "c5eafa0e50c651ee892119a29a9f675aa119f12f74fc667addbe532e47aa5c3e",
+    "experiment_fingerprint": "3ee20f7fb3c09dc444dc21cc027d264297a6ec06bb78b7dd0a05e3391b2881a0",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.2mm",
+    "series": "hangprinter_3",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 3.520055147821863,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.2mm",
+      "machine": "hangprinter_3",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.45,
+      "acceptance": "no point rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p2mm_benchmark_923c2baa_hangprinter_3.json": "ecd1df08bbca5071b539404292b0b9bfce4a17c09769e5e947c12f24dc6255b5"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "6dc8bbd02be94fecced83f3ce5183e114e40b2007e54bc2cdea0bc42501dc892",
+    "experiment_fingerprint": "b9ea9d7a7bd7820e7ba2a854982be8d8c317454eaecf3d3565313d103f2578bf",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.2mm",
+    "series": "hangprinter_4",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 4.286180232132532,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.2mm",
+      "machine": "hangprinter_4",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.2,
+      "acceptance": "no point rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p2mm_benchmark_923c2baa_hangprinter_4.json": "a192cef35688446fe82b749590e6e019a19d56d970b05fb2455232303f8de8ff"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "bc604f91a3248a912765d82a9fd342c41d813c054eea6d4f5e03c557fa8a5df3",
+    "experiment_fingerprint": "dd4e7b9674e83061c5552d0d53847f6241a9505d3ba28d356c039e481e4359e8",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.2mm",
+    "series": "hangprinter_5",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 4.403706250414927,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.2mm",
+      "machine": "hangprinter_5",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.4,
+      "acceptance": "no point rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p2mm_benchmark_923c2baa_hangprinter_5.json": "a0bf282f58823e7cc949727fdb8019e51d660f88ab07410c9b6b33dabb48398b"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "da100a459347fd461a92fea03ccd462fc2a3aafa2718e93b4597627248341f9f",
+    "experiment_fingerprint": "beb2de29ff534dfed9869d94c29fa55f7f4eee72b4818fbc49116172f423f2a8",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.2mm",
+    "series": "hangprinter_5_pulley_reduced",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 7.39003014554432,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.2mm",
+      "machine": "hangprinter_5_pulley_reduced",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.8,
+      "acceptance": "no point rejected",
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p2mm_benchmark_923c2baa_hangprinter_5_pulley_reduced.json": "2e0ad6e8793696684cafc66d03f54b1a17e347283a88aa0e184d42160e948f15"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "passed",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "1ab4cd5ee03a2eb485e163f34da1434325910c6209320dc283cf92d61dfbd415",
+    "experiment_fingerprint": "047dfd6ad2a886ffa264287c8f6824add052126ba64a14d2eca3e3d9dc8d5b4c",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.5mm",
+    "series": "hangprinter_3",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 7.61595661584895,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.5mm",
+      "machine": "hangprinter_3",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.45,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p5mm_benchmark_923c2baa_hangprinter_3.json": "74b201b22e57496c3f8bfcd6b2c3eeb20d1f39134512cdf95dc71e9c9befb3bd"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "883d0233cc3dd2ce0fccbd7284947f00d8ca41692247d19c022b8c89602a4101",
+    "experiment_fingerprint": "0de175c8b9ab897abc8f52736c15d4db80cecb7ff74b7b9f9dad38e7d7a4166a",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.5mm",
+    "series": "hangprinter_4",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 10.918064348933083,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.5mm",
+      "machine": "hangprinter_4",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          -1645.45,
+          950.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.2,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p5mm_benchmark_923c2baa_hangprinter_4.json": "19c48859adba698ced47bc0282bbfec32aae94eabc0c122705e19d5ada754e04"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "575b03a3634eb5b95562fcf2bafb2942b0692721486098be2068ebed313acf39",
+    "experiment_fingerprint": "4cddf401f12506d3f434d91ae6569a70d3f2384fa282cddd4678dd16f9558d42",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.5mm",
+    "series": "hangprinter_5",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 11.269155164749465,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.5mm",
+      "machine": "hangprinter_5",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.4,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p5mm_benchmark_923c2baa_hangprinter_5.json": "f59fbc73d4ded230abe6eba1fd1795229ab4373c6dcd339d0b225defe49756f2"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "56e1a2fe3882534b2923f63148c403727c3ea0c79a8a556272d253c500e2432b",
+    "experiment_fingerprint": "e54afe9026bca6894197ba9935a4782229bfe5a47f56c357bd1be1deb944f89d",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
+  },
+  {
+    "metric": "robustness-noise-0.5mm",
+    "series": "hangprinter_5_pulley_reduced",
+    "source": "autocal/tools/robustness_benchmark.py",
+    "value": 19.343851845314962,
+    "protocol": {
+      "recording": "923c2baa",
+      "variant": "noise-0.5mm",
+      "machine": "hangprinter_5_pulley_reduced",
+      "observable": "max anchor distance error of the point fit",
+      "truth_mm": [
+        [
+          0.0,
+          -1900.0,
+          -280.0
+        ],
+        [
+          1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          1900.0,
+          -280.0
+        ],
+        [
+          -1900.0,
+          0.0,
+          -280.0
+        ],
+        [
+          0.0,
+          0.0,
+          1900.0
+        ]
+      ],
+      "limit_mm": 1.8,
+      "acceptance": null,
+      "inputs_sha256": {
+        "autocal/tools/robustness_benchmark.py": "047ab1e19acecac7dca32a9a82c9cceb5c6268c7c41fc3049663631b97ce9abd",
+        "autocal/tools/robustness_cases.py": "d5a352a7f58645de1262a51f9fcf87b773ae5c655fd5334fd576559031e475be",
+        "autocal/tools/disturb_dataset.py": "4fc20ae990617267cab627f3e57b65d7c20ecaf4b95511bf7fea0c9751d57b89",
+        "autocal/data/references/noisy_0p5mm_benchmark_923c2baa_hangprinter_5_pulley_reduced.json": "d1530a3dd4fffbd0631d70ad87b249577df25a79ae368fe10a974f2a607e29a3"
+      }
+    },
+    "commit": "5302fed099c153cb3b538c4f9e0d1f6259d1131e",
+    "status": "reported",
+    "exit_code": 0,
+    "attempt": "51297806868.1",
+    "recorded_at": "2026-12-23T09:29:45+00:00",
+    "fingerprint": "681d2e6df054519b3b07da6eec46c6e3e68013e60e583df3522c012279ceea9c",
+    "experiment_fingerprint": "45677e6c87d22590de9f62451c5bb23e9add97fc98ec955f926199bb552ad5e7",
+    "date": "2026-12-23T10:27:06+01:00",
+    "context": {
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0
+    }
   }
 ]
