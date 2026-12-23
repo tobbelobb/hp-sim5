@@ -127,6 +127,29 @@ fn a_print_that_grows_into_a_line_tightens_it_softly() {
 }
 
 #[test]
+fn a_layer_under_a_line_that_is_pulled_aside_does_not_jerk_it() {
+    // A ridge that slopes grows while the weight pulls the line along it.
+    let anchor = [-0.3, 0.0, 0.1];
+    for (side, slope) in [(0.4, 0.2), (0.6, 0.3)] {
+        let mut w = hung(anchor, [0.3, 0.0, 0.1], 0.6, [G, side * G, 0.0]);
+        w.set_line_contact(Some(BED), MU);
+        let (mut most, mut before, mut jerks) = (0.0_f64, f64::INFINITY, 0);
+        for step in 0..5000 {
+            if step % 100 == 0 && step >= 1000 {
+                let top = 0.095 + 0.0004 * f64::from(step / 100 - 10);
+                w.raise_print(&cells(|x, y| if x.abs() < 0.02 && y.abs() < 0.35 { top + slope * y.max(0.0) } else { 0.0 }));
+            }
+            damp(&mut w);
+            w.step(DT).unwrap();
+            let now = tension(&mut w, 0, 0);
+            jerks += usize::from(step > 1000 && now > 1.5 * before.max(5.0));
+            (most, before) = (if step > 1000 { most.max(now) } else { 0.0 }, now);
+        }
+        assert!(!w.line_contacts().is_empty() && jerks == 0 && most < 2.0 * G, "{side} {slope}: {most} N, {jerks} jerks");
+    }
+}
+
+#[test]
 fn contacts_on_the_print_survive_a_new_world_with_the_same_state() {
     let down = [0.0, -G, 0.0];
     let (anchor, at) = ([0.0, 0.3, 0.1], [-0.4, 0.1, 0.1]);
