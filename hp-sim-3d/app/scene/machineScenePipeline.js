@@ -271,7 +271,8 @@ function buildStepperMotorComponent(prim) {
   if (numPolePairs !== null) stepper.numPolePairs = Math.round(numPolePairs);
   if (dampingCoeff !== null) stepper.dampingCoeff = dampingCoeff;
   if (maxSpeedRad !== null) stepper.maxSpeedRad = maxSpeedRad;
-  for (const name of ['coggingTorque', 'coggingFreq', 'coulombFriction', 'stictionTorque', 'stictionSpeed', 'windageCoeff']) {
+  for (const name of ['coggingTorque', 'coggingFreq', 'coulombFriction', 'stictionTorque', 'stictionSpeed', 'windageCoeff',
+    'driveCurrent', 'phaseResistance', 'phaseInductance', 'supplyVoltage']) {
     const value = readNumericAttribute(prim, `stepper:${name}`);
     if (value !== null) stepper[name] = value;
   }

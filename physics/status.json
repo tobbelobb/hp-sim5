@@ -887,11 +887,13 @@
       "open_gaps": [
         "A8",
         "A10",
-        "A23"
+        "A23",
+        "A26"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/solver.rs",
         "src/wasm/cable_solver/tests/native_engine.rs",
+        "src/wasm/cable_solver/tests/stepper_speed.rs",
         "src/wasm/cable_solver/tests/contact.rs",
         "src/wasm/cable_solver/tests/line_contact.rs",
         "src/wasm/cable_solver/tests/print_contact.rs",
@@ -908,10 +910,22 @@
         "hp4-slack-strands",
         "exceptions",
         "unified-cable-solver",
-        "strain-storage-tuning"
+        "strain-storage-tuning",
+        "stepper-pull-out"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [
+        {
+          "id": "stepper-speed-losses",
+          "title": "Check the stepper's torque at speed against a measured curve",
+          "state": "open",
+          "gaps": [
+            "A26"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
+          ]
+        },
         {
           "id": "slack-strands",
           "title": "Bound slack-rope and effector-rotation errors in a current scene",
@@ -1394,6 +1408,12 @@
       "title": "Cables may reach the bed or earlier layers during motion",
       "importance": 3,
       "why": "The level carriage check covers straight spans. Tilt, sag and deposited material can use up the remaining clearance."
+    },
+    {
+      "id": "A26",
+      "title": "Simulated steppers keep more torque at speed than datasheets show",
+      "importance": 3,
+      "why": "The motor model leaves out iron losses and real driver limits. A real motor may lose steps at speeds where the simulated one does not."
     }
   ],
   "glossary": [

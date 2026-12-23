@@ -983,7 +983,20 @@ struct OpenLoopTrial {
     inertia: f64,
     // Torque needed to stop without cable load, and static friction limit.
     sticking: Option<(f64, f64)>,
+    // Windings driven by a voltage-limited chopper, with the rotor angle,
+    // field start and phase currents the step starts from.
+    windings: Option<(Windings, f64, f64, (f64, f64))>,
 }
+
+// A position motor's state when the last step ended: its target and rotor
+// angle and, for windings, its phase currents (NaN: none).
+#[derive(Clone, Copy)]
+struct FieldStart {
+    target: f64,
+    angle: f64,
+    current: (f64, f64),
+}
+const NO_FIELD: FieldStart = FieldStart { target: f64::NAN, angle: f64::NAN, current: (f64::NAN, f64::NAN) };
 
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
@@ -1011,7 +1024,9 @@ pub struct PhysicsWorld {
     // (NaN: none). The driver turns the field on from that target during the
     // next step, unless the host has since moved the rotor (a restored
     // checkpoint, a kinematic pose).
-    field_starts: Vec<(f64, f64)>,
+    field_starts: Vec<FieldStart>,
+    // Phase currents each open-loop motor with windings ends this step with.
+    end_currents: Vec<(usize, (f64, f64))>,
     // Reusable per-step scratch buffers for constraints().
     firsts: Vec<usize>,
     weights: Vec<f64>,
@@ -1093,6 +1108,7 @@ impl PhysicsWorld {
             conservative: Vec::new(),
             saturated: Vec::new(),
             field_starts: Vec::new(),
+            end_currents: Vec::new(),
             firsts: Vec::new(),
             weights: Vec::new(),
             kinematic: Vec::new(),
@@ -1126,6 +1142,7 @@ impl PhysicsWorld {
             conservative: Vec::new(),
             saturated: self.saturated.clone(),
             field_starts: self.field_starts.clone(),
+            end_currents: Vec::new(),
             firsts: Vec::new(),
             weights: Vec::new(),
             kinematic: Vec::new(),
@@ -1559,6 +1576,7 @@ impl PhysicsWorld {
         }
         let result = loop {
             self.open_loop.clear();
+            self.end_currents.clear();
             let result = self.advance(dt);
             if result.is_ok() {
                 let mut retry = self.check_open_loop(dt);
@@ -1606,10 +1624,14 @@ impl PhysicsWorld {
             self.field_starts.extend((0..self.entities.len()).map(|id| {
                 let e = &self.entities[id];
                 if !has(e, MOTOR) || !has(e, SPOOL) || e[ent::HAS_ORIENTATION] == 0.0 || e[ent::TORQUE_MODE] != 0.0 {
-                    return (f64::NAN, f64::NAN);
+                    return NO_FIELD;
                 }
                 let (_, reference, local) = spool_frame(&self.entities, id);
-                (e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE], spool_angle(reference, local, v(e, ent::SPOOL_AXIS_LOCAL)))
+                FieldStart {
+                    target: e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE],
+                    angle: spool_angle(reference, local, v(e, ent::SPOOL_AXIS_LOCAL)),
+                    current: self.end_currents.iter().find(|c| c.0 == id).map_or((f64::NAN, f64::NAN), |c| c.1),
+                }
             }));
         } else {
             self.contacts.undo(&mut self.cables);
@@ -1631,8 +1653,18 @@ impl PhysicsWorld {
     fn check_open_loop(&mut self, dt: f64) -> bool {
         let mut retry = false;
         for trial in &self.open_loop {
-            let OpenLoopTrial { id, phase, shift, limit, inertia, sticking } = *trial;
+            let OpenLoopTrial { id, phase, shift, limit, inertia, sticking, windings } = *trial;
             let e = &self.entities[id];
+            let (orientation, _, _) = spool_frame(&self.entities, id);
+            let speed = dot(v(e, ent::ANGULAR_VELOCITY), spool_axis(e, orientation));
+            // The windings over the rotor's actual path, and the currents the
+            // step ends with.
+            let actual = windings.map(|(w, angle, start, current)| {
+                drive(&w, current, angle, speed * dt, start, start + shift, dt)
+            });
+            if let Some(d) = actual {
+                self.end_currents.push((id, d.current));
+            }
             if let Some((stop, breakaway)) = sticking {
                 // A trial that held the shaft tells us what the cable actually
                 // pulled at rest. Use that load to estimate sliding friction.
@@ -1646,15 +1678,18 @@ impl PhysicsWorld {
             if limit == 0.0 || self.saturated.iter().any(|s| s.0 == id) {
                 continue;
             }
-            let (orientation, _, _) = spool_frame(&self.entities, id);
-            let speed = dot(v(e, ent::ANGULAR_VELOCITY), spool_axis(e, orientation));
             // With a fixed command the field releases mean torque × sweep.
             // End-speed integration dissipates ½I(Δω)². Check the drive work
             // alone so a falling load can still accelerate the rotor. A
             // turning field is averaged over the phase the rotor sweeps
             // against it.
+            // Windings are checked the same way against their mean torque
+            // over the actual path.
             let sweep = speed * dt;
-            let mean = swept(limit, e[ent::POLE_PAIRS], phase, sweep - shift).0;
+            let (mean, limit, damping) = match actual {
+                Some(d) => (d.mean, d.bound, 0.0),
+                None => (swept(limit, e[ent::POLE_PAIRS], phase, sweep - shift).0, limit, e[ent::MOTOR_DAMPING]),
+            };
             let loss = 0.5 * inertia * (speed - e[ent::START_SPEED]).powi(2);
             if (e[ent::DRIVE_TORQUE] - mean) * sweep > loss + 1e-14 && !self.conservative.contains(&id) {
                 self.conservative.push(id);
@@ -1662,7 +1697,7 @@ impl PhysicsWorld {
                 continue;
             }
             // Only the electromagnetic part is limited by holding torque.
-            let field = e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * speed;
+            let field = e[ent::DRIVE_TORQUE] + damping * speed;
             if field.abs() > limit {
                 self.saturated.push((id, limit.copysign(field)));
                 retry = true;
@@ -2998,10 +3033,11 @@ impl PhysicsWorld {
             // start: the field turns at an even rate from last step's target
             // to this one. Without one (a new world, a motor leaving torque
             // mode, a rotor the host has moved) it is at this one throughout.
-            let start = match self.field_starts.get(id) {
-                Some(&(start, at)) if valid_dt && start.is_finite() && at == angle => start,
-                _ => target,
+            let last = match self.field_starts.get(id) {
+                Some(&f) if valid_dt && f.target.is_finite() && f.angle == angle => f,
+                _ => FieldStart { target, ..NO_FIELD },
             };
+            let start = last.target;
             let housing = if e[ent::PARENT] >= 0.0 {
                 let moi = self.aggregate_inertia(e[ent::PARENT] as usize);
                 dot(axis, world_inverse(&moi, axis)).max(0.0)
@@ -3025,6 +3061,7 @@ impl PhysicsWorld {
             // The drive's torque k_t·I and, in position modes, its stiffness
             // ∂τ/∂θ, which the spool's step and the cable solve both treat
             // implicitly. The servo's current limit is applied below.
+            let mut trial_windings = None;
             let (drive, stiffness) = if torque_mode {
                 self.entities[id][ent::SERVO_ENGAGED] = 0.0;
                 // Back-EMF: the current, and so the torque, falls with speed.
@@ -3046,8 +3083,24 @@ impl PhysicsWorld {
                 let limit = e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0);
                 let poles = e[ent::POLE_PAIRS];
                 let phase = wrap(angle - start);
+                // Windings on a voltage-limited driver replace the ideal
+                // current source and the damping that stood in for back-EMF.
+                let windings = if valid_dt { self.windings(id, limit) } else { None };
+                let predicted = windings.map(|w| {
+                    let current = if last.current.0.is_finite() && last.current.1.is_finite() { last.current } else { w.commanded(start) };
+                    (w, current, drive(&w, current, angle, omega * dt, start, target, dt))
+                });
                 let (field, k) = if let Some(&(_, bounded)) = self.saturated.iter().find(|s| s.0 == id) {
                     (bounded, 0.0)
+                } else if let Some((w, current, d)) = predicted {
+                    if self.conservative.contains(&id) {
+                        // As below, with the field the currents make now.
+                        let k = 0.5 * d.bound * poles.abs();
+                        let p = w.poles * angle;
+                        (w.kt * (current.1 * cos(p) - current.0 * sin(p)) - k * sweep, k)
+                    } else {
+                        (d.mean, d.stiffness)
+                    }
                 } else if self.conservative.contains(&id) {
                     // |dτ/dθ| ≤ limit·p, so the exact mean over any sweep s
                     // differs from the initial torque by at most limit·p·|s|/2.
@@ -3060,9 +3113,14 @@ impl PhysicsWorld {
                     let (mean, slope) = swept(limit, poles, phase, sweep);
                     (mean, 0.5 * slope)
                 };
-                // Damping must oppose the accepted speed even on a reversal.
-                let damping = if valid_dt { e[ent::MOTOR_DAMPING] / dt } else { 0.0 };
-                (field - e[ent::MOTOR_DAMPING] * omega, k + damping)
+                if let Some((w, current, _)) = predicted {
+                    trial_windings = Some((w, angle, start, current));
+                    (field, k)
+                } else {
+                    // Damping must oppose the accepted speed even on a reversal.
+                    let damping = if valid_dt { e[ent::MOTOR_DAMPING] / dt } else { 0.0 };
+                    (field - e[ent::MOTOR_DAMPING] * omega, k + damping)
+                }
             };
             let (delta, drive) = if torque_mode {
                 self.entities[id][ent::DRIVE_TORQUE] = drive;
@@ -3146,6 +3204,7 @@ impl PhysicsWorld {
                         phase: wrap(angle - start),
                         shift: target - start,
                         limit: e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0),
+                        windings: trial_windings,
                     });
                 }
                 let passive = if valid_dt { c / dt } else { 0.0 };
@@ -3212,6 +3271,12 @@ impl PhysicsWorld {
                 put_q(&mut self.entities[id], ent::ORIENTATION, orient);
             }
         }
+    }
+    /// An open-loop motor's windings and driver, making `holding` at its
+    /// chopper current, or None for an ideal current source.
+    fn windings(&self, id: usize, holding: f64) -> Option<Windings> {
+        let e = &self.entities[id];
+        Windings::of(holding, e[ent::POLE_PAIRS], e[ent::DRIVE_CURRENT], e[ent::PHASE_RESISTANCE], e[ent::PHASE_INDUCTANCE], e[ent::SUPPLY_VOLTAGE])
     }
     /// A closed-loop stepper: a current-limited PID servo on the multi-turn
     /// encoder angle, tuned from the motor itself. Full current (the holding
@@ -4125,6 +4190,124 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
         }
     };
     Some((e[ent::FRICTION] * angle).exp())
+}
+/// An open-loop stepper's two windings and its chopper driver (M1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Windings {
+    /// Torque per ampere of the current vector's amplitude (N·m/A). It is
+    /// also the back-EMF constant (V·s/rad, peak per phase).
+    pub kt: f64,
+    /// The chopper's peak phase current (A): √2 times its RMS setting.
+    pub peak: f64,
+    pub resistance: f64,
+    pub inductance: f64,
+    /// The most the driver can put across a phase (V).
+    pub volts: f64,
+    pub poles: f64,
+}
+impl Windings {
+    /// The motor's windings, or None for an ideal current source (any
+    /// attribute missing): its torque, `holding` at the chopper's current,
+    /// then does not fall with speed.
+    pub fn of(holding: f64, poles: f64, rms: f64, resistance: f64, inductance: f64, volts: f64) -> Option<Windings> {
+        let ok = |x: f64| x.is_finite() && x > 0.0;
+        if !(ok(holding) && ok(poles) && ok(rms) && ok(resistance) && ok(inductance) && ok(volts)) {
+            return None;
+        }
+        let peak = std::f64::consts::SQRT_2 * rms;
+        Some(Windings { kt: holding / peak, peak, resistance, inductance, volts, poles })
+    }
+    /// The commanded current vector (A, phases a and b) at a motor angle.
+    pub fn commanded(&self, angle: f64) -> (f64, f64) {
+        (self.peak * cos(self.poles * angle), self.peak * sin(self.poles * angle))
+    }
+}
+/// What the windings do through one step.
+#[derive(Clone, Copy, Debug)]
+pub struct Drive {
+    /// Mean torque on the rotor (N·m) over the step.
+    pub mean: f64,
+    /// −∂mean/∂(end angle) with the rotor's path stretched to the new end, ≥ 0.
+    pub stiffness: f64,
+    /// Phase currents when the step ends (A).
+    pub current: (f64, f64),
+    /// kt times the largest current amplitude in the step: the most torque
+    /// the field can make at any rotor angle.
+    pub bound: f64,
+}
+/// Integrates the phase currents through a step of `dt`, in which the rotor
+/// turns evenly from `angle` by `sweep` and the commanded field evenly from
+/// `start` to `target` (motor angles, rad), from `current` (A).
+///
+/// The driver regulates each phase's current to its microstep sine, as a
+/// chopper does, but can put at most ±volts across the phase: the winding
+/// obeys L·di/dt = v − R·i − e, with back-EMF e = kt·ω·(−sin pθ, cos pθ).
+/// While the voltage suffices, the current follows the command and the
+/// back-EMF does nothing. At speed, L·di/dt and the back-EMF use up the
+/// supply: the current falls short of the command and lags it, so the pull-out
+/// torque falls, and the back-EMF drives a current that brakes the rotor.
+/// Each substep solves the winding exactly for a constant voltage, the
+/// deadbeat voltage clamped to the supply.
+pub fn drive(w: &Windings, current: (f64, f64), angle: f64, sweep: f64, start: f64, target: f64, dt: f64) -> Drive {
+    let field = w.poles * (target - start);
+    // The field turns evenly: rotate the command by a fixed angle per call.
+    let (mut c, mut s) = (cos(w.poles * start), sin(w.poles * start));
+    let mut turn = None;
+    drive_with(w, current, angle, sweep, field, dt, |t| {
+        // Called at t = 1/n, 2/n, ...: the first call fixes the turn.
+        let (tc, ts) = *turn.get_or_insert_with(|| (cos(field * t), sin(field * t)));
+        (c, s) = (c * tc - s * ts, s * tc + c * ts);
+        (w.peak * c, w.peak * s)
+    })
+}
+/// `drive` with any command: the current vector the driver wants at each
+/// fraction of the step, called once per substep in order, as the field
+/// turns by about `field` electrical radians.
+pub fn drive_with(w: &Windings, current: (f64, f64), angle: f64, sweep: f64, field: f64, dt: f64, mut command: impl FnMut(f64) -> (f64, f64)) -> Drive {
+    let p = w.poles;
+    let rotor = p * sweep;
+    // Substeps resolve the electrical angle (both the rotor's and the
+    // field's) to 0.2 rad and the winding's time constant to a quarter.
+    let tau = w.inductance / w.resistance;
+    let n = [1.0, rotor.abs() / 0.2, field.abs() / 0.2, 4.0 * dt / tau]
+        .into_iter()
+        .fold(0.0, f64::max)
+        .ceil()
+        .min(4096.0);
+    let h = dt / n;
+    let x = h / tau;
+    let decay = (-x).exp();
+    // Current change per volt over the substep, and the mean current's.
+    let gain = h / w.inductance * if x < 1e-8 { 1.0 } else { -(-x).exp_m1() / x };
+    let mean_gain = h / w.inductance * if x < 1e-4 { 0.5 - x / 6.0 } else { (x - 1.0 + decay) / (x * x) };
+    let mean_hold = if x < 1e-8 { 1.0 } else { -(-x).exp_m1() / x };
+    let speed = if dt > 0.0 { sweep / dt } else { 0.0 };
+    let half = 0.5 * rotor / n;
+    let sinc = if half == 0.0 { 1.0 } else { sin(half) / half };
+    let (mut a, mut b) = current;
+    let mut bound = a.hypot(b);
+    let (mut torque, mut stiffness) = (0.0, 0.0);
+    // The rotor's electrical angle at each substep's middle, by rotation.
+    let (mut s, mut c) = (sin(p * angle + half), cos(p * angle + half));
+    let (ts, tc) = (sin(2.0 * half), cos(2.0 * half));
+    for k in 0..n as usize {
+        let mid = (k as f64 + 0.5) / n;
+        if k > 0 {
+            (s, c) = (s * tc + c * ts, c * tc - s * ts);
+        }
+        let emf = (-w.kt * speed * s, w.kt * speed * c);
+        let goal = command((k as f64 + 1.0) / n);
+        let phase = |i: f64, e: f64, goal: f64| {
+            let v = ((goal - decay * i) / gain + e).clamp(-w.volts, w.volts);
+            (decay * i + gain * (v - e), mean_hold * i + mean_gain * (v - e))
+        };
+        let ((na, ma), (nb, mb)) = (phase(a, emf.0, goal.0), phase(b, emf.1, goal.1));
+        torque += w.kt * sinc * (mb * c - ma * s);
+        stiffness += mid * p * w.kt * sinc * (ma * c + mb * s);
+        (a, b) = (na, nb);
+        bound = bound.max(a.hypot(b));
+    }
+    Drive { mean: torque / n, stiffness: (stiffness / n).max(0.0), current: (a, b), bound: w.kt * bound }
 }
 /// A torque −amplitude·sin(periods·θ) averaged over the angle swept from
 /// `angle`, and the slope of that mean, ∂τ/∂θ ≥ 0 where it restores.

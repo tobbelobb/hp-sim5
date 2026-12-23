@@ -1,5 +1,5 @@
 //! Packed replay files written by scripts/record_engine_replay.mjs.
-use hp_sim5_cable_solver::{engine::PhysicsWorld, Entity};
+use hp_sim5_cable_solver::{engine::PhysicsWorld, layout::entity as ent, Entity};
 
 struct Rd<'a>(&'a [u8], usize);
 impl Rd<'_> {
@@ -18,6 +18,9 @@ impl Rd<'_> {
     }
 }
 pub struct Recording {
+    // Floats per entity: 160 in version 1 files, written before the motor
+    // windings slots.
+    width: usize,
     regions: Vec<Vec<f64>>,
     params: Vec<[f64; 4]>,
     spool: Vec<Vec<f64>>,
@@ -25,7 +28,12 @@ pub struct Recording {
 }
 pub fn load(bytes: &[u8]) -> Recording {
     let mut r = Rd(bytes, 0);
-    assert_eq!(r.u32(), 0x31525048, "bad magic");
+    let width = match r.u32() {
+        0x31525048 => 160,
+        0x32525048 => r.u32() as usize,
+        _ => panic!("bad magic"),
+    };
+    assert!(width <= ent::LEN, "entity width {width}");
     let n = r.u32() as usize;
     let lens: Vec<usize> = (0..n).map(|_| r.u32() as usize).collect();
     let np = r.u32() as usize;
@@ -52,6 +60,7 @@ pub fn load(bytes: &[u8]) -> Recording {
         })
         .collect();
     Recording {
+        width,
         regions,
         params,
         spool,
@@ -59,7 +68,15 @@ pub fn load(bytes: &[u8]) -> Recording {
     }
 }
 pub fn build(rec: &Recording) -> PhysicsWorld {
-    let entities: Vec<Entity> = rec.regions[0].as_chunks::<160>().0.to_vec();
+    // Slots a file predates are NaN: absent optional attributes.
+    let entities: Vec<Entity> = rec.regions[0]
+        .chunks_exact(rec.width)
+        .map(|old| {
+            let mut e = [f64::NAN; ent::LEN];
+            e[..rec.width].copy_from_slice(old);
+            e
+        })
+        .collect();
     let paths: Vec<Vec<f64>> = rec.regions[2..].to_vec();
     let mut w = PhysicsWorld::new(entities, paths);
     w.options.copy_from_slice(&rec.regions[1]);
@@ -74,11 +91,11 @@ pub fn build(rec: &Recording) -> PhysicsWorld {
     }
     w
 }
-pub fn apply(w: &mut PhysicsWorld, diffs: &[(u32, u32, f64)]) {
+pub fn apply(w: &mut PhysicsWorld, rec: &Recording, diffs: &[(u32, u32, f64)]) {
     for &(region, i, v) in diffs {
         let i = i as usize;
         match region {
-            0 => w.entities[i / 160][i % 160] = v,
+            0 => w.entities[i / rec.width][i % rec.width] = v,
             1 => w.options[i] = v,
             _ => unreachable!(),
         }

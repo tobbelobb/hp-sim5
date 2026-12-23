@@ -838,7 +838,7 @@ fn gather(
 }
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {
-    5
+    6
 }
 #[no_mangle]
 pub extern "C" fn alloc_buffer(len: usize) -> *mut f64 {

@@ -5,7 +5,7 @@ use hp_sim5_cable_solver::{
 };
 
 fn entity(id: f64, x: f64) -> Entity {
-    let mut e = [0.0; 160];
+    let mut e = [0.0; ent::LEN];
     e[ent::POSITION] = x;
     for i in [6, 13, 20, 24, 82, 89, 96, 100] {
         e[i] = 1.0;

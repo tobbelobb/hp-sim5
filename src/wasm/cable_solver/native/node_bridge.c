@@ -8,6 +8,7 @@
 #include <string.h>
 
 #define PATH_HEADER 9
+#define ENTITY_LEN 164
 #define PATH_LINK 5
 #define PATH_JOINT 16
 
@@ -107,7 +108,7 @@ static Host *receiver(napi_env env, napi_callback_info info, size_t *argc, napi_
 }
 static napi_value entities(napi_env env, napi_callback_info info) {
     size_t argc = 0; Host *host = receiver(env, info, &argc, NULL);
-    return host ? buffer_view(env, host, 0, engine_entities(host->world), host->entities * 160) : NULL;
+    return host ? buffer_view(env, host, 0, engine_entities(host->world), host->entities * ENTITY_LEN) : NULL;
 }
 static napi_value options(napi_env env, napi_callback_info info) {
     size_t argc = 0; Host *host = receiver(env, info, &argc, NULL);
@@ -350,23 +351,23 @@ static napi_value create(napi_env env, napi_callback_info info) {
     napi_value args[3], object;
     double *entity_data, *path_data, path_count;
     CHECK(napi_get_cb_info(env, info, &argc, args, NULL, NULL));
-    if (argc != 3 || !doubles(env, args[0], &entity_data, &entity_len) || entity_len % 160 ||
+    if (argc != 3 || !doubles(env, args[0], &entity_data, &entity_len) || entity_len % ENTITY_LEN ||
         !doubles(env, args[1], &path_data, &path_len) ||
         napi_get_value_double(env, args[2], &path_count) != napi_ok || !isfinite(path_count) ||
         path_count < 0 || path_count > path_len || path_count != floor(path_count)) {
         napi_throw_type_error(env, NULL, "Expected prepared Float64Array entity/path records and path count"); return NULL;
     }
-    size_t count = entity_len / 160, cursor = 0;
+    size_t count = entity_len / ENTITY_LEN, cursor = 0;
     for (size_t i = 0; i < count; i++) {
-        double parent = entity_data[i * 160 + 50];
+        double parent = entity_data[i * ENTITY_LEN + 50];
         if (parent != -1 && (!index_valid(parent, count) || parent == i)) {
             napi_throw_range_error(env, NULL, "Invalid prepared parent index"); return NULL;
         }
     }
     for (size_t i = 0; i < count; i++) {
         size_t ancestor = i, depth = 0;
-        while (entity_data[ancestor * 160 + 50] >= 0) {
-            ancestor = (size_t)entity_data[ancestor * 160 + 50];
+        while (entity_data[ancestor * ENTITY_LEN + 50] >= 0) {
+            ancestor = (size_t)entity_data[ancestor * ENTITY_LEN + 50];
             if (ancestor == i || ++depth >= count) {
                 napi_throw_range_error(env, NULL, "Cyclic prepared parent indices"); return NULL;
             }
