@@ -98,6 +98,8 @@ export class CablePathComponent {
     this.initialStorageTension = 0.0;
     // Serialized spool winding history (Float64Array) preserved across re-prepare, checkpoints, and backend swaps.
     this.spoolHistory = null;
+    // The spring of a mouse grab is no line in the machine: things do not stop it.
+    this.touchesNothing = false;
     this.stored = new Array(cw.length).fill(0.0);
     this.cableHalfWidth = Number.isFinite(cableHalfWidth) ? Math.max(0.0, cableHalfWidth) : 0.0;
     const initialHalfWidth = initialLayeringEnabled ? this.cableHalfWidth : 0.0;

@@ -224,7 +224,9 @@ pub mod path {
     /// Rope compliance per unit length, 1/EA (∞: no stiffness).
     pub const COMPLIANCE_PER_LENGTH: usize = 3;
     pub const DAMPING_PER_LENGTH: usize = 4;
-    // Slot 5 is reserved.
+    /// Negative for what is no line in the machine, like the spring of a mouse
+    /// grab: it touches nothing. Old recordings hold an iteration count here.
+    pub const TOUCHES: usize = 5;
     pub const HALF_WIDTH: usize = 6;
     pub const TOTAL_REST_LENGTH: usize = 7;
     pub const MACHINE: usize = 8;
@@ -254,6 +256,9 @@ pub mod link_kind {
     pub const PINHOLE: u32 = 2;
     pub const HYBRID: u32 = 3;
     pub const HYBRID_ATTACHMENT: u32 = 4;
+    /// Where the line bends over something it touches. The engine makes and
+    /// removes these within a step; hosts never see one.
+    pub const CONTACT: u32 = 5;
 }
 
 /// A segment record: one span between two links.

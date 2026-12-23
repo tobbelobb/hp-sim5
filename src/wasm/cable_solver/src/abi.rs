@@ -1,6 +1,6 @@
 //! Thin ABI only. Native consumers use engine::PhysicsWorld directly.
 use crate::{
-    engine::{PhysicsWorld, StepError, OPTIONS},
+    engine::{Block, PhysicsWorld, StepError, OPTIONS},
     Entity,
 };
 
@@ -150,6 +150,30 @@ pub unsafe extern "C" fn engine_set_cable_series_compliance(
     series_compliance: f64,
 ) {
     (*world).set_cable_series_compliance(index, series_compliance);
+}
+/// Lets lines touch a bed centred on the origin, with these half extents and
+/// this top as seen by the centre of a line lying there. A half extent that is
+/// not positive takes the bed away.
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_set_line_contact(world: *mut PhysicsWorld, half_x: f64, half_y: f64, top: f64, friction: f64) {
+    let bed = (half_x > 0.0 && half_y > 0.0 && top.is_finite())
+        .then_some(Block { low: [-half_x, -half_y], high: [half_x, half_y], top });
+    (*world).set_line_contact(bed, friction);
+}
+/// Writes up to `cap` values of `PhysicsWorld::line_contacts` and returns how
+/// many there are.
+/// # Safety
+/// `world` must be live and `out` must point to at least `cap` writable f64s.
+#[no_mangle]
+pub unsafe extern "C" fn engine_line_contacts(world: *const PhysicsWorld, out: *mut f64, cap: usize) -> usize {
+    let contacts = (*world).line_contacts();
+    let n = contacts.len().min(cap);
+    if n > 0 && !out.is_null() {
+        std::ptr::copy_nonoverlapping(contacts.as_ptr(), out, n);
+    }
+    contacts.len()
 }
 /// # Safety
 /// `world` must be live; `index` is in `0..path_count`.

@@ -125,8 +125,8 @@ Optional motor friction parameters and absent missed-step reference offsets use
 NaN sentinels internally; these are not non-finite physical observations.
 
 A path has a nine-slot header (joint count, public path ID, axial stiffness
-EA, compliance per unit length 1/EA, damping per unit length B, reserved, half
-width, total rest length, machine index), then `count + 1`
+EA, compliance per unit length 1/EA, damping per unit length B, −1 for a path that
+touches nothing and otherwise 0, half width, total rest length, machine index), then `count + 1`
 five-slot links (kind, clockwise, stored length, knot angle, knot
 initialization marker), then `count` sixteen-slot joints (public ID, endpoint
 indices, rest length, two attachment vectors, lambda, force magnitude,
@@ -163,6 +163,41 @@ stiffness independent of guide count, Atwood capstan friction over pinholes and
 rollers, energy behaviour, slack sliding and vanishing spans. Its ignored `replay_prepared_world` test replays records
 dumped from a production world (`HP_SIM5_REPLAY`, `HP_SIM5_STEPS`) for
 profiling, for example under callgrind with the `profiling` cargo profile.
+
+### Lines that touch things
+
+`PhysicsWorld::set_line_contact` (`engine_set_line_contact`) gives the lines a bed to
+touch: an upright block with a friction coefficient. Without one, nothing below runs.
+
+`line_contact.rs` splits a free span where it meets an edge of the block, for the length
+of a step. The new link acts as a guide with friction, so the solver needs no new
+constraint: the pieces share tension along the line, and the edge pushes on it. It slides
+along the edge when the pull along it exceeds the friction cone, and lets go when the line
+no longer presses on both faces. The pieces are joined again before the step returns, so
+hosts never see the extra links. `line_contacts` reads the points where lines bend.
+
+Clear spans stay cheap. After one distance calculation, each knows how far its ends can
+move before it can touch, and until then costs one comparison per end and step. In recorded
+prints with every span clear, this adds less than 0.1% to the instruction count.
+A step with lines on the edge costs up to a third more, as the solver gets more segments.
+
+There is no floor here. A tight line is straight between the parts and edges it runs over, so
+it gets no lower than the lowest of them, and hp-sim-3d has its floor 2 cm below the lowest
+fixed part. Only a carriage that is forced through the bed can take a line end down there, and
+then it is the carriage that lacks a contact: a line has no edge to bend over. A loose line
+does lie on the floor, but could pull with no more than its friction there, 3 mN per metre
+(0.45 times the weight at 0.62 g/m), which the solver leaves out with the weight.
+
+A line found cutting through the block, after a new bed or an edit, is laid over the
+edge at its present tension. The length that this takes is called in over 0.25 s, so the
+tension rises without a jerk. If a step with contacts fails to converge, it is tried once
+more without friction on the edges. A failed step takes back all it did to the contacts.
+An exported spool state carries them, so a restored run continues exactly. A span with
+contacts reports its largest tension to the host. `line_contacts` has the tension on each
+side of every bend. While the engine may merge or split spans itself (options 6 and 7, which
+hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks this, except the
+frictionless retry, which no test or trial run has needed yet. It also checks the tension
+against capstan friction, sliding, release and material conservation.
 
 ## Numerical methods
 

@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PositionComponent } from './ecs.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { WorkshopMounts } from './workshop_mounts.js';
-import { Deposits, LINE_RADIUS, StrandBatch, TurnBatch } from './strand_batch.js';
+import { bedSize, LINE_RADIUS } from './print_bed.js';
+import { Deposits, StrandBatch, TurnBatch } from './strand_batch.js';
 import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
 import { MovingLines } from './loose_line.js';
 
@@ -112,15 +113,8 @@ export class Workshop3D {
     this.aluminium = new THREE.MeshStandardMaterial({ color: 0xb8bec2, metalness: .74, roughness: .37 });
     this.parts = [];
     this.axis = new THREE.Vector3();
-    this.spanPoints = new Float32Array(MAX_DRAPE_POINTS * 3);
     this.spanLengths = new Float32Array(MAX_DRAPE_POINTS);
     this.moving = new MovingLines();
-    // Where a line lies: as drawn, and as it moves whatever the camera does.
-    this.rest = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
-    this.touch = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
-    // The same for lines that run beneath the bed
-    this.restBelow = { floorZ: 0, bed: null };
-    this.touchBelow = { floorZ: 0, bed: null };
     this.copies = new WeakMap();
     this.fresh = null;
     this.texture = stone();
@@ -224,9 +218,8 @@ export class Workshop3D {
     const eye = r.machineDetails.pools.eyelet.mesh;
     eye.material = this.ceramic;
     eye.geometry = this.ring;
-    const b = r.referenceMetadata?.bounds;
-    this.bed.scale.x = b ? Math.max(.38, 2*Math.max(Math.abs(b.maxX),Math.abs(b.minX))+.15) : 1.6;
-    this.bed.scale.y = b ? Math.max(.24, 2*Math.max(Math.abs(b.maxY),Math.abs(b.minY))+.15) : 1.6;
+    const bounds = r.referenceMetadata?.bounds, size = bedSize(bounds);
+    this.bed.scale.set(size.x, size.y, 1);
     // Keep low floor anchors accessible when inspecting from underneath.
     this.bed.visible = r.camera.position.z > 0;
     this.floor.visible = r.camera.position.z > this.floor.position.z;
@@ -236,13 +229,7 @@ export class Workshop3D {
       this.plinth.position.z = this.floor.position.z + height/2;
       this.plinth.scale.set(this.bed.scale.x*.86, this.bed.scale.y*.86, height);
     }
-    // Lines are drawn at least a pixel or so wide. Lay them that much higher
-    // too, or the surface hides half of a line seen from afar.
-    const lift = Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget()));
-    for (const [surfaces, up] of [[this.rest, lift], [this.touch, LINE_RADIUS]]) {
-      surfaces.floorZ = this.floor.position.z + up;
-      Object.assign(surfaces.bed, { z: up, halfX: this.bed.scale.x/2 + up, halfY: this.bed.scale.y/2 + up });
-    }
+    r.surfaces.update(this.floor.position.z, bounds, Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget())));
     const reach = r.stage.floor.scale.x/6;
     this.pool.reach.value.set(reach*.75, reach*2.6);
     this._aimShadows(r);
@@ -261,15 +248,6 @@ export class Workshop3D {
     }
     for (let i = this.used; i < this.parts.length; ++i) this.parts[i].visible = false;
     for (const {mesh} of Object.values(r.machineDetails.pools)) mesh.castShadow = true;
-  }
-
-  // Lines between fixed guides below the surface run around or under the bed.
-  _under(joint, surfaces, below) {
-    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
-    const moving = this.render._stageMovingMembers;
-    if (a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB)) return surfaces;
-    below.floorZ = surfaces.floorZ;
-    return below;
   }
 
   // A plain copy of the joint's ends, entities and length, as of now. Reading
@@ -292,21 +270,23 @@ export class Workshop3D {
 
   // Let a line move on to `time`. Call once per picture, before writeSpan.
   // `start` is where on the material the span begins, `stiffness` the line's EA
-  // and `force` its tension.
-  moveSpan(joint, start, time, stiffness, force) {
-    const copy = this._copy(joint);
+  // and `force` its tension. `bends` is where the solver bends it, if it does.
+  moveSpan(joint, start, time, stiffness, force, bends) {
+    const { surfaces, _stageMovingMembers } = this.render, copy = this._copy(joint);
     this.fresh = joint;
-    this.moving.advance(copy, start, time, this._under(copy, this.touch, this.touchBelow), stiffness, force);
+    this.moving.advance(copy, start, time, surfaces.around(copy, _stageMovingMembers, surfaces.touch, bends), stiffness, force);
   }
 
   // The free span of a line, resting on the bed and the floor where it reaches
-  // them. Fills spanLengths to match, and returns the number of points.
-  writeSpan(joint, points = this.spanPoints) {
+  // them. Writes xyz triples to `points`, fills spanLengths to match, and
+  // returns the number of points.
+  writeSpan(joint, bends, points) {
+    const { surfaces, _stageMovingMembers } = this.render;
     const copy = this.fresh === joint ? this.copies.get(joint) : this._copy(joint);
     this.fresh = null;
-    const surfaces = this._under(copy, this.rest, this.restBelow), line = this.moving.get(copy);
-    if (line) return line.write(points, this.spanLengths, surfaces);
-    return writeDrapedCable(points, this.spanLengths, copy.attachmentPointA_world, copy.attachmentPointB_world, copy.restLength, surfaces);
+    const around = surfaces.around(copy, _stageMovingMembers, surfaces.rest, bends), line = this.moving.get(copy);
+    if (line) return line.write(points, this.spanLengths, around);
+    return writeDrapedCable(points, this.spanLengths, copy.attachmentPointA_world, copy.attachmentPointB_world, copy.restLength, around);
   }
 
   dispose() {

@@ -1,3 +1,4 @@
+import Vector3 from '../../src/js/cable_joints_3d/vector3.js';
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { RigidBodyMemberComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { ExtruderComponent } from './hangprinter_extruder.js';
@@ -14,14 +15,20 @@ function moverBodies(world, bodyOf) {
   return bodies;
 }
 
-function readLeg(joint, moverAtA, moverAtB) {
+// `bends` are the points where the leg bends over something it touches, as flat
+// xyz from end A to end B, and `tensions` those at the ends. The mover feels the
+// pull at its own end, towards the nearest bend.
+function readLeg(joint, moverAtA, moverAtB, bends, tensions) {
   const distal = moverAtA !== moverAtB;
-  const tension_n = Math.max(0, joint.constraintForceMagnitude, joint.transferredConstraintForceMagnitude);
+  const tension_n = tensions?.[moverAtA ? 0 : 1] ?? Math.max(0, joint.constraintForceMagnitude, joint.transferredConstraintForceMagnitude);
   const leg = { distal, tension_n };
   if (distal) {
-    const delta = joint.attachmentPointB_world.clone().subtract(joint.attachmentPointA_world);
+    const [mover, other] = moverAtA ? [joint.attachmentPointA_world, joint.attachmentPointB_world]
+      : [joint.attachmentPointB_world, joint.attachmentPointA_world];
+    const next = bends ? new Vector3(...moverAtA ? bends.slice(0, 3) : bends.slice(-3)) : other;
+    const delta = next.clone().subtract(mover);
     if (delta.lengthSq() > 0) {
-      delta.normalize().scale(moverAtA ? 1 : -1);
+      delta.normalize();
       leg.pull_unit_xyz = [delta.x, delta.y, delta.z];
     }
   }
@@ -37,6 +44,8 @@ function appendStrands(world, motors) {
   const bodyOf = id => world.getComponent(id, RigidBodyMemberComponent)?.bodyEntity ?? id;
   const movers = moverBodies(world, bodyOf);
   const joint = id => world.getComponent(id, CableJointComponent);
+  const backend = world.getResource('cableSolverBackend');
+  const bends = backend?.lineContacts?.(), tensions = backend?.lineTensions?.();
   for (const path of world.query([CablePathComponent])) {
     const component = world.getComponent(path, CablePathComponent);
     const segments = component.jointEntities;
@@ -47,7 +56,7 @@ function appendStrands(world, motors) {
     if (!drums.length) continue;
     for (const segment of segments) {
       const current = joint(segment);
-      const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)));
+      const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)), bends?.get(segment), tensions?.get(segment));
       for (const drum of drums) {
         const proximal = (drum === start && segment === segments[0]) || (drum === end && segment === segments.at(-1));
         const stored = proximal ? component.stored?.[segment === segments[0] && drum === start ? 0 : segments.length] : undefined;
