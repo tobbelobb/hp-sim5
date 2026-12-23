@@ -19,7 +19,7 @@ const TAUT = 1e4;
 // Friction and stiffness keep a real line from dropping straight down.
 const LIMP = .06;
 const BISECTIONS = 40;
-const CLOSE = 1e-4, NEAR = 1e-7; // share of the spare length, and m
+const CLOSE = 1e-4; // share of the spare length
 // m. Less slack than this is rounding: 1 µm of sag over 3 m. A search cannot find it.
 const ROUNDING = 1e-12;
 const RADIANS_PER_SEGMENT = .04;
@@ -310,7 +310,7 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
         const middle = i % 5 < 4 && share > 0 ? 1 / Math.sqrt(v + (u - v) * share) : Math.sqrt(low * high);
         const enough = limpEnough(middle), off = Math.abs(total - length);
         a = middle;
-        if (off < Math.max(CLOSE * spare, NEAR)) break;
+        if (off < CLOSE * spare + ROUNDING / 100) break;
         if (enough) {
           low = middle; over = off;
           if (side > 0) lack /= 2;
