@@ -247,3 +247,38 @@ fn an_unexpected_cable_load_breaks_static_friction_in_the_same_step() {
     assert!(e[ent::ANGULAR_VELOCITY + 2] < -0.1);
     assert!(e[ent::CABLE_LOAD_TORQUE] < -0.005);
 }
+
+#[test]
+fn an_open_loop_motor_follows_a_target_that_turns_steps_per_frame() {
+    // At 40 rad/s (6.4 rev/s) the target turns 0.08 rad, 2.5 full steps,
+    // per 2 ms step. A driver issues those steps through the step, so a
+    // motor with torque to spare (0.2 N m against at most 0.07 N m of load,
+    // friction and acceleration) follows the trapezoid, lifting or lowering.
+    let (accel, top, cruise, dt) = (200.0, 40.0, 0.1, 0.002);
+    let ramp = top / accel;
+    let profile = |t: f64| {
+        let total = 2.0 * ramp + cruise;
+        let t = t.clamp(0.0, total);
+        let up = 0.5 * accel * t.min(ramp).powi(2) + top * (t - ramp).clamp(0.0, cruise);
+        let down = (t - ramp - cruise).max(0.0);
+        up + top * down - 0.5 * accel * down.powi(2)
+    };
+    for sign in [1.0, -1.0] {
+        let mut w = hanging(0.02);
+        let s = &mut w.entities[0];
+        s[ent::CLOSED_LOOP] = 0.0;
+        s[ent::HOLDING_TORQUE] = 0.2;
+        s[ent::WINDAGE] = 0.0;
+        for _ in 0..100 {
+            w.step(dt).unwrap();
+        }
+        let start = w.entities[0][ent::COMMANDED_ANGLE];
+        for i in 1..=350 {
+            w.entities[0][ent::COMMANDED_ANGLE] = start + sign * profile(i as f64 * dt);
+            w.step(dt).unwrap();
+        }
+        let e = w.entities[0];
+        assert_eq!(e[ent::MISSED_STEPS], 0.0, "sign {sign}: slipped {} electrical cycles", e[ent::MISSED_STEPS]);
+        assert!((e[ent::COMMANDED_ANGLE] - start - sign * profile(1.0)).abs() < 1e-12);
+    }
+}

@@ -186,12 +186,12 @@ fn open_loop_motor_lags_against_its_friction() {
             w.step(DT).unwrap();
         }
         let e = w.entities[0];
-        // The detent torque averaged over the step's electrical sweep s
+        // The field turns with the rotor through each step, so the rotor
+        // keeps a fixed lag behind the target, where the detent torque
         // balances the drive's damping and the friction.
-        let s = e[ent::POLE_PAIRS] * speed * DT;
         let load = friction(&e, speed) + e[ent::MOTOR_DAMPING] * speed;
-        let mid = (load / (e[ent::HOLDING_TORQUE] * (s / 2.0).sin() / (s / 2.0))).asin() / e[ent::POLE_PAIRS];
-        let lag = e[ent::COMMANDED_ANGLE] + speed * DT - e[ent::ENCODER_ANGLE] - speed * DT / 2.0;
+        let mid = (load / e[ent::HOLDING_TORQUE]).asin() / e[ent::POLE_PAIRS];
+        let lag = e[ent::COMMANDED_ANGLE] - e[ent::ENCODER_ANGLE];
         assert!((lag - mid).abs() < 1e-3 * mid, "{lag} != {mid}");
         // The drive reads back what it supplies, not the losses themselves.
         assert!((e[ent::DRIVE_TORQUE] - friction(&e, speed)).abs() < 1e-4, "{}", e[ent::DRIVE_TORQUE]);
