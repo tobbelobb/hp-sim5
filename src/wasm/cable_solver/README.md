@@ -205,8 +205,9 @@ side of every bend. While the engine may merge or split spans itself (options 6 
 hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks this, except the
 frictionless retry, which its cases never need. It also checks the tension against capstan
 friction, sliding, release and material conservation. `tests/print_contact.rs` compares a
-printed block with a bed of that size, and swings weights over random prints without a failed
-step or a gain in energy.
+printed block with a bed of that size, and swings 1 kg weights over random prints: no step
+fails, and the energy never rises by more than 0.07 J. There the retry does run, about once
+in 8000 steps with contact.
 
 Pictures can show lines bent over things that they do not touch in the solver.
 `show_line_contact` gives the bed for that and `raise_shown_print` the print, and `line_bends`
