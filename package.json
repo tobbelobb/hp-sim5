@@ -8,7 +8,7 @@
     "build:native": "node scripts/build_native_physics.mjs",
     "test:kinematics": "scripts/test_kinematics.sh",
     "test:physics": "node --test tests/benchmark/hp4_logo_stability.test.mjs tests/benchmark/hp4_stability.test.mjs tests/benchmark/hp4_pretension.test.mjs",
-    "test": "npm run test:physics && jest",
+    "test": "scripts/run_ci_tests.sh core",
     "lint": "bash scripts/lint.sh",
     "test:changed": ".venv/bin/python scripts/test_changed.py",
     "check": "npm run lint && npm run test:changed"

@@ -1,6 +1,6 @@
 # Static analysis
 
-Run `npm run lint` before the longer suites. See [setup](../README.md#run-static-checks-first).
+Run `npm run lint` before the longer suites. See [setup](../README.md#set-up-a-clone-or-worktree).
 The [runner](../scripts/lint.sh) uses Git to find tracked and new non-ignored
 files, including local edits. Submodules, archived research runs, reference
 code and documentation examples stay out of the scan. Clippy builds the

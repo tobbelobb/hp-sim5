@@ -16,7 +16,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOTS = ('autocal/tests/', 'tests/python/', 'research-program/tests/')
 ENGINE = ('src/wasm/', 'src/js/cable_joints_3d/', 'public/usd_scenes/', 'hp-sim-3d/app/headlessWorld.js')
-NATIVE = ROOT / 'src/wasm/cable_solver/target/native/physics.node'
 FILE_NAME = re.compile(r'[\w./-]*[\w-]+\.(?:py|mjs|js|sh)\b')
 
 
@@ -99,9 +98,8 @@ def main():
     print(f'{len(changed)} changed files select {len(tests)} Python test files and '
           f'the Jest tests related to {len(scripts)} JavaScript files.', flush=True)
     status = 0
-    # Never test against a missing engine or one older than the edited source.
-    if not args.list and (scripts or tests) and (
-            not NATIVE.is_file() or any(path.startswith('src/wasm/') for path in changed)):
+    # Never test against a missing engine or one built for another branch. Quick when it is current.
+    if not args.list and (scripts or tests):
         subprocess.run([sys.executable, 'scripts/build_test_artifacts.py', 'native'], cwd=ROOT, check=True)
     if scripts:
         jest = ['node_modules/.bin/jest', '--passWithNoTests', *(['--listTests'] if args.list else []),
@@ -114,7 +112,7 @@ def main():
                               cwd=ROOT).returncode
         status |= 0 if code == 5 else code  # A file can hold only slow tests.
     if any(path.startswith(ENGINE) for path in changed):
-        print('Engine or scene inputs changed. Also run npm run test:kinematics and npm run test:physics.')
+        print('Engine or scene inputs changed. Also run npm run test:kinematics and npm test.')
     return 1 if status else 0
 
 

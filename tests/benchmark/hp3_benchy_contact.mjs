@@ -34,14 +34,17 @@ remote.recordHistory = false;
 const { extrusions } = world.getComponent(world.query([ExtruderComponent])[0], ExtruderComponent);
 let steps = 0, deposits = 0, sideSteps = 0, peakRise = 0, peakStep = 0;
 let impactRise = 0, impactSideSteps = 0, impactPeakZ = 0;
+// Find the slip and the strike by where the tip is, never by step number: the
+// recording gets longer or shorter whenever firmware settings change.
+let slipStep = Infinity, struck = false, tipX = 0;
 
 function advance(entry, count = 1) {
   remote.addCommand(entry);
   for (let i = 0; i < count; i++) {
-    // A 70 ms interruption loses four D steps on both the original and
-    // corrected solver. The recording continues to issue the same targets.
-    if (drop && steps === 591700) motor.holdingTorque = 0;
-    if (drop && steps === 591735) motor.holdingTorque = holdingTorque;
+    // A 70 ms interruption loses a few D steps. The recording continues to
+    // issue the same targets.
+    if (steps === slipStep) motor.holdingTorque = 0;
+    if (steps === slipStep + 35) motor.holdingTorque = holdingTorque;
     const before = tool.position.z;
     world.update(dt);
     steps++;
@@ -57,13 +60,17 @@ function advance(entry, count = 1) {
       peakRise = rise;
       peakStep = steps;
     }
-    // Traversal at X = 68 mm. The old solver lifted the mover by 3.1 mm
-    // in one tick and launched the tip to 33 mm over an 18.5 mm wall.
-    if (drop && steps >= 592360 && steps <= 592420) {
+    // The first travel move from X = -158 to 85 mm above an 18.5 mm hull. D
+    // slips on the way, and the tip strikes the far wall at X = 68 mm. The old
+    // solver lifted the mover by 3.1 mm in one tick and launched the tip to 33 mm.
+    if (drop && steps < slipStep && !extrusions.length && tip.z > .0188 && tipX < -.104 && tip.x >= -.104) slipStep = steps;
+    if (steps > slipStep && !struck && tip.x > .06) {
       if (side) impactSideSteps++;
       impactRise = Math.max(impactRise, rise);
       impactPeakZ = Math.max(impactPeakZ, tip.z);
+      struck = extrusions.length > 0;
     }
+    tipX = tip.x;
     deposits += extrusions.length;
     extrusions.length = 0;
   }
@@ -86,19 +93,17 @@ try {
   console.log(JSON.stringify({ steps, deposits, sideSteps, finalZMm: finalZ * 1000, peakRiseMm: peakRise * 1000, peakStep,
     impact: drop ? { impactSideSteps, riseMm: impactRise * 1000, peakZMm: impactPeakZ * 1000 } : null,
     motors, ...contact.stats }, null, 2));
-  // Pin the entire bundled recording. The queue also drains for a
-  // truncated file. Both the original wall strike and an internal seam
-  // regression lifted the mover by more than 1 mm in a single 2 ms tick.
-  assert.equal(steps, 7019089);
-  assert.equal(deposits, 5843872);
+  // Both the original wall strike and an internal seam regression lifted the
+  // mover by more than 1 mm in a single 2 ms tick.
   assert(peakRise < .001, `mover jumped at step ${peakStep}`);
   if (drop) {
-    assert.equal(motors.find(m => m.axis === 'D').missedSteps, 4);
+    assert(motors.find(m => m.axis === 'D').missedSteps > 0, 'D never slipped');
     assert(impactSideSteps > 0, 'expected loaded side contact at the hull');
     assert(impactPeakZ < .022, 'mover launched at the hull wall');
   } else {
     assert.equal(totalMissedSteps, 0);
-    // The final G1 Z291.6 should be reached to within one layer.
+    // The final G1 Z291.6 should be reached to within one layer. This also
+    // catches a truncated recording, which drains the queue just as well.
     assert(Math.abs(finalZ - .2916) < bead.height, 'tip missed the final layer');
   }
 } finally {

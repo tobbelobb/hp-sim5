@@ -8,9 +8,9 @@ export CARGO_BUILD_JOBS=2
 export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
 PYTEST_PARALLEL=(-n "${PYTEST_WORKERS:-auto}" --dist loadfile)
 
-case "${1:-all}" in
-  all|core|services) ;;
-  *) echo "Usage: $0 [all|core|services]" >&2; exit 2 ;;
+case "$#:${1:-all}" in
+  [01]:all|1:core|1:services) ;;
+  *) echo "Usage: $0 [all|core|services]. For single files, use npx jest, node --test or pytest." >&2; exit 2 ;;
 esac
 
 if [[ "${1:-all}" != services ]]; then

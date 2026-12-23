@@ -1,8 +1,9 @@
-// Run with node --test tests/hp-sim-3d-browser-smoke.mjs after installing Playwright Chromium.
+// Run with node --test tests/hp-sim-3d-browser-smoke.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { executablePath } from 'puppeteer';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -12,7 +13,7 @@ test('switch machines, upload USDA, zoom and drag, then print with quality repor
   t.after(() => server.close());
   await server.listen();
   const browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || await executablePath(),
     args: ['--enable-unsafe-swiftshader'],
   });
   t.after(() => browser.close());
