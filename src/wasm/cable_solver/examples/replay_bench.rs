@@ -59,7 +59,7 @@ fn main() {
         if warmup > 0 {
             let mut x = build(&rec);
             for (dt, d) in rec.steps.iter().take(warmup.min(n)) {
-                apply(&mut x, d);
+                apply(&mut x, &rec, d);
                 x.step(*dt).unwrap();
             }
         }
@@ -72,7 +72,7 @@ fn main() {
             // Batch timing keeps clock overhead out of ~30 µs steps.
             if tracing {
                 for k in i..stop {
-                    apply(&mut w, &rec.steps[k].1);
+                    apply(&mut w, &rec, &rec.steps[k].1);
                     let t = Instant::now();
                     w.step(rec.steps[k].0).unwrap();
                     total += t.elapsed();
@@ -82,7 +82,7 @@ fn main() {
                 }
             } else {
                 for k in i..stop {
-                    apply(&mut w, &rec.steps[k].1);
+                    apply(&mut w, &rec, &rec.steps[k].1);
                     let t = Instant::now();
                     w.step(rec.steps[k].0).unwrap();
                     total += t.elapsed();
@@ -122,7 +122,7 @@ fn main() {
         let mut w = build(&rec);
         let mut touching = 0;
         for (dt, d) in &rec.steps[..n] {
-            apply(&mut w, d);
+            apply(&mut w, &rec, d);
             w.step(*dt).unwrap();
             touching += usize::from(!w.line_contacts().is_empty());
         }

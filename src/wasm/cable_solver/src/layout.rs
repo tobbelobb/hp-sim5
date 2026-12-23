@@ -159,7 +159,16 @@ pub mod entity {
     pub const BED_RADIUS: usize = 158;
     /// Rigid bed load at this probe alone (BED_FORCE also includes frame probes).
     pub const CONTACT_LOAD: usize = 159;
-    pub const LEN: usize = 160;
+    /// An open-loop stepper's windings and driver (M1). The chopper's RMS
+    /// current setting (A), at which the motor makes `HOLDING_TORQUE`; the
+    /// phase resistance (Ω) and inductance (H); and the driver's supply
+    /// voltage (V), the most it can put across a phase. NaN in any of them:
+    /// an ideal current source, whose torque does not fall with speed.
+    pub const DRIVE_CURRENT: usize = 160;
+    pub const PHASE_RESISTANCE: usize = 161;
+    pub const PHASE_INDUCTANCE: usize = 162;
+    pub const SUPPLY_VOLTAGE: usize = 163;
+    pub const LEN: usize = 164;
 }
 
 /// Bits of `entity::COMPONENTS`: which host components an entity has.
