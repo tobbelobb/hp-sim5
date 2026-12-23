@@ -66,6 +66,7 @@ export class NativePhysicsEngine extends RustPhysicsEngine {
       setLineContact: (halfX, halfY, top, friction) => host.setLineContact?.(halfX, halfY, top, friction),
       lineContacts: () => host.lineContacts?.() ?? new Float64Array(0),
       showLineContact: (halfX, halfY, top, friction) => host.showLineContact?.(halfX, halfY, top, friction),
+      bedLines: () => host.bedLines?.() ?? 0,
       linesInside: (...block) => host.linesInside?.(...block) ?? true,
       raisePrint: (cells, shown = false) => host.raisePrint?.(cells, shown),
       clearPrint: (shown = false) => host.clearPrint?.(shown),
