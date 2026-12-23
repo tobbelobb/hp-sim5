@@ -39,7 +39,8 @@ void main() {
   #endif
   vec4 view = modelViewMatrix * vec4(centre + radius*outward, 1.);
   #ifdef BEAD
-    n = normalMatrix * (ribbon > .5 ? outward*.55 + vec3(0,0,.85) : outward);
+    // A ribbon's up points at the viewer. Show the face of the bead seen from there.
+    n = normalMatrix * (ribbon > .5 ? outward*.55 + .85*normalize(up*vec3(1.,1.,3.)) : outward);
   #else
     n = normalMatrix * outward;
   #endif
@@ -56,8 +57,12 @@ void main() {
   vec3 N = normalize(n);
   vec3 L = mat3(viewMatrix)*normalize(vec3(-.6,.45,1.));
   float shine = pow(max(dot(N,normalize(L+normalize(eye))),0.),30.);
-  vec3 c = tint * (.49 + .77*max(dot(N,L),0.)) + vec3(.24*shine);
-  #ifndef BEAD
+  float lit = dot(N,L);
+  vec3 c = tint * (.49 + .77*max(lit,0.)) + vec3(.24*shine);
+  #ifdef BEAD
+    // Darken what turns away from the light, so undersides keep their shape.
+    c *= 1. + .3*min(lit,0.);
+  #else
     float m = yarn.x;
     float footprint = max(fwidth(m),.000001);
     float weave = sin(6.283185*(m*630.+yarn.y*5.))*sin(6.283185*(m*630.-yarn.y*5.));
@@ -98,11 +103,13 @@ void main() {
   gl_Position = projectionMatrix * view;
 }`;
 
-// Cross section of an extruded bead: a flat top and two sides that lean out
-// to the widest point. The bed or the course below hides the missing bottom.
-// The middle quad comes first, so a two-triangle draw range is the ribbon.
+// Cross section of an extruded bead: a flat top, two sides that lean out and a
+// bottom. A course is 2 high here, so the bottom meets the top of the course
+// below and nothing shows through a wall or an overhang.
+// The top comes first, so a two-triangle draw range is the ribbon.
 function beadGeometry() {
-  const section = [[-.75,.66],[.75,.66],[-1,-.7],[1,-.7]];
+  const top = .66, bottom = top - 2;
+  const section = [[-.75,top],[.75,top],[-1,bottom],[1,bottom]];
   const position = [], uv = [];
   for (const y of [-.5,.5]) {
     for (const [x,z] of section) { position.push(x,y,z); uv.push(0,y+.5); }
@@ -111,7 +118,7 @@ function beadGeometry() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position,3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
-  geometry.setIndex([...quad(0,1), ...quad(2,0), ...quad(1,3)]);
+  geometry.setIndex([...quad(0,1), ...quad(2,0), ...quad(1,3), ...quad(3,2)]);
   return geometry;
 }
 const RIBBON_INDICES = 6;
@@ -143,7 +150,7 @@ export class StrandBatch {
       uniforms: { pixelScale: { value: 0 }, ribbon: { value: 0 }, lightRay: { value: new THREE.Vector3() } },
     });
     // Use the same positions for shadow maps without the screen-size floor.
-    // A bead's shadow is a ribbon square to the light, at a third of the cost.
+    // A bead's shadow is a ribbon square to the light, at a quarter of the cost.
     this.depth = new THREE.ShaderMaterial({
       defines, vertexShader, fragmentShader: depthFragmentShader,
       uniforms: { pixelScale: { value: 0 }, ribbon: { value: 1 }, lightRay: { value: new THREE.Vector3(-2,1.5,3) } },
@@ -156,7 +163,7 @@ export class StrandBatch {
     this.count = 0;
   }
 
-  // Beads only. Thin on screen, so draw two triangles instead of six.
+  // Beads only. Thin on screen, so draw two triangles instead of eight.
   setRibbon(on) { this.material.uniforms.ribbon.value = +on; }
 
   _chunk() {
