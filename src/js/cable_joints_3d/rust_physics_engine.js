@@ -1,6 +1,6 @@
 import * as ecs from './ecs.js';
 import { bedSize, LINE_FRICTION, LINE_RADIUS } from './print_bed.js';
-import { areBounds, areCells, highest, printOn, printRelief, restorePrint } from './print_relief.js';
+import { isPrint, printOn, printRelief, restorePrint, savePrint } from './print_relief.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent, SwivelPulleyComponent } from './cable_joints_core.js';
 import { SpoolStateComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -138,8 +138,7 @@ export class RustPhysicsEngine {
       throw new Error(`Checkpoint region count mismatch: ${checkpoint.regions.length} vs ${this.regions.length}`);
     }
     const { print } = checkpoint;
-    if (print && !(areCells(print.sent) && areCells(print.rest) && areBounds(print.bounds)
-        && Number.isInteger(print.due) && print.due >= 0 && print.due <= PRINT_STEPS)) {
+    if (print && !(isPrint(print) && Number.isInteger(print.due) && print.due >= 0 && print.due <= PRINT_STEPS)) {
       throw new Error('Invalid print in checkpoint');
     }
     const decode = arr => Float64Array.from(arr, v => typeof v === 'string' ? Number(v) : v);
@@ -553,15 +552,11 @@ export class RustPhysicsEngine {
     }
     if (!known || count > from) this[key] = { relief, count };
   }
-  // The whole print, split in what the solver has and has not, and how many
-  // steps are left until it looks again.
+  // The whole print, and how many steps are left until the solver looks at it.
   _savePrint() {
     if (!this.world.resources.printContact) return undefined;
-    const relief = printRelief(this.world), { bounds } = relief, count = this.printSent?.relief === relief ? this.printSent.count : 0;
-    return {
-      sent: highest(relief.since(0, count)), rest: highest(relief.since(count)), bounds: bounds[4] > 0 ? [...bounds] : null,
-      due: this.lineBed === undefined || this.print?.replaced ? 0 : this.printDue,
-    };
+    const relief = printRelief(this.world), count = this.printSent?.relief === relief ? this.printSent.count : 0;
+    return { ...savePrint(relief, count), due: this.lineBed === undefined || this.print?.replaced ? 0 : this.printDue };
   }
   // Goes on from where another engine had the first `count` raises of this print.
   _resumePrint(relief, count, due) {
@@ -569,8 +564,8 @@ export class RustPhysicsEngine {
     if (this.printSent) this.transport.clearPrint(false);
     if (this.printShown) this.transport.clearPrint(true);
     this.contactsRead = this.bendsRead = this.printSent = this.printShown = null;
-    if (this.lineBed === undefined) return;
     this.print = relief;
+    if (this.lineBed === undefined) return;
     this.printDue = due;
     if (count > 0) this._sendPrint(relief, false, count);
   }

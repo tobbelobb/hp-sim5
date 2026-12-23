@@ -406,7 +406,7 @@ test('a restored machine goes on exactly as it did, with lines on a growing prin
     expect(after.pop()).toEqual(after.pop());
   }
   const { print } = copy;
-  for (const bad of [{ sent: [1, 2] }, { rest: [1.5, 2, .1] }, { rest: [1, 2, -3] }, { bounds: [1] }, { due: 1e20 }, { due: -1 }, { due: .5 }]) {
+  for (const bad of [{ sent: [1, 2] }, { rest: [1.5, 2, .1] }, { rest: [1, 2, -3] }, { rest: [1, 2, true] }, { counts: [2, 1] }, { bounds: null }, { bounds: [1] }, { bounds: [1, 1, -1, -1, .1] }, { bounds: [-1, -1, 1, 1, -1] }, { due: 1e20 }, { due: -1 }, { due: .5 }]) {
     expect(() => hp4.backend.importCheckpoint({ ...copy, print: { ...print, ...bad } })).toThrow('Invalid print');
   }
 });
@@ -440,6 +440,22 @@ test.each([['the solver had', 130], ['the solver was not told of yet', 0]])('a c
   expect(bent(others[0].step(200))).toEqual([0, 0]);
 });
 
+test('a checkpoint has every raise, and leaves a replay its history', () => {
+  const at = top => ({ pos: [0, 0, top] }), low = Math.fround(.1), hp4 = machine({ collisions: true, bounds: null }).step(3);
+  hp4.beads.push(at(low));
+  hp4.backend.exportCheckpoint();
+  hp4.backend._sendPrint(printRelief(hp4.world));
+  hp4.beads.push(at(low + .00002000001));
+  const checkpoint = saved(hp4), other = machine({ collisions: true, bounds: null }).step(3);
+  expect(checkpoint.print.rest.length).toBe(36);
+  other.backend.importCheckpoint(checkpoint);
+  expect(saved(other).print).toEqual(checkpoint.print);
+  hp4.beads.push(at(.2));
+  hp4.backend.importCheckpoint(checkpoint);
+  expect(printRelief(hp4.world).after(1).top).toBe(low);
+  expect(printRelief(hp4.world).after(3).top).toBeCloseTo(.2, 6);
+});
+
 test('a print is kept while Collisions is off', () => {
   const hp4 = machine({ collisions: true, bounds: null }).step(5);
   postAt(hp4);
@@ -448,7 +464,9 @@ test('a print is kept while Collisions is off', () => {
   expect(bent(other)).toEqual([0, 2]);
   other.backend.prepare(other.world);
   expect(bent(other)).toEqual([0, 2]);
-  third.backend.importCheckpoint(saved(other));
+  third.world.setResource('collisionsEnabled', true); // it has looked at a print of its own
+  third.step(3).world.setResource('collisionsEnabled', false);
+  third.step().backend.importCheckpoint(saved(other));
   for (const machine of [other, third]) {
     expect(bent(machine.step(50))).toEqual([0, 2]);
     machine.world.setResource('collisionsEnabled', true);
