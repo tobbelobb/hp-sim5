@@ -147,6 +147,27 @@ test('raised beads respect travel, machine identity, dimensions and reversible d
   expect(scene.children).toHaveLength(0);
 });
 
+test('raised beads are closed all round and reach the course below, so prints are solid from underneath', () => {
+  const batch = new Deposits(new Group());
+  const { position } = batch.base.attributes;
+  const index = [...batch.base.index.array];
+  // Each quad joins two corners of the cross section. Together they go once round it.
+  const uses = [0, 0, 0, 0];
+  for (let i = 0; i < index.length; i += 6) for (const corner of index.slice(i, i + 2)) uses[corner] += 1;
+  expect(uses).toEqual([2, 2, 2, 2]);
+  const heights = [0, 1, 2, 3].map(corner => position.getZ(corner));
+  expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(2, 6);
+  // Every face turns outwards, or it is culled.
+  const at = i => new Vector3(position.getX(i), position.getY(i), position.getZ(i));
+  const middle = new Vector3(0, 0, (Math.max(...heights) + Math.min(...heights)) / 2);
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = index.slice(i, i + 3).map(at);
+    const normal = b.clone().subtract(a).cross(c.clone().subtract(a));
+    expect(normal.dot(a.clone().subtract(middle))).toBeGreaterThan(0);
+  }
+  batch.dispose();
+});
+
 test('straight runs share a bead, corners do not, and seeking cuts each machine\'s open bead', () => {
   const batch = new Deposits(new Group());
   const emit = (x, y, step, machineId) =>
