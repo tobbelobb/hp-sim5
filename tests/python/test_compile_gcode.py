@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -81,6 +82,40 @@ def test_rrf_keeps_extrusion_whether_or_not_the_job_heats_the_tool(tmp_path, fir
     extruded = sum(move.get('E', 0) for entry in json.loads(schedule.read_text())
                    for move in entry.get('commands', [entry]))
     assert extruded == pytest.approx(4.0, abs=0.01)
+
+
+def app_start_up_machine():
+    """Read hp-sim-3d's default scene and Line Layering state from the app sources."""
+    app = ROOT / 'hp-sim-3d'
+    key_name = re.search(r'defaultSourceKey:\s*(\w+)', (app / 'app/appBootstrap.js').read_text()).group(1)
+    source_key = re.search(rf"export const {key_name} = '([^']+)'",
+                           (app / 'app/machineCatalog.js').read_text()).group(1)
+    toggle = re.search(r'<input id="lineLayeringToggle"[^>]*>', (app / 'index.html').read_text()).group(0)
+    layering = re.search(r'\bchecked\b', toggle) is not None
+    # The app state falls back to this when the checkbox is absent.
+    fallback = re.search(r'lineLayeringEnabled = (true|false)', (app / 'app/appState.js').read_text()).group(1)
+    assert (fallback == 'true') == layering
+    scene = f'public/usd_scenes/{source_key}'
+    return next(entry for entry in machines.CATALOG['machines']
+                if entry['scene'] == scene and entry['line_layering'] == layering)
+
+
+def test_default_machine_is_the_app_start_up_machine(tmp_path, monkeypatch, capsys):
+    # A print file made for another machine moves the start-up app's
+    # effector too far: 150 mm for a 100 mm move when only Line Layering differs.
+    expected = app_start_up_machine()
+    assert machines.machine(compile_gcode.DEFAULT_MACHINE) is expected
+    used = []
+
+    def fake_compile_rrf(gcode, rrf_config, target):
+        used.append(rrf_config)
+        target.write_bytes(b'packets')
+
+    monkeypatch.setattr(compile_gcode, 'missing_prerequisite', lambda firmware: None)
+    monkeypatch.setattr(compile_gcode, 'compile_rrf', fake_compile_rrf)
+    assert compile_gcode.main([str(gcode_file(tmp_path))]) == 0
+    assert used == [expected['rrf_config']]
+    assert f'Line Layering {"on" if expected["line_layering"] else "off"}' in capsys.readouterr().out
 
 
 def test_rrf_output_without_motor_commands_is_an_error(tmp_path, firmware_simulator):
