@@ -28,7 +28,9 @@ const SPARE = .003;
 // A line that comes loose starts with less than this.
 const NEW_SLACK = .02;
 const FINEST = .0125, MAX_LINKS = 128;
-const SUBSTEP = 1 / 120, MAX_SUBSTEPS = 8, PASSES = 4;
+// A step may be a quarter longer than SUBSTEP: at 60 Hz a picture that comes a
+// little late then takes two steps, not three.
+const SUBSTEP = 1 / 120, LONGEST_STEP = 1.25 * SUBSTEP, MAX_SUBSTEPS = 8, PASSES = 4;
 // The solver can move slack to another span and back within a moment. Here it
 // comes and goes softly.
 const PAYOUT = 1.2, GENTLE_PAYOUT = .5;
@@ -95,8 +97,11 @@ export class LooseLine {
     this.phase = [2 * Math.PI * random(seed, 1), 2 * Math.PI * random(seed, 2)];
     this.x = vectors();
     this.v = vectors();
+    this.turns = scalars();
+    this.turnsFor = this.turnsLink = NaN;
     this.time = time;
     this.still = 0;
+    this.ground = [NaN]; // The surfaces at the last step
     if (sway) {
       // Go on from the shape on screen. The rest of the slack follows.
       const count = sway.write(shape, shapeLengths, surfaces);
@@ -175,11 +180,12 @@ export class LooseLine {
     const [payout, rate] = time < this.time ? [Infinity, Infinity] : [PAYOUT, follow(force)];
     this.time = time;
     if (!elapsed) return;
-    const { floorZ, bed } = surfaces, ground = `${floorZ} ${bed?.z} ${bed?.halfX} ${bed?.halfY}`;
-    const changed = moved || ground !== this.ground || Math.abs(start - this.start) > SAME || Math.abs(end - this.end) > SAME;
-    this.ground = ground;
+    const { floorZ, bed } = surfaces, ground = this.ground;
+    const lifted = floorZ !== ground[0] || bed?.z !== ground[1] || bed?.halfX !== ground[2] || bed?.halfY !== ground[3];
+    const changed = moved || lifted || Math.abs(start - this.start) > SAME || Math.abs(end - this.end) > SAME;
+    ground[0] = floorZ; ground[1] = bed?.z; ground[2] = bed?.halfX; ground[3] = bed?.halfY;
     if (this.still >= REST_STEPS && !changed) return;
-    const steps = clamp(Math.ceil(elapsed / SUBSTEP - 1e-6), 1, MAX_SUBSTEPS), dt = Math.min(elapsed / steps, SUBSTEP);
+    const steps = clamp(Math.ceil(elapsed / LONGEST_STEP - 1e-6), 1, MAX_SUBSTEPS), dt = Math.min(elapsed / steps, LONGEST_STEP);
     const from = { x: x[0], y: x[1], z: x[2] }, to = { x: x[k], y: x[k+1], z: x[k+2] };
     const between = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t });
     const start0 = this.start, end0 = this.end;
@@ -254,13 +260,23 @@ export class LooseLine {
     rest[0] = Math.max(EPSILON, this.first * h - this.start);
     rest[n] = Math.max(EPSILON, this.end - (this.first + n - 1) * h);
     old.set(x.subarray(0, end + 3));
+    // The curl belongs to the material: it changes only when line comes or goes.
+    const turns = this.turns;
+    if (this.turnsFor !== this.first * CAPACITY + n || this.turnsLink !== h) {
+      for (let i = 1; i <= n; ++i) {
+        const s = (this.first + i - 1) * h;
+        turns[i] = CURL * (Math.sin(s * 11 + p) + .7 * Math.sin(s * 23 + q));
+      }
+      this.turnsFor = this.first * CAPACITY + n;
+      this.turnsLink = h;
+    }
     for (let k = 3; k < end; k += 3) {
       v[k+2] -= GRAVITY * dt;
       for (let c = k; c < k + 3; ++c) { v[c] *= keep; x[c] += v[c] * dt; }
-      const s = (this.first + k / 3 - 1) * h;
-      const turn = CURL * (Math.sin(s * 11 + p) + .7 * Math.sin(s * 23 + q));
-      const dx = old[k+3] - old[k-3], dy = old[k+4] - old[k-2], size = Math.hypot(dx, dy, old[k+5] - old[k-1]) || 1;
-      curl[k] = -dy / size * turn; curl[k+1] = dx / size * turn; curl[k+2] = 0;
+      const turn = turns[k / 3];
+      const dx = old[k+3] - old[k-3], dy = old[k+4] - old[k-2], dz = old[k+5] - old[k-1];
+      const across = turn / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
+      curl[k] = -dy * across; curl[k+1] = dx * across; curl[k+2] = 0;
     }
     bend.fill(0, 0, end);
     rub.fill(0, 0, end);
@@ -283,19 +299,20 @@ export class LooseLine {
 
   // Resist changes of direction, as an implicit spring (XPBD).
   _bend(dt) {
-    const { x, count: n, link: h } = this;
+    const { x, count: n, link: h } = this, perLink = 1 / h, soft = 1 / (STIFFNESS * dt * dt);
     for (let i = 1; i <= n; ++i) {
       const k = 3 * i, before = 1 / rest[i-1], after = 1 / rest[i], both = before + after, span = (rest[i-1] + rest[i]) / 2;
-      const w0 = i > 1 ? 1 : 0, w1 = i < n ? 1 : 0;
-      const give = span / (STIFFNESS * dt * dt);
-      const weight = (w0 * before * before + both * both + w1 * after * after) / h + give;
+      const w0 = i > 1 ? before : 0, w1 = i < n ? after : 0;
+      const give = span * soft;
+      const share = 1 / ((w0 * before + both * both + w1 * after) * perLink + give);
+      const moveBefore = w0 * perLink, moveHere = both * perLink, moveAfter = w1 * perLink;
       for (let c = k; c < k + 3; ++c) {
         const error = x[c-3] * before - x[c] * both + x[c+3] * after - curl[c] * span;
-        const step = -(error + give * bend[c]) / weight;
+        const step = -(error + give * bend[c]) * share;
         bend[c] += step;
-        x[c-3] += w0 * before * step / h;
-        x[c] -= both * step / h;
-        x[c+3] += w1 * after * step / h;
+        x[c-3] += moveBefore * step;
+        x[c] -= moveHere * step;
+        x[c+3] += moveAfter * step;
       }
     }
   }
@@ -306,7 +323,8 @@ export class LooseLine {
     let before = 0; // Cosine between this link and the one before it, negated
     for (let i = 0, k = 0; i <= n; ++i, k += 3) {
       const dx = x[k+3] - x[k], dy = x[k+4] - x[k+1], dz = x[k+5] - x[k+2], size = Math.sqrt(dx*dx + dy*dy + dz*dz) || EPSILON;
-      unit[k] = dx / size; unit[k+1] = dy / size; unit[k+2] = dz / size;
+      const per = 1 / size;
+      unit[k] = dx * per; unit[k+1] = dy * per; unit[k+2] = dz * per;
       const error = Math.max(-link, Math.min(link, size - rest[i]));
       let own = (i > 0 ? 1 : 0) + (i < n ? 1 : 0) + SOFT, side = 0;
       if (i > 0) {
@@ -316,7 +334,7 @@ export class LooseLine {
         side = before * pull[i-1];
       }
       scale[i] = 1 / own;
-      pull[i] = (error - side) / own;
+      pull[i] = (error - side) * scale[i];
     }
     for (let i = n - 1; i >= 0; --i) pull[i] -= carry[i] * pull[i+1];
     for (let i = 1, k = 3; i <= n; ++i, k += 3) {
@@ -343,7 +361,7 @@ export class LooseLine {
       x[k+2] += push - load[i];
       load[i] = push;
       let fx = rub[k] - (x[k] - old[k]), fy = rub[k+1] - (x[k+1] - old[k+1]);
-      const size = Math.hypot(fx, fy), most = FRICTION * push;
+      const size = Math.sqrt(fx * fx + fy * fy), most = FRICTION * push;
       if (size > most) { fx *= most / size; fy *= most / size; }
       x[k] += fx - rub[k]; x[k+1] += fy - rub[k+1];
       rub[k] = fx; rub[k+1] = fy;

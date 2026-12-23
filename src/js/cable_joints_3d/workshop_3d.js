@@ -118,6 +118,11 @@ export class Workshop3D {
     // Where a line lies: as drawn, and as it moves whatever the camera does.
     this.rest = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
     this.touch = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
+    // The same for lines that run beneath the bed
+    this.restBelow = { floorZ: 0, bed: null };
+    this.touchBelow = { floorZ: 0, bed: null };
+    this.copies = new WeakMap();
+    this.fresh = null;
     this.texture = stone();
     this.texture.repeat.set(28,28);
     this.texture.anisotropy = 4;
@@ -259,26 +264,46 @@ export class Workshop3D {
   }
 
   // Lines between fixed guides below the surface run around or under the bed.
-  _under(joint, surfaces) {
+  _under(joint, surfaces, below) {
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
     const moving = this.render._stageMovingMembers;
-    const above = a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB);
-    return above ? surfaces : { floorZ: surfaces.floorZ, bed: null };
+    if (a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB)) return surfaces;
+    below.floorZ = surfaces.floorZ;
+    return below;
+  }
+
+  // A plain copy of the joint's ends and length, as of now. Reading those of
+  // the solver itself again and again is slow.
+  _copy(joint) {
+    let copy = this.copies.get(joint);
+    if (!copy) {
+      copy = { attachmentPointA_world: { x: 0, y: 0, z: 0 }, attachmentPointB_world: { x: 0, y: 0, z: 0 }, restLength: 0, entityA: joint.entityA, entityB: joint.entityB };
+      this.copies.set(joint, copy);
+    }
+    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world, ca = copy.attachmentPointA_world, cb = copy.attachmentPointB_world;
+    ca.x = a.x; ca.y = a.y; ca.z = a.z;
+    cb.x = b.x; cb.y = b.y; cb.z = b.z;
+    copy.restLength = joint.restLength;
+    return copy;
   }
 
   // Let a line move on to `time`. Call once per picture, before writeSpan.
   // `start` is where on the material the span begins, `stiffness` the line's EA
   // and `force` its tension.
   moveSpan(joint, start, time, stiffness, force) {
-    this.moving.advance(joint, start, time, this._under(joint, this.touch), stiffness, force);
+    const copy = this._copy(joint);
+    this.fresh = joint;
+    this.moving.advance(copy, start, time, this._under(copy, this.touch, this.touchBelow), stiffness, force);
   }
 
   // The free span of a line, resting on the bed and the floor where it reaches
   // them. Fills spanLengths to match, and returns the number of points.
   writeSpan(joint, points = this.spanPoints) {
-    const surfaces = this._under(joint, this.rest), line = this.moving.get(joint);
+    const copy = this.fresh === joint ? this.copies.get(joint) : this._copy(joint);
+    this.fresh = null;
+    const surfaces = this._under(copy, this.rest, this.restBelow), line = this.moving.get(copy);
     if (line) return line.write(points, this.spanLengths, surfaces);
-    return writeDrapedCable(points, this.spanLengths, joint.attachmentPointA_world, joint.attachmentPointB_world, joint.restLength, surfaces);
+    return writeDrapedCable(points, this.spanLengths, copy.attachmentPointA_world, copy.attachmentPointB_world, copy.restLength, surfaces);
   }
 
   dispose() {
