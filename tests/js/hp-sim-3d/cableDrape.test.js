@@ -24,6 +24,37 @@ test('a taut line is two points, and a line that hangs clear keeps the plain cat
   expect(Math.min(...points.map(point => point.z))).toBeCloseTo(lowest, 3);
 });
 
+test.each([1e-6, 1e-4, .01, .2])('a line with %s m of slack that hangs clear has all of its length and the plain catenary sag', slack => {
+  const p = v(-.3, .1, 2), q = v(1.2, .4, 1.4), length = distance(p, q) + slack;
+  const plain = new Float64Array(2001 * 3);
+  writeSlackCablePositions(plain, p, q, length, v(0, 0, 1), 2000);
+  let lowest = Infinity;
+  for (let i = 2; i < plain.length; i += 3) lowest = Math.min(lowest, plain[i] - (p.z + (q.z - p.z) * (i - 2) / (plain.length - 3)));
+  const { points, lengths } = drape(p, q, length);
+  expect(Math.abs(lengths.at(-1) - length)).toBeLessThan(1e-4 * slack + 1e-12);
+  const sag = Math.min(...points.map(({ x, z }) => z - (p.z + (q.z - p.z) * (x - p.x) / (q.x - p.x))));
+  expect(sag / lowest).toBeCloseTo(1, 2);
+});
+
+// A line that the solver holds at its length, but for the rounding.
+test('a line with only rounding error to spare is drawn straight', () => {
+  const a = v(.59, -.13, .04), b = v(.59, -.15, .0403);
+  expect(drape(a, b, distance(a, b) + 1e-15).points).toEqual([a, b]);
+});
+
+// The slopes of a straight line nearly straight up are too steep to subtract.
+test.each([0, 1e-7, 2e-6, 1e-5, 1e-4, 1e-3])('a line %s m from straight up has its length, taut or with rounding to spare', across => {
+  const a = v(1.1, .2, -.1), b = v(1.1 + across, .2, 1.9), length = distance(a, b);
+  expect(tautLength(a, b, surfaces)).toBeCloseTo(length, 9);
+  for (const spare of [0, 1e-15, 1e-9]) {
+    const { points, drawn, lengths } = drape(a, b, length + spare);
+    expect(lengths.at(-1)).toBeCloseTo(length, 8);
+    expect(drawn).toBeCloseTo(length, 8);
+    lengths.slice(1).forEach((l, i) => expect(l).toBeGreaterThanOrEqual(lengths[i]));
+    points.forEach(p => expect(Math.abs(p.x - a.x)).toBeLessThan(across + 1e-6));
+  }
+});
+
 // From a carriage above the bed to a low guide outside it, with a little slack.
 test.each([.0001, .001, .002])('with %s m of slack a line hangs down to the bed and bends over its edge', slack => {
   for (const [a, b] of [

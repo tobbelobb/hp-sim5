@@ -18,7 +18,8 @@ const SMOOTH = .2, FLICKER = .35;
 const PARTS = 16;
 const UNSEEN = 3e-4; // m
 
-const X = [0, 1, 2], shape = new Float32Array(3 * MAX_DRAPE_POINTS), along = new Float32Array(MAX_DRAPE_POINTS);
+// Scratch for one line at a time
+const d = [0, 0, 0], kick = [0, 0, 0], speeds = new Float64Array(6), shape = new Float32Array(3 * MAX_DRAPE_POINTS), along = new Float32Array(MAX_DRAPE_POINTS);
 
 // Tension of a line with its own weight, from the tension it would have without:
 // T^3 - bare T^2 - EA weight^2 / 24 = 0. A bit of slack is a negative tension.
@@ -41,8 +42,10 @@ export class LineSway {
     this.sagSpeed = [0, 0, 0];
     this.swing = [0, 0, 0];
     this.swingSpeed = [0, 0, 0];
-    this.ends = null; // at the last picture
-    this.endSpeeds = null;
+    this._ends = new Float64Array(6); // at the last picture
+    this._endSpeeds = new Float64Array(6);
+    this.hasEnds = this.hasSpeeds = false;
+    this.down = [0, 0, 0];
     // The rope's last shape gives way to this one.
     this.before = rope?.bulge(PARTS);
     this.left = 0; // share of that shape
@@ -53,20 +56,22 @@ export class LineSway {
   // `held` tells whether the line bends over something on the way.
   advance(slack, stiffness, force, time, held = false) {
     const { sag, sagSpeed, swing, swingSpeed } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
-    const d = [b.x - a.x, b.y - a.y, b.z - a.z], chord = Math.hypot(...d) || 1e-9;
-    for (const c of X) d[c] /= chord;
+    d[0] = b.x - a.x; d[1] = b.y - a.y; d[2] = b.z - a.z;
+    const chord = Math.hypot(d[0], d[1], d[2]) || 1e-9;
+    for (let c = 0; c < 3; ++c) d[c] /= chord;
     // Gravity across the line. Straight up, any small value will do.
     const level = Math.max(1e-3, Math.hypot(d[0], d[1])), weight = DENSITY * GRAVITY * level * chord;
-    this.down = [d[2] * d[0] / level, d[2] * d[1] / level, (d[2] * d[2] - 1) / level];
+    const down = this.down;
+    down[0] = d[2] * d[0] / level; down[1] = d[2] * d[1] / level; down[2] = (d[2] * d[2] - 1) / level;
     const tension = hangingTension(force > 0 ? force : -stiffness * Math.max(0, slack) / chord, stiffness, weight);
     const goal = weight * chord / (8 * tension), pitch = Math.PI / chord * Math.sqrt(tension / DENSITY);
 
-    const dt = time - this.time;
+    const dt = time - this.time, ends = this._ends, endSpeeds = this._endSpeeds;
     if (this.time === null || dt < 0) { // Seen for the first time, or back in time: at rest
-      for (const c of X) { sag[c] = goal * this.down[c]; sagSpeed[c] = swing[c] = swingSpeed[c] = 0; }
+      for (let c = 0; c < 3; ++c) { sag[c] = goal * down[c]; sagSpeed[c] = swing[c] = swingSpeed[c] = 0; }
       this.pitch = pitch;
       this.free = held ? 0 : 1;
-      this.ends = this.endSpeeds = null;
+      this.hasEnds = this.hasSpeeds = false;
       if (dt < 0 && this.time !== null) this.before = null;
       this.left = this.before ? 1 : 0;
     } else if (dt > 0) {
@@ -79,34 +84,45 @@ export class LineSway {
         this.left = (1 + this.age) * Math.exp(-this.age);
         if (this.left < .001) { this.before = null; this.left = 0; }
       }
-      const speeds = this.ends && [a.x, a.y, a.z, b.x, b.y, b.z].map((x, i) => (x - this.ends[i]) / dt);
       // The line lags behind when its ends jerk.
-      const kick = X.map(c => speeds && this.endSpeeds ? -2 / Math.PI * (speeds[c] + speeds[c+3] - this.endSpeeds[c] - this.endSpeeds[c+3]) : 0);
+      if (this.hasEnds) {
+        speeds[0] = (a.x - ends[0]) / dt; speeds[1] = (a.y - ends[1]) / dt; speeds[2] = (a.z - ends[2]) / dt;
+        speeds[3] = (b.x - ends[3]) / dt; speeds[4] = (b.y - ends[4]) / dt; speeds[5] = (b.z - ends[5]) / dt;
+      }
+      for (let c = 0; c < 3; ++c) {
+        kick[c] = this.hasEnds && this.hasSpeeds ? -2 / Math.PI * (speeds[c] + speeds[c+3] - endSpeeds[c] - endSpeeds[c+3]) : 0;
+      }
       const lengthwise = kick[0] * d[0] + kick[1] * d[1] + kick[2] * d[2];
       let size2 = 0, speed2 = 0;
-      for (const c of X) {
+      for (let c = 0; c < 3; ++c) {
         swingSpeed[c] += kick[c] - lengthwise * d[c];
         size2 += swing[c] ** 2;
         speed2 += swingSpeed[c] ** 2;
       }
       const limit = Math.min(1, w * Math.sqrt(Math.max(0, most * most - size2) / (speed2 || 1)));
       const cos = Math.cos(w * dt), sin = Math.sin(w * dt), loss = Math.exp(-DAMPING * w * dt);
-      for (const c of X) {
+      for (let c = 0; c < 3; ++c) {
         // Exact steps, so any time between pictures will do: critically damped
         // for the sag, lightly damped for the swing.
-        const off = sag[c] - goal * this.down[c], push = (sagSpeed[c] + k * off) * dt;
-        sag[c] = goal * this.down[c] + (off + push) * fade;
+        const off = sag[c] - goal * down[c], push = (sagSpeed[c] + k * off) * dt;
+        sag[c] = goal * down[c] + (off + push) * fade;
         sagSpeed[c] = (sagSpeed[c] - k * push) * fade;
         const x = swing[c], v = limit * swingSpeed[c] / w;
         swing[c] = loss * (x * (cos + DAMPING * sin) + v * sin);
         swingSpeed[c] = loss * w * (v * (cos - DAMPING * sin) - x * sin);
       }
       this.shown = Math.min(1, Math.max(0, (FLICKER - w * dt / (2 * Math.PI)) / (FLICKER - SMOOTH)));
-      this.endSpeeds = speeds;
+      if (this.hasEnds) { endSpeeds.set(speeds); this.hasSpeeds = true; } else this.hasSpeeds = false;
     }
-    if (dt || !this.ends) this.ends = [a.x, a.y, a.z, b.x, b.y, b.z];
+    if (dt || !this.hasEnds) {
+      ends[0] = a.x; ends[1] = a.y; ends[2] = a.z; ends[3] = b.x; ends[4] = b.y; ends[5] = b.z;
+      this.hasEnds = true;
+    }
     this.time = time;
   }
+
+  // The speeds of both ends at the last picture, or null
+  get endSpeeds() { return this.hasSpeeds ? this._endSpeeds : null; }
 
   // Like writeDrapedCable
   write(points, lengths, surfaces) {
@@ -114,7 +130,9 @@ export class LineSway {
     const taut = tautLength(a, b, surfaces), depth = Math.max(0, sag[0] * down[0] + sag[1] * down[1] + sag[2] * down[2]);
     const count = writeDrapedCable(points, lengths, a, b, taut + sagShare(a, b, surfaces.bends) * 8 / 3 * depth * depth / taut, surfaces);
     // What is not sag: added as half a wave, or as the shape from before
-    const [sx, sy, sz] = X.map(c => this.free * (sag[c] - depth * down[c] + this.shown * swing[c]));
+    const sx = this.free * (sag[0] - depth * down[0] + this.shown * swing[0]);
+    const sy = this.free * (sag[1] - depth * down[1] + this.shown * swing[1]);
+    const sz = this.free * (sag[2] - depth * down[2] + this.shown * swing[2]);
     if (Math.hypot(sx, sy, sz) < UNSEEN && !left) return count;
 
     shape.set(points.subarray(0, 3 * count));
