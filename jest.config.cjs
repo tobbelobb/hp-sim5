@@ -14,7 +14,8 @@ module.exports = {
     '^.+\\.[jt]sx?$': 'babel-jest',
     '^.+\\.mjs$': 'babel-jest',
   },
+  // These two packages ship untranspiled ES modules. three/addons lives in three/examples/jsm.
   transformIgnorePatterns: [
-    '/node_modules/(?!(\\@kroxilon\\/usda-parser))'
+    '/node_modules/(?!(@kroxilon/usda-parser|three/examples/jsm)/)'
   ],
 };

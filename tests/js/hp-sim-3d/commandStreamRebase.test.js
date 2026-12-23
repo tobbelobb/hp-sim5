@@ -3,8 +3,6 @@ import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
 import { createExternalCommandController } from '../../../hp-sim-3d/app/externalCommandSocket.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 
-jest.mock('three/addons/controls/OrbitControls.js', () => ({ OrbitControls: class {} }));
-
 class Socket extends EventTarget {
   static OPEN = 1;
   readyState = 0;

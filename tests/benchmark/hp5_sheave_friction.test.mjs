@@ -140,6 +140,10 @@ test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effec
 
 // At one substep the slower rise stops the effector at z 0.13-0.14 m, where the hold torques
 // exceed what the bands hold at 4 substeps too (0.24 mm of creep from z 0.138 m).
-test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.06-0.76 mm in 0.5 s' }, () => {
-  for (const rise of RISES) checkHeld(at(1, rise).held);
+// It should hold still there too. Until it does, 0.06-0.76 mm in 0.5 s must not get worse.
+test('T1 HP5r, 1 substep: held, the effector creeps less than 1 mm', () => {
+  for (const rise of RISES) {
+    const { moved } = at(1, rise).held;
+    assert(Math.abs(moved) < 1e-3, `the effector crept ${moved} m while held`);
+  }
 });

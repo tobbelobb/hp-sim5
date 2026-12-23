@@ -27,7 +27,8 @@ node --test tests/benchmark/native_physics_engine.test.mjs
 ```
 
 The checked-in `public/wasm/cable_solver.wasm` runs without a Rust toolchain.
-Rebuild it after changing Rust. `wasm32-unknown-unknown` is the Wasm target.
+Rebuild it after changing Rust. When a merge conflicts in it, take either side,
+merge the sources, then rebuild and add it. `wasm32-unknown-unknown` is the Wasm target.
 Arithmetic remains f64 with strict floating-point operations. Trigonometry and
 exponentials execute in Rust on both targets; the Wasm module has no JavaScript
 imports. Small rounding differences are expected. No timestep, compliance,
