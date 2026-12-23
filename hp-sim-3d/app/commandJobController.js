@@ -245,10 +245,12 @@ export function createCommandJobController({
     if (world.query) {
       const backend = world.getResource?.('cableSolverBackend');
       const supportsContact = !backend || backend instanceof RustPhysicsEngine;
-      if (!supportsContact && !jobDescriptor?.kinematicMotors) {
+      // A recorded lab experiment had no print bed where ours is: its targets go below z = 0.
+      const touchesNothing = jobDescriptor?.kinematicMotors || jobDescriptor?.referenceReplay;
+      if (!supportsContact && !touchesNothing) {
         console.warn('hp-sim-3d: printContact requires RustPhysicsEngine; skipping contact installation.');
       }
-      world.setResource('printContact', jobDescriptor?.kinematicMotors || !supportsContact ? null
+      world.setResource('printContact', touchesNothing || !supportsContact ? null
         : new PrintContact(world, inspectionTools?.getState?.()?.metadata?.bead));
     }
     const renderer = world.getResource('renderSystem');

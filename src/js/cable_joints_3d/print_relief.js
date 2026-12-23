@@ -38,10 +38,19 @@ export class Heights {
     }
     const cell = (j - y * SIDE) * SIDE + i - x * SIDE;
     if (top <= tile[cell] + least) return false;
+    this.was = tile[cell];
     tile[cell] = top;
     this.top = Math.max(this.top, tile[cell]);
     this.count += 1;
     return true;
+  }
+
+  // Takes a raise back, given the heights before it, there and of it all.
+  lower(i, j, was, top) {
+    const x = Math.floor(i / SIDE), y = Math.floor(j / SIDE);
+    this._tile(x, y)[(j - y * SIDE) * SIDE + i - x * SIDE] = was;
+    this.top = top;
+    this.count -= 1;
   }
 
   // Height of the print at a point, 0 where there is none.
@@ -157,12 +166,20 @@ export class PrintRelief {
   after(beads) {
     if (beads >= this.used) return this.now;
     const { raises, count } = this;
-    if (!this.then || this.then.beads > beads) Object.assign(this.then = new Heights(), { read: 0 });
-    const { then } = this;
-    for (; then.read < 4 * count && raises[then.read + 3] < beads; then.read += 4) {
-      then.raise(raises[then.read], raises[then.read + 1], raises[then.read + 2], 0);
+    // What each raise replaced, so that a replay can go back step by step.
+    const then = this.then ??= Object.assign(new Heights(), { before: new Float32Array(0) });
+    if (then.before.length < 2 * count) {
+      const more = new Float32Array(raises.length / 2);
+      more.set(then.before);
+      then.before = more;
     }
-    then.beads = beads;
+    const { before } = then;
+    for (let n = then.count - 1; n >= 0 && raises[4*n+3] >= beads; --n) then.lower(raises[4*n], raises[4*n+1], before[2*n], before[2*n+1]);
+    for (let n = then.count; n < count && raises[4*n+3] < beads; ++n) {
+      before[2*n+1] = then.top;
+      then.raise(raises[4*n], raises[4*n+1], raises[4*n+2], -1);
+      before[2*n] = then.was;
+    }
     return then;
   }
 }

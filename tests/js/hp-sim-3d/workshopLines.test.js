@@ -38,3 +38,22 @@ test('a span between guides below the bed goes over it once one end moves', () =
   joint.entityB = fixed;
   expect(highest(shop, joint)).toBeCloseTo(-.05, 6);
 });
+
+test('a line that the solver bends is drawn over the bed at the height it is drawn at', () => {
+  const carriage = 2, shop = workshop(new Set([carriage])), seen = new LineSurfaces(), lift = .003;
+  shop.render.surfaces = seen;
+  seen.update(-.3, null, lift);
+  // The solver's bend, on the edge of the bed as lines touch it.
+  const { bed } = seen.touch, bend = [bed.halfX, .1, bed.z];
+  const joint = { attachmentPointA_world: v(2, .1, -.2), attachmentPointB_world: v(0, .1, .3), entityA: 0, entityB: carriage };
+  joint.restLength = Math.hypot(2 - bend[0], .2 + bend[2]) + Math.hypot(bend[0], .3 - bend[2]);
+  for (const slack of [0, .002]) {
+    joint.restLength += slack;
+    const count = shop.writeSpan(joint, bend, xyz);
+    let nearest = Infinity;
+    for (let i = 0; i < count; ++i) {
+      nearest = Math.min(nearest, Math.hypot(xyz[i*3] - seen.rest.bed.halfX, xyz[i*3+1] - .1, xyz[i*3+2] - lift));
+    }
+    expect(nearest).toBeLessThan(1e-6);
+  }
+});

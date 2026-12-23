@@ -897,10 +897,12 @@ function setupReferenceUploads(machines = { getMachines: () => [{ id: 'm1', sour
 }
 
 test('a Benchy CAN upload gets the full 3D reference and slicer bead dimensions', async () => {
-  const { state, reference, play } = setupReferenceUploads();
+  const { state, world, reference, play } = setupReferenceUploads();
   await play({ name: '3DBenchy_364x188x291_mm_hp3_w_line_layers.can' });
   expect(reference()).toBe('3DBenchy (G-code)');
   const { metadata } = state.referenceOverlay;
+  // The solver's bed fits the part that is loaded, like the drawn one.
+  expect(world.getResource('partBounds')).toBe(metadata.bounds);
   expect(metadata.bounds.minZ).toBeCloseTo(0.0006, 6);
   expect(metadata.bounds.maxZ).toBeCloseTo(0.2916, 6);
   expect(metadata.bead.width).toBeCloseTo(0.00225, 6);
@@ -1028,11 +1030,12 @@ test('a preset plays on every stream only once its reference path is ready, each
 
 test('a COPacabana replay whose reference fails to load drops the previous job\'s reference and still plays', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
-  const { commands, state, gcode, release, fetchFails, reference, play, played } = setupReferenceUploads(
+  const { commands, state, world, gcode, release, fetchFails, reference, play, played } = setupReferenceUploads(
     catalogMachines('copacabana.usda'));
   await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
   await play({ name: 'benchy.can' });
   expect(reference()).toBe('benchy.gcode');
+  expect(world.getResource('printContact')).toBeTruthy();
 
   fetchFails('copacabana_planeA_tracker.gcode');
   const replay = commands.runPreset('planeATargets');
@@ -1043,6 +1046,8 @@ test('a COPacabana replay whose reference fails to load drops the previous job\'
   expect(state.referenceOverlay).toMatchObject({ segments: null, visible: false });
   expect(played()).toEqual(['benchy.can', 'copacabana_planeA_targets.can']);
   expect(state.printActive).toBe(true);
+  // The lab's targets go below our bed, which must not hold the tool or bend a line.
+  expect(world.getResource('printContact')).toBeNull();
 });
 
 test('a preset or upload replaced while its firmware config loads never starts', async () => {
