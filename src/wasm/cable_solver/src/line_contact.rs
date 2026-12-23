@@ -197,7 +197,11 @@ impl Contact {
         }
         // Up and down a wall, or sideways on a top.
         self.edge = if top { norm(cross(along, out)) } else { Z };
-        let was = self.at;
+        let mut was = self.at;
+        if top {
+            // If it stays here, it stays on what was printed here since.
+            was[2] = ground.print.rest(was[0], was[1], ground.radius).map_or(was[2], |rest| rest.max(was[2]));
+        }
         let length = |at: V| length(sub(before, at)) + length(sub(after, at));
         if !self.hold(before, after, ground.friction) {
             return false;
