@@ -330,8 +330,8 @@ impl Span {
                 return;
             }
             let record = cable.data[self.offset..self.offset + SEGMENT].try_into().unwrap();
-            cable.fit();
-            self.pieces.push(Piece { record, strain: cable.strain[i], solved: cable.reaction_valid[i] });
+            let solved = cable.reaction_valid.get(i) == Some(&true);
+            self.pieces.push(Piece { record, strain: cable.strain.get(i).copied().unwrap_or_else(|| cable.stretch(i)), solved });
             self.loan = 0.0;
         } else {
             // The host may have moved material since the last step.
@@ -391,17 +391,24 @@ pub(super) struct Contacts {
     host: Vec<Host>,
     spare: Vec<Vec<f64>>,
     /// What this step has changed, in case it fails: a span by its place, with
-    /// its strain and whether a solve gave it.
-    before: Vec<(usize, Span, f64, bool)>,
+    /// the host's strain, and whether a solve gave it, if known.
+    before: Vec<(usize, Span, Option<f64>, Option<bool>)>,
 }
 #[derive(Clone)]
 struct Host {
     path: usize,
     data: Vec<f64>,
-    slip: Vec<f64>,
-    wheels: Vec<Option<Wheel>>,
-    strain: Vec<f64>,
-    solved: Vec<bool>,
+    state: State,
+    /// The state of a path that has never been solved, as it was.
+    fresh: Option<State>,
+}
+/// What the engine keeps per link (slip, wheels) and segment (strain, and
+/// whether a solve gave it).
+type State = (Vec<f64>, Vec<Option<Wheel>>, Vec<f64>, Vec<bool>);
+fn swap_state(c: &mut Cable, state: State) -> State {
+    let old = (std::mem::take(&mut c.slip), std::mem::take(&mut c.wheels), std::mem::take(&mut c.strain), std::mem::take(&mut c.reaction_valid));
+    (c.slip, c.wheels, c.strain, c.reaction_valid) = state;
+    old
 }
 impl Contacts {
     pub fn configure(&mut self, bed: Option<Block>, friction: f64, entities: &[Entity], cables: &[Cable], shared: &[Vec<(usize, usize)>]) {
@@ -453,6 +460,7 @@ impl Contacts {
     /// Finds this step's contacts. True when there are any.
     #[inline]
     pub fn find(&mut self, entities: &[Entity], cables: &mut [Cable], shared: &[Vec<(usize, usize)>], dt: f64) -> bool {
+        self.before.clear();
         let Some(bed) = self.bed else {
             self.imported.clear();
             return false;
@@ -460,7 +468,6 @@ impl Contacts {
         if self.outdated {
             self.watch(entities, cables, shared);
         }
-        self.before.clear();
         let mut any = false;
         for (k, span) in self.spans.iter_mut().enumerate() {
             let cable = &mut cables[span.path];
@@ -473,16 +480,15 @@ impl Contacts {
                 continue;
             }
             let held = !span.contacts.is_empty();
+            let state = (cable.strain.get(span.segment).copied(), cable.reaction_valid.get(span.segment).copied());
             if held {
-                cable.fit();
-                self.before.push((k, span.clone(), cable.strain[span.segment], cable.reaction_valid[span.segment]));
+                self.before.push((k, span.clone(), state.0, state.1));
             }
             span.follow(cable, &bed, self.friction, dt);
             if !span.contacts.is_empty() {
                 any = true;
                 if !held {
-                    let fresh = Span::new(span.path, span.segment, span.offset);
-                    self.before.push((k, fresh, cable.strain[span.segment], cable.reaction_valid[span.segment]));
+                    self.before.push((k, Span::new(span.path, span.segment, span.offset), state.0, state.1));
                 }
             }
         }
@@ -493,11 +499,13 @@ impl Contacts {
         for host in self.host.drain(..) {
             let c = &mut cables[host.path];
             self.spare.push(std::mem::replace(&mut c.data, host.data));
-            (c.slip, c.wheels, c.strain, c.reaction_valid) = (host.slip, host.wheels, host.strain, host.solved);
+            swap_state(c, host.fresh.unwrap_or(host.state));
         }
         for (k, span, strain, solved) in self.before.drain(..) {
             let c = &mut cables[span.path];
-            (c.strain[span.segment], c.reaction_valid[span.segment]) = (strain, solved);
+            if let (Some(strain), Some(solved)) = (strain, solved) {
+                (c.strain[span.segment], c.reaction_valid[span.segment]) = (strain, solved);
+            }
             self.spans[k] = span;
         }
     }
@@ -515,8 +523,9 @@ impl Contacts {
                 continue;
             }
             let c = &mut cables[p];
-            c.fit();
             let n = c.count();
+            let fresh = (!c.fitted()).then(|| (c.slip.clone(), c.wheels.clone(), c.strain.clone(), c.reaction_valid.clone()));
+            c.fit();
             let mut data = self.spare.pop().unwrap_or_default();
             data.clear();
             data.extend_from_slice(&c.data[..HEADER]);
@@ -562,16 +571,14 @@ impl Contacts {
             self.host.push(Host {
                 path: p,
                 data: std::mem::replace(&mut c.data, data),
-                slip: std::mem::replace(&mut c.slip, slip),
-                wheels: std::mem::replace(&mut c.wheels, wheels),
-                strain: std::mem::replace(&mut c.strain, strain),
-                solved: std::mem::replace(&mut c.reaction_valid, solved),
+                state: swap_state(c, (slip, wheels, strain, solved)),
+                fresh,
             });
         }
     }
     /// Joins the split spans again, into the records the host has views of.
     pub fn join(&mut self, cables: &mut [Cable]) {
-        for Host { path: p, data: mut host, mut slip, mut wheels, mut strain, mut solved } in self.host.drain(..) {
+        for Host { path: p, data: mut host, state: (mut slip, mut wheels, mut strain, mut solved), .. } in self.host.drain(..) {
             let c = &mut cables[p];
             let n = host[path::COUNT] as usize;
             let bent = c.count();
@@ -649,7 +656,7 @@ impl Contacts {
     }
     /// The contacts on path `p`, with what each piece carries between steps.
     pub fn export(&self, p: usize, out: &mut Vec<f64>) {
-        for span in self.spans.iter().filter(|span| span.path == p && !span.contacts.is_empty()) {
+        for span in self.spans.iter().chain(&self.imported).filter(|span| span.path == p && !span.contacts.is_empty()) {
             out.extend([span.segment as f64, span.contacts.len() as f64, span.loan]);
             for contact in &span.contacts {
                 out.extend(contact.at.iter().chain(&contact.edge).chain(&contact.out).chain(&contact.ends).map(|&x| finite(x)));

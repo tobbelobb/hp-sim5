@@ -47,7 +47,8 @@ export class PrintTrack {
       structureVersion: world.structureVersion,
       query: types => world.query(types).filter(id => snapshotIds.has(id)),
       getComponent: (id, type) => copies.get(type)?.get(id) ?? world.getComponent(id,type),
-      getResource: key => key === 'cableSolverBackend' ? this.backend : key === 'researchClock' ? this.clock : world.getResource(key),
+      getResource: key => key === 'cableSolverBackend' ? this.backend : key === 'researchClock' ? this.clock
+        : key === 'collisionsEnabled' ? this.collisions : world.getResource(key),
       visibleExtrusions: 0,
     };
     this.clock = { time: 0 }; // Of the frame on display
@@ -140,12 +141,13 @@ export class PrintTrack {
     for (let i=0; i<data.length; ++i) data[i] = this.bindings[i][0]();
     // Where lines bend over things. Usually nowhere.
     const bends = this.world.getResource?.('cableSolverBackend')?.lineContacts?.();
-    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0, bends: bends?.size ? bends : null });
+    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0, bends: bends?.size ? bends : null,
+      collisions: this.world.getResource?.('collisionsEnabled') });
   }
 
   seek(index) {
-    const { time, data, count, bends } = this.frames[index];
-    this.bends = bends;
+    const { time, data, count, bends, collisions } = this.frames[index];
+    Object.assign(this, { bends, collisions });
     this.clock.time = time;
     for (let i=0; i<data.length; ++i) this.bindings[i][1](data[i]);
     this.display.visibleExtrusions = count;

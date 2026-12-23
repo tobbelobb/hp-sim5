@@ -134,6 +134,8 @@ export class RustPhysicsEngine {
       }
       this.regions[i].data.set(decode(checkpoint.regions[i]));
     }
+    // The spool states hold the contacts of lines with this bed.
+    this._syncLineContact(this.world, this._touchable(this.world));
     this.lineBends = null;
     if (Array.isArray(checkpoint.spoolStates)) {
       if (checkpoint.spoolStates.length !== this.pathIds.length) {
@@ -499,6 +501,7 @@ export class RustPhysicsEngine {
     }
     this.activeContact = contact;
   }
+  _touchable(world) { return world.resources.collisionsEnabled === false ? null : world.resources.printContact; }
   // Lines touch the bed when tools do. The engine finds and holds the contacts
   // itself (line_contact.rs), so this only has to tell it about the bed. `lineBed`
   // is the bounds of the part the bed is made for, or undefined without a bed.
@@ -534,7 +537,7 @@ export class RustPhysicsEngine {
     this._prepareStepOptions(world);
     // Optional tool rows use the contact slots of the packed entity (layout.rs).
     const model = world.resources.printContact;
-    const contact = world.resources.collisionsEnabled === false ? null : model;
+    const contact = this._touchable(world);
     this._syncActiveContact(contact);
     this._syncLineContact(world, contact);
     if (contact) {
@@ -579,7 +582,7 @@ export class RustPhysicsEngine {
   stepBatch(world, dt, count) {
     if (count <= 0) return 0;
     const model = world.resources.printContact;
-    const contact = world.resources.collisionsEnabled === false ? null : model;
+    const contact = this._touchable(world);
     const contactActive = Boolean(contact && (contact.tools.size > 0 || contact.bedProbes.size > 0));
     if (count === 1 || contactActive || !this.transport.stepMany) {
       for (let i = 0; i < count; i++) this.stepPhysics(world, dt);

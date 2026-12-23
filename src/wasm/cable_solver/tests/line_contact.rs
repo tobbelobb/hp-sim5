@@ -236,6 +236,7 @@ fn contacts_survive_a_new_world_with_the_same_state() {
     let mut plain = PhysicsWorld::new(w.entities.clone(), vec![w.path_data(0).to_vec()]);
     plain.options = w.options;
     assert!(plain.import_spool_state(0, &state, true));
+    assert_eq!(plain.export_spool_state(0), state);
     plain.step(DT).unwrap();
     plain.set_line_contact(Some(BED), MU);
     assert!(plain.line_contacts().is_empty());
@@ -278,12 +279,15 @@ fn a_failed_step_takes_nothing_from_a_touching_line() {
         assert!(w.entities.iter().zip(&untouched.entities).all(|(a, b)| same(a, b)));
         for _ in 0..3 {
             assert!(same(w.path_data(0), untouched.path_data(0)));
-            if steps > 0 {
-                assert!(same(&w.export_spool_state(0), &untouched.export_spool_state(0)));
-            }
+            assert!(same(&w.export_spool_state(0), &untouched.export_spool_state(0)));
             w.step(DT).unwrap();
             untouched.step(DT).unwrap();
         }
+        // Nor does one that fails after the bed is gone.
+        w.set_line_contact(None, MU);
+        w.step(DT).unwrap();
+        w.entities[1][ent::VELOCITY] = f64::NAN;
+        assert_eq!(w.step(DT), Err(StepError::NonFinite));
     }
 }
 

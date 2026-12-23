@@ -574,6 +574,15 @@ impl Cable {
     }
     /// Starts the state kept per link and span afresh where it is not from
     /// this path's shape.
+    fn fitted(&self) -> bool {
+        let n = self.count();
+        self.slip.len() == n + 1 && self.strain.len() == n && self.reaction_valid.len() == n
+    }
+    /// Strain of a segment that has not been solved yet.
+    fn stretch(&self, i: usize) -> f64 {
+        let d = self.span(i);
+        if d > EPS { (d - self.rest(i)).max(0.0) / d } else { 0.0 }
+    }
     fn fit(&mut self) {
         let n = self.count();
         if self.slip.len() != n + 1 {
@@ -581,12 +590,7 @@ impl Cable {
             self.wheels = vec![None; n + 1];
         }
         if self.strain.len() != n {
-            self.strain = (0..n)
-                .map(|i| {
-                    let d = self.span(i);
-                    if d > EPS { (d - self.rest(i)).max(0.0) / d } else { 0.0 }
-                })
-                .collect();
+            self.strain = (0..n).map(|i| self.stretch(i)).collect();
         }
         self.reaction_valid.resize(n, false);
     }
