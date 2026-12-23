@@ -21,25 +21,29 @@ fn mix(a: P, b: P, t: f64) -> P {
 struct Line {
     w: PhysicsWorld,
     ends: [P; 2],
-    print: std::collections::HashMap<[i32; 2], f64>,
+    /// Heights of the 1 mm cells within 0.4 m of the middle.
+    print: Vec<f64>,
 }
 impl Line {
+    fn height(&self, x: f64, y: f64) -> f64 {
+        let [i, j] = [x, y].map(|v| (v / CELL).floor() + 400.0);
+        if (0.0..800.0).contains(&i) && (0.0..800.0).contains(&j) { self.print[i as usize * 800 + j as usize] } else { 0.0 }
+    }
     fn new(a: P, b: P) -> Self {
         let rest = size(minus(a, b));
         let line = path(&[(ATTACHMENT, false, 0.0); 2], &[Seg { a: 0, b: 1, rest, pa: a, pb: b }], 20000.0, 0.0);
         let mut w = world(vec![fixed(0, a, 0.0), mass(1, b, 1.0)], vec![line]);
         w.show_line_contact(Some(BED), 0.45);
-        Self { w, ends: [a, b], print: Default::default() }
+        Self { w, ends: [a, b], print: vec![0.0; 800 * 800] }
     }
     fn raise(&mut self, inside: impl Fn(f64, f64) -> f64) {
         let mut cells = Vec::new();
-        for i in -400..400 {
-            for j in -400..400 {
-                let top = inside((f64::from(i) + 0.5) * CELL, (f64::from(j) + 0.5) * CELL);
-                if top > *self.print.get(&[i, j]).unwrap_or(&0.0) {
-                    self.print.insert([i, j], top);
-                    cells.extend([f64::from(i), f64::from(j), top]);
-                }
+        for (n, height) in self.print.iter_mut().enumerate() {
+            let [i, j] = [n / 800, n % 800].map(|k| k as f64 - 400.0);
+            let top = inside((i + 0.5) * CELL, (j + 0.5) * CELL);
+            if top > *height {
+                *height = top;
+                cells.extend([i, j, top]);
             }
         }
         self.w.raise_print(&cells);
@@ -70,7 +74,7 @@ impl Line {
     /// How deep a line goes into the print, by the shortest way out: up, or
     /// level in one of 16 directions.
     fn depth(&self, line: &[P]) -> f64 {
-        let height = |x: f64, y: f64| *self.print.get(&[(x / CELL).floor() as i32, (y / CELL).floor() as i32]).unwrap_or(&0.0);
+        let height = |x, y| self.height(x, y);
         let mut deepest: f64 = 0.0;
         for leg in line.windows(2) {
             let n = (size(minus(leg[1], leg[0])) / (0.25 * CELL)).ceil() as usize;
@@ -240,4 +244,33 @@ fn a_line_from_inside_a_ring_goes_over_its_wall() {
             assert!((highest - 0.25 - RADIUS).abs() < 1e-6 && shown.len() < 10, "{radius} {turn}: {shown:?}");
         }
     }
+}
+
+#[test]
+fn a_bend_does_not_slide_into_a_print_that_widens_below() {
+    let mut seed = 3_u64;
+    let mut random = move |low: f64, high: f64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        low + (high - low) * (seed >> 11) as f64 / (1_u64 << 53) as f64
+    };
+    let (mut touched, mut sunk) = (0, 0);
+    for _ in 0..12 {
+        let mut line = Line::new([-0.3, 0.0, 0.3], [0.3, 0.0, 0.3]);
+        let domes: Vec<_> = (0..4).map(|_| (random(-0.12, 0.12), random(-0.12, 0.12), random(0.03, 0.1))).collect();
+        line.raise(|x, y| domes.iter().fold(0.0, |top, &(cx, cy, r)| top.max((r * r - (x - cx).powi(2) - (y - cy).powi(2)).max(0.0).sqrt())));
+        for _ in 0..60 {
+            let from = line.ends;
+            let goal = [-1.0, 1.0].map(|side| [side * random(0.22, 0.5), random(-0.3, 0.3), random(0.002, 0.12)]);
+            // As fast as a line moves between two pictures.
+            let steps = (size(minus(goal[0], from[0])).max(size(minus(goal[1], from[1]))) / 0.006).ceil();
+            for i in 1..=steps as usize {
+                let t = i as f64 / steps;
+                let shown = line.put(mix(from[0], goal[0], t), mix(from[1], goal[1], t));
+                touched += usize::from(shown.len() > 2);
+                let bends = &shown[1..shown.len() - 1];
+                sunk += usize::from(bends.iter().any(|p| line.height(p[0], p[1]) + RADIUS > p[2] + 1.5 * CELL));
+            }
+        }
+    }
+    assert!(touched > 10000 && sunk == 0, "{sunk} of {touched}");
 }
