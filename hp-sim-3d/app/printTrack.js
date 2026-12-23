@@ -56,7 +56,8 @@ export class PrintTrack {
     const none = new Map();
     this.backend = {
       spoolGeomStored: (path, i) => occupancy.get(path)?.[i],
-      lineContacts: () => this.bends ?? none,
+      lineContacts: () => this.contacts ?? none,
+      lineBends: () => this.bends ?? none,
     };
 
     // Compile the layout once per scene. Read each vector via its owner,
@@ -139,15 +140,16 @@ export class PrintTrack {
     }
     const data = new Float32Array(this.bindings.length);
     for (let i=0; i<data.length; ++i) data[i] = this.bindings[i][0]();
-    // Where lines bend over things. Usually nowhere.
-    const bends = this.world.getResource?.('cableSolverBackend')?.lineContacts?.();
-    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0, bends: bends?.size ? bends : null,
+    // Where lines bend over things, in the solver and in pictures. Usually nowhere.
+    const backend = this.world.getResource?.('cableSolverBackend');
+    const [contacts, bends] = [backend?.lineContacts?.(), backend?.lineBends?.()].map(map => (map?.size ? map : null));
+    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0, contacts, bends,
       collisions: this.world.getResource?.('collisionsEnabled') });
   }
 
   seek(index) {
-    const { time, data, count, bends, collisions } = this.frames[index];
-    Object.assign(this, { bends, collisions });
+    const { time, data, count, contacts, bends, collisions } = this.frames[index];
+    Object.assign(this, { contacts, bends, collisions });
     this.clock.time = time;
     for (let i=0; i<data.length; ++i) this.bindings[i][1](data[i]);
     this.display.visibleExtrusions = count;

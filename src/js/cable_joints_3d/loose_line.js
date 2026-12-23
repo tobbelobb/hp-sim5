@@ -1,8 +1,9 @@
 import { MAX_DRAPE_POINTS, tautLength, writeDrapedCable } from './cable_drape.js';
 import { LineSway, follow } from './line_sway.js';
+import { CELL, CLIMB, inPrint } from './print_relief.js';
 
 // A loose line that moves like one: a chain of points with weight, a little
-// stiffness, and friction against the bed and the floor. What lies on a surface
+// stiffness, and friction against the print, the bed and the floor. What lies on a surface
 // stays there until the line is lifted, dragged or wound in. Drawing only: it
 // follows the ends and the length that the solver reports and never feeds back.
 //
@@ -51,6 +52,14 @@ const old = vectors(), unit = vectors(), bend = vectors(), rub = vectors(), curl
 const rest = scalars(), pull = scalars(), carry = scalars(), scale = scalars(), load = scalars();
 const shape = new Float64Array(3 * MAX_DRAPE_POINTS), shapeLengths = new Float64Array(MAX_DRAPE_POINTS);
 const hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, depth: 0, far: 0 };
+
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+// How far it is out of the print from a point in it, but at most `most`.
+function reach({ heights, up }, x, y, z, dx, dy, most) {
+  let r = CELL / 4;
+  while (r < most && heights.at(x + r * dx, y + r * dy) + up > Math.max(z, up)) r += CELL / 4;
+  return Math.min(r, most);
+}
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const random = (seed, k) => Math.abs(Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1;
@@ -180,9 +189,9 @@ export class LooseLine {
     const [payout, rate] = time < this.time ? [Infinity, Infinity] : [PAYOUT, follow(force)];
     this.time = time;
     if (!elapsed) return;
-    const { floorZ, bed } = surfaces, ground = this.ground;
+    const { floorZ, bed, print } = surfaces, ground = this.ground;
     const lifted = floorZ !== ground[0] || bed?.z !== ground[1] || bed?.halfX !== ground[2] || bed?.halfY !== ground[3];
-    const changed = moved || lifted || Math.abs(start - this.start) > SAME || Math.abs(end - this.end) > SAME;
+    const changed = moved || lifted || (print && this._buried(print)) || Math.abs(start - this.start) > SAME || Math.abs(end - this.end) > SAME;
     ground[0] = floorZ; ground[1] = bed?.z; ground[2] = bed?.halfX; ground[3] = bed?.halfY;
     if (this.still >= REST_STEPS && !changed) return;
     const steps = clamp(Math.ceil(elapsed / LONGEST_STEP - 1e-6), 1, MAX_SUBSTEPS), dt = Math.min(elapsed / steps, LONGEST_STEP);
@@ -344,7 +353,18 @@ export class LooseLine {
     }
   }
 
-  _touch({ floorZ, bed }) {
+  // Whether the print has grown into the line since it came to rest.
+  _buried({ heights, up }) {
+    if (heights.count === this.printed) return false;
+    this.printed = heights.count;
+    for (let i = 1, k = 3; i <= this.count; ++i, k += 3) {
+      const top = heights.at(this.x[k], this.x[k+1]);
+      if (top && top + up > this.x[k+2] + 1e-4) return true;
+    }
+    return false;
+  }
+
+  _touch({ floorZ, bed, print }) {
     const { x, count: n } = this;
     for (let i = 1, k = 3; i <= n; ++i, k += 3) {
       let ground = floorZ;
@@ -356,6 +376,7 @@ export class LooseLine {
           else x[k+1] += x[k+1] < 0 ? -inY : inY;
         }
       }
+      if (print) ground = Math.max(ground, this._meet(print, k));
       // The surface only pushes, and friction holds up to its share of that push.
       const push = Math.max(0, load[i] + ground - x[k+2]);
       x[k+2] += push - load[i];
@@ -366,6 +387,7 @@ export class LooseLine {
       x[k] += fx - rub[k]; x[k+1] += fy - rub[k+1];
       rub[k] = fx; rub[k+1] = fy;
     }
+    if (print) this._clear(print);
     if (!bed) return;
     for (let i = 0, k = 0; i <= n; ++i, k += 3) {
       if (!cutsBed(x, k, k + 3, bed)) continue;
@@ -376,10 +398,70 @@ export class LooseLine {
     }
   }
 
+  // The height of the print under a point, if it holds the point up. One that
+  // comes in from the side goes back to where it was instead.
+  _meet(print, k) {
+    const { x } = this, { heights, up } = print, top = heights.at(x[k], x[k+1]) + up;
+    if (top === up || x[k+2] >= top) return -Infinity;
+    if (Math.max(x[k+2], old[k+2]) >= top - CLIMB) return top;
+    if (inPrint(print, old[k], old[k+1], old[k+2])) {
+      let least = top - x[k+2], way = null;
+      for (const [dx, dy] of AROUND) {
+        const r = reach(print, x[k], x[k+1], x[k+2], dx, dy, least);
+        if (r < least) { least = r; way = [r * dx, r * dy]; }
+      }
+      if (!way) return top;
+      x[k] += way[0]; x[k+1] += way[1];
+    } else {
+      x[k] = old[k]; x[k+1] = old[k+1];
+    }
+    return -Infinity;
+  }
+
+  // The same for the links between the points.
+  _clear(print) {
+    const { x, count: n } = this, { heights, up } = print, highest = heights.top + up;
+    for (let i = 0, k = 0; i <= n; ++i, k += 3) {
+      if (x[k+2] >= highest && x[k+5] >= highest) continue;
+      const parts = Math.ceil(rest[i] / (2 * CELL));
+      let deepest = SOFT, at = 0;
+      for (let j = 1; j < parts; ++j) {
+        const t = j / parts, px = x[k] + (x[k+3] - x[k]) * t, py = x[k+1] + (x[k+4] - x[k+1]) * t;
+        const top = heights.at(px, py), depth = top + up - x[k+2] - (x[k+5] - x[k+2]) * t;
+        if (top && depth > deepest) { deepest = depth; at = t; }
+      }
+      if (!at) continue;
+      const was = c => old[k+c] + (old[k+c+3] - old[k+c]) * at, is = c => x[k+c] + (x[k+c+3] - x[k+c]) * at;
+      const above = Math.max(is(2), was(2)) >= is(2) + deepest - CLIMB;
+      let move = [was(0) - is(0), was(1) - is(1), 0];
+      if (above) {
+        move = [0, 0, deepest];
+      } else if (inPrint(print, was(0), was(1), was(2))) {
+        // Out to one side, all of it, or up.
+        const dx = x[k+3] - x[k], dy = x[k+4] - x[k+1], size = Math.hypot(dx, dy) || 1;
+        let least = deepest;
+        move = [0, 0, deepest];
+        for (const side of [1, -1]) {
+          const nx = side * dy / size, ny = -side * dx / size;
+          let far = 0, there = at;
+          for (let j = 1; j < parts && far < least; ++j) {
+            const t = j / parts, [px, py, pz] = [0, 1, 2].map(c => x[k+c] + (x[k+c+3] - x[k+c]) * t);
+            if (!inPrint(print, px, py, pz)) continue;
+            const r = reach(print, px, py, pz, nx, ny, least);
+            if (r > far) { far = r; there = t; }
+          }
+          if (far > 0 && far < least) { least = far; at = there; move = [far * nx, far * ny, 0]; }
+        }
+      }
+      const w0 = i > 0 ? 1 - at : 0, w1 = i < n ? at : 0, share = 1 / Math.max(.25, w0 * (1 - at) + w1 * at);
+      for (const c of [0, 1, 2]) { x[k+c] += w0 * share * move[c]; x[k+c+3] += w1 * share * move[c]; }
+    }
+  }
+
   // Like writeDrapedCable: a smooth curve through the points. `surfaces` can be
   // drawn a bit higher than the ones the line moves on.
   write(points, lengths, surfaces) {
-    const { x, count: n } = this, { floorZ, bed } = surfaces;
+    const { x, count: n } = this, { floorZ, bed, print } = surfaces;
     for (let i = 0; i <= n; ++i) rest[i] = this._link(i);
     for (let i = 0; i <= n + 1; ++i) {
       const from = Math.max(0, i - 1), to = Math.min(n + 1, i + 1), span = (from < i ? rest[from] : 0) + (to > i ? rest[i] : 0);
@@ -408,6 +490,8 @@ export class LooseLine {
             else if (inX < inY) px += px < 0 ? -inX : inX;
             else py += py < 0 ? -inY : inY;
           }
+          const top = print ? print.heights.at(px, py) : 0;
+          if (top && pz > top + print.up - CLIMB) pz = Math.max(pz, top + print.up);
           pz = Math.max(pz, floorZ);
         }
         const s = along + size * t;

@@ -454,7 +454,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 **E4 Bed and deposited-bead contact with Coulomb sticking and sliding friction.**
 - Simulator only, gated on `printContact` and `collisionsEnabled !== false` (`solver.rs`, `printContact.js`).
 - Models unilateral point contact of the nozzle tip against the rigid bed (`z = 0`) and the exposed tops, sides and undersides of deposited material (one material face per substep, with incremental curing stiffness), spherical bed probes on rigid-frame members (`BED_RADIUS`), zero-restitution rigid-bed depenetration, and per-probe Coulomb sticking and sliding friction (`CONTACT_FRICTION` μ).
-- Lines bend over the edge of the bed (`line_contact.rs`). A span that meets it is split there for the length of a step, as by a guide with capstan friction. The bed is the one that is drawn, sized by the loaded part. Lines do not touch deposited material, and slack lines have no weight.
+- Lines bend over the edge of the bed (`line_contact.rs`). A span that meets it is split there for the length of a step, as by a guide with capstan friction. The bed is the one that is drawn, sized by the loaded part. Lines do not touch deposited material here, though Realistic draws them bent round it, and slack lines have no weight.
 - Default parameters (`hot = 1000 N/m`, `solid = 50000 N/m`, `setTime = 3 s`, `μ = 0.2`, and `0.45` for a line on an edge) are illustrative and unvalidated against hardware.
 - Recorded `tools[].forces` (`[bedN, materialN]`) is simulator-only diagnostic output and stays outside Autocal ([force observation contract](physics/force_observation.md)). ⚠ [A23](#a23).
 

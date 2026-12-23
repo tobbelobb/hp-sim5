@@ -5,6 +5,7 @@ import { PositionComponent } from './ecs.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { WorkshopMounts } from './workshop_mounts.js';
 import { bedSize, LINE_RADIUS } from './print_bed.js';
+import { printRelief } from './print_relief.js';
 import { Deposits, StrandBatch, TurnBatch } from './strand_batch.js';
 import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
 import { MovingLines } from './loose_line.js';
@@ -229,7 +230,8 @@ export class Workshop3D {
       this.plinth.position.z = this.floor.position.z + height/2;
       this.plinth.scale.set(this.bed.scale.x*.86, this.bed.scale.y*.86, height);
     }
-    r.surfaces.update(this.floor.position.z, bounds, Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget())));
+    r.surfaces.update(this.floor.position.z, bounds, Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget())),
+      printRelief(world).after(world.visibleExtrusions ?? Infinity));
     const reach = r.stage.floor.scale.x/6;
     this.pool.reach.value.set(reach*.75, reach*2.6);
     this._aimShadows(r);
@@ -270,14 +272,14 @@ export class Workshop3D {
 
   // Let a line move on to `time`. Call once per picture, before writeSpan.
   // `start` is where on the material the span begins, `stiffness` the line's EA
-  // and `force` its tension. `bends` is where the solver bends it, if it does.
+  // and `force` its tension. `bends` is where it bends over things, if it does.
   moveSpan(joint, start, time, stiffness, force, bends) {
     const { surfaces, _stageMovingMembers } = this.render, copy = this._copy(joint);
     this.fresh = joint;
     this.moving.advance(copy, start, time, surfaces.around(copy, _stageMovingMembers, surfaces.touch, bends), stiffness, force);
   }
 
-  // The free span of a line, resting on the bed and the floor where it reaches
+  // The free span of a line, resting on the print, the bed and the floor where it reaches
   // them. Writes xyz triples to `points`, fills spanLengths to match, and
   // returns the number of points.
   writeSpan(joint, bends, points) {
