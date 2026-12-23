@@ -13,6 +13,26 @@ for video in hp5r.mp4 where-the-lines-meet.mp4 makers.mp4 homing-{hp3,hp4,hp5,gu
   fi
 done
 
+# Each deploy replaces nearly the whole site, so building from old or
+# uncommitted sources could undo a deploy made on another machine.
+UNCOMMITTED=$(git status --porcelain --untracked-files=no)
+if [[ -n "$UNCOMMITTED" ]]; then
+  echo "ERROR: hp-sim5 has uncommitted changes; commit or stash them before deploying:" >&2
+  echo "$UNCOMMITTED" >&2
+  exit 1
+fi
+git fetch origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "ERROR: hp-sim5 lacks commits from origin/main; pull or merge them before deploying." >&2
+  exit 1
+fi
+
+# Pick up deploys made on other machines, so that the push below isn't rejected.
+if ! git -C ../hangprinter-org pull --ff-only; then
+  echo "ERROR: could not fast-forward ../hangprinter-org; aborting before build/rsync." >&2
+  exit 1
+fi
+
 npm run build:wasm
 npx vite build --config vite.hangprinter-org.config.js
 
