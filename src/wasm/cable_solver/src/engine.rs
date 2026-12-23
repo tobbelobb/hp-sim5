@@ -1169,6 +1169,11 @@ impl PhysicsWorld {
         self.shown_print = print_relief::Relief::default();
         self.shown.forget();
     }
+    /// How many free stretches of line can meet the bed at all. It is left out for
+    /// the others.
+    pub fn bed_lines(&self) -> usize {
+        self.contacts.low()
+    }
     /// Whether a line may be inside `block`. While none is near the print, the
     /// host need not raise it.
     pub fn lines_inside(&self, block: &Block) -> bool {

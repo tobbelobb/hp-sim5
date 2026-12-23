@@ -27,6 +27,7 @@ extern void engine_set_cable_series_compliance(PhysicsWorld *, size_t, double);
 extern void engine_set_line_contact(PhysicsWorld *, double, double, double, double);
 extern size_t engine_line_contacts(const PhysicsWorld *, double *, size_t);
 extern void engine_show_line_contact(PhysicsWorld *, double, double, double, double);
+extern uint32_t engine_bed_lines(const PhysicsWorld *);
 extern uint32_t engine_lines_inside(const PhysicsWorld *, double, double, double, double, double);
 extern void engine_raise_print(PhysicsWorld *, const double *, size_t, uint32_t);
 extern void engine_clear_print(PhysicsWorld *, uint32_t);
@@ -251,6 +252,11 @@ static napi_value line_contacts(napi_env env, napi_callback_info info) {
     CHECK(napi_create_typedarray(env, napi_float64_array, len, buffer, 0, &array));
     return array;
 }
+static napi_value bed_lines(napi_env env, napi_callback_info info) {
+    size_t argc = 0; napi_value result;
+    Host *host = receiver(env, info, &argc, NULL); if (!host) return NULL;
+    CHECK(napi_create_uint32(env, engine_bed_lines(host->world), &result)); return result;
+}
 static napi_value lines_inside(napi_env env, napi_callback_info info) {
     size_t argc = 5; napi_value args[5], result; double block[5];
     Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
@@ -408,6 +414,7 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"setLineContact", NULL, set_line_contact, NULL, NULL, NULL, napi_default, NULL},
         {"lineContacts", NULL, line_contacts, NULL, NULL, NULL, napi_default, NULL},
         {"showLineContact", NULL, show_line_contact, NULL, NULL, NULL, napi_default, NULL},
+        {"bedLines", NULL, bed_lines, NULL, NULL, NULL, napi_default, NULL},
         {"linesInside", NULL, lines_inside, NULL, NULL, NULL, napi_default, NULL},
         {"raisePrint", NULL, raise_print, NULL, NULL, NULL, napi_default, NULL},
         {"clearPrint", NULL, clear_print, NULL, NULL, NULL, napi_default, NULL},

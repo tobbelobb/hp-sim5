@@ -606,11 +606,13 @@ impl Contacts {
     ///
     /// This is also where it is settled which of them can meet the bed, whose
     /// surface is at height 0. A straight line between ends above it cannot. A
-    /// fixed end stays where it is, and a probe (`BED_RADIUS`) keeps a moving one up.
+    /// fixed end stays where it is, and a probe (`BED_RADIUS`) keeps a moving one
+    /// up. Hosts give fixed parts a velocity too, but no mass.
     fn watch(&mut self, entities: &[Entity], cables: &[Cable], shared: &[Vec<(usize, usize)>]) {
         let moves = |id: usize| {
             let parent = entities[id][ent::PARENT];
-            has(&entities[if parent >= 0.0 { parent as usize } else { id }], VEL)
+            let body = &entities[if parent >= 0.0 { parent as usize } else { id }];
+            has(body, VEL) && (body[ent::MASS] > 0.0 || has(body, GRAVITY) || v(body, ent::VELOCITY) != [0.0; 3])
         };
         let dips = |c: &Cable, i: usize, side: usize| {
             let (id, li) = (c.entity(i, side), i + side);
@@ -620,8 +622,12 @@ impl Contacts {
             }
             match c.kind(li) {
                 link_kind::PINHOLE | link_kind::ATTACHMENT => c.point(i, side)[2] < 0.0,
-                // Somewhere on the rim of a wheel, however that is turned.
-                _ => !(e[ent::POSITION + 2] - e[ent::RADIUS] >= 0.0),
+                // On the rim of a wheel, however that is turned, or on what is wound there.
+                kind => {
+                    let (rim, half) = (e[ent::RADIUS], c.data[path::HALF_WIDTH]);
+                    let wound = if hybrid(kind) { c.data[path::TOTAL_REST_LENGTH] } else { 0.0 };
+                    !(e[ent::POSITION + 2] - stored_radius(wound, rim, half).0 >= 0.0)
+                }
             }
         };
         self.outdated = false;
@@ -706,6 +712,10 @@ impl Contacts {
                 span.trace(&ends, &ground);
             }
         }
+    }
+    /// How many spans can meet the bed.
+    pub fn low(&self) -> usize {
+        self.spans.iter().filter(|span| span.low).count()
     }
     /// Whether a line that can touch things may be inside `block`.
     pub fn inside(&self, cables: &[Cable], block: &Block) -> bool {

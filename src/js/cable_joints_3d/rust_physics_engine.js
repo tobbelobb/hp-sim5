@@ -327,6 +327,8 @@ export class RustPhysicsEngine {
     this.optionsRegion = this.region(this.transport.options(), () => this.transport.options());
     this.bindingRegion = this.entityRegion;
     this.bindEntities(); this.syncPaths(world);
+    // What holds the carriage above the bed decides which lines can meet it.
+    this._syncActiveContact(this._touchable(world));
     if (goesOn) this._resumePrint(print, printSent?.count ?? 0, lineBed === (world.resources.partBounds ?? null) ? printDue : 0);
     this.topologyVersion = 0;
     this.revision = world.structureVersion; this.dirty = false;
@@ -577,6 +579,8 @@ export class RustPhysicsEngine {
     this.printDue = due;
     if (count > 0) this._sendPrint(relief, false, count);
   }
+  // How many free spans can meet the bed at all. The others leave it out.
+  bedLines() { return this.world && this.lineBed !== undefined ? this.transport.bedLines?.() ?? 0 : 0; }
   // Where the solver bends free spans over things they touch: by joint, the
   // points in order from end A to end B as flat xyz. Never changed afterwards.
   lineContacts() { return this._readLineContacts().bends; }
