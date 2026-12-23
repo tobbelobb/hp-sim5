@@ -1109,11 +1109,13 @@ impl PhysicsWorld {
     /// solid from `top` down to the floor. None, the default, lets them pass
     /// through. Heights and extents are those of the centre of a line lying
     /// there. `friction` is the Coulomb coefficient of line against edge.
+    /// While MERGE_JOINTS or SPLIT_JOINTS is on, lines touch nothing.
     pub fn set_line_contact(&mut self, bed: Option<Block>, friction: f64) {
         self.contacts.configure(bed, friction.max(0.0), &self.entities, &self.cables, &self.shared);
     }
     /// Where lines bend over things they touch, in order along each path:
-    /// `OBSERVED` values each, the path, the segment and the point.
+    /// `OBSERVED` values each, the path, the segment, the point, and the
+    /// tension just before and after it.
     pub fn line_contacts(&self) -> Vec<f64> {
         let mut out = Vec::new();
         self.contacts.observe(&mut out);
@@ -1452,8 +1454,12 @@ impl PhysicsWorld {
             return Err(StepError::NonFinite);
         }
         let can_resize = self.options[opt::MERGE_JOINTS] != 0.0 || self.options[opt::SPLIT_JOINTS] != 0.0;
-        let mut touching = !can_resize && self.contacts.find(&mut self.cables, dt);
-        if touching {
+        if can_resize {
+            self.contacts.forget();
+        }
+        let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, dt);
+        let split = touching;
+        if split {
             self.contacts.split(&mut self.cables, self.entities.len());
             self.entities.push(self.contacts.surface());
         }
@@ -1508,8 +1514,13 @@ impl PhysicsWorld {
                 break result;
             }
         };
-        if self.contacts.join(&mut self.cables) {
+        if split {
             self.entities.pop();
+        }
+        if result.is_ok() {
+            self.contacts.join(&mut self.cables);
+        } else {
+            self.contacts.undo(&mut self.cables);
         }
         if can_resize {
             for (saved, cable) in self.saved_cables.iter_mut().zip(&mut self.cables) {

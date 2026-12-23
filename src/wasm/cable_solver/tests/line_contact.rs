@@ -2,7 +2,7 @@
 //! against the same line threaded through fixed eyelets.
 mod common;
 use common::*;
-use hp_sim5_cable_solver::engine::{Block, StepError};
+use hp_sim5_cable_solver::engine::{Block, StepError, OBSERVED};
 
 const BED: Block = Block { low: [-1.0, -0.5], high: [1.0, 0.5], top: 0.0 };
 const MU: f64 = 0.3;
@@ -75,7 +75,7 @@ fn a_weight_hangs_from_the_edge_and_friction_shares_its_load() {
     let at = position(&w, 1);
     assert!(distance(at, [1.0 + 0.8 * 0.4, 0.0, -0.6 * 0.4]) < 1e-3, "{at:?}");
     let contacts = w.line_contacts();
-    assert_eq!(contacts.len(), 5);
+    assert_eq!(contacts.len(), OBSERVED);
     assert_eq!(&contacts[..2], &[0.0, 0.0]);
     assert!(distance(contacts[2..5].try_into().unwrap(), corner) < 1e-9);
     // The host sees one segment, at the tension of its tighter side.
@@ -262,18 +262,94 @@ fn some_lines_pass_through() {
 }
 
 #[test]
-fn a_failed_step_leaves_a_touching_line_as_it_was() {
-    let mut w = hung([0.0, 0.0, 0.2], [1.2, 0.0, -0.3], 1.4);
+fn a_failed_step_takes_nothing_from_a_touching_line() {
+    // Just found, with length on loan, and after coming to rest.
+    for steps in [0, 1, 40, 500] {
+        let mut w = hung([0.0, 0.0, 0.2], [1.2, 0.0, -0.3], 1.4);
+        w.set_line_contact(Some(BED), MU);
+        for _ in 0..steps {
+            w.step(DT).unwrap();
+        }
+        let mut untouched = w.fork();
+        let good = w.entities[1][ent::VELOCITY];
+        w.entities[1][ent::VELOCITY] = f64::MAX;
+        assert_eq!(w.step(DT), Err(StepError::NonFinite));
+        w.entities[1][ent::VELOCITY] = good;
+        assert!(w.entities.iter().zip(&untouched.entities).all(|(a, b)| same(a, b)));
+        for _ in 0..3 {
+            assert!(same(w.path_data(0), untouched.path_data(0)));
+            if steps > 0 {
+                assert!(same(&w.export_spool_state(0), &untouched.export_spool_state(0)));
+            }
+            w.step(DT).unwrap();
+            untouched.step(DT).unwrap();
+        }
+    }
+}
+
+#[test]
+fn contacts_from_another_bed_are_found_anew() {
+    let (anchor, at) = ([0.0, 0.0, 0.2], [1.3, 0.1, -0.4]);
+    let mut w = hung(anchor, at, 1.6);
     w.set_line_contact(Some(BED), MU);
-    for _ in 0..500 {
+    for _ in 0..700 {
         w.step(DT).unwrap();
     }
-    let (entities, line) = (w.entities.clone(), w.path_data(0).to_vec());
-    let good = w.entities[1][ent::VELOCITY];
-    w.entities[1][ent::VELOCITY] = f64::MAX;
-    assert_eq!(w.step(DT), Err(StepError::NonFinite));
-    w.entities[1][ent::VELOCITY] = good;
-    assert!(w.entities.iter().zip(&entities).all(|(a, b)| same(a, b)));
-    assert!(w.path_data(0).iter().zip(&line).all(|(a, b)| a == b || (a - b).abs() < 1e-12 || (a.is_nan() && b.is_nan())));
+    let state = w.export_spool_state(0);
+    let small = Block { low: [-0.2; 2], high: [0.2; 2], top: 0.0 };
+    for bed_first in [false, true] {
+        let mut copy = PhysicsWorld::new(w.entities.clone(), vec![w.path_data(0).to_vec()]);
+        copy.options = w.options;
+        if bed_first {
+            copy.set_line_contact(Some(small), MU);
+        }
+        assert!(copy.import_spool_state(0, &state, true));
+        copy.set_line_contact(Some(small), MU);
+        copy.step(DT).unwrap();
+        for contact in copy.line_contacts().chunks(OBSERVED) {
+            assert!(contact[2] <= 0.2, "{contact:?}");
+        }
+    }
+}
+
+#[test]
+fn contacts_follow_when_the_host_merges_spans() {
+    // A line over a roller that it has left again: the engine takes it out.
+    let (a, wheel, b) = ([0.0, 0.0, 0.4], [0.5, -0.02, 0.2], [1.4, 0.0, -0.4]);
+    let points = [a, [0.5, -0.02, 0.2], b];
+    let segs = [
+        Seg { a: 0, b: 1, rest: distance(points[0], points[1]), pa: points[0], pb: points[1] },
+        Seg { a: 1, b: 2, rest: distance(points[1], points[2]), pa: points[1], pb: points[2] },
+    ];
+    let line = path(&[(ATTACHMENT, false, 0.0), (ROLLING, true, 0.0), (ATTACHMENT, false, 0.0)], &segs, EA, 0.0);
+    let mut w = down(vec![fixed(0, a, 0.0), pulley(1, wheel, 0.01, 0.0, 0.0), mass(2, b, 1.0)], vec![line]);
+    w.set_line_contact(Some(BED), MU);
     w.step(DT).unwrap();
+    assert!(w.line_contacts().chunks(OBSERVED).all(|contact| contact[1] == 1.0));
+    assert!(!w.line_contacts().is_empty());
+    for (on, spans) in [(1.0, 1), (0.0, 1)] {
+        w.options[opt::MERGE_JOINTS] = on;
+        for _ in 0..20 {
+            w.step(DT).unwrap();
+        }
+        assert_eq!(w.path_data(0)[hdr::COUNT] as usize, spans);
+        assert_eq!(w.line_contacts().is_empty(), on == 1.0);
+    }
+    assert!(w.line_contacts().chunks(OBSERVED).all(|contact| contact[1] == 0.0));
+}
+
+#[test]
+fn each_side_of_a_bend_has_its_own_tension() {
+    let mut w = hung([0.0, 0.0, 0.2], [1.2, 0.0, -0.3], 1.4);
+    w.set_line_contact(Some(BED), MU);
+    for _ in 0..4000 {
+        w.step(DT).unwrap();
+        damp(&mut w, 1);
+    }
+    let contacts = w.line_contacts();
+    let &[_, _, _, _, _, up, down] = &contacts[..] else { panic!("{contacts:?}") };
+    // The weight hangs from the lower side. Friction may hold some of it.
+    assert!((down - G).abs() < 0.01 * G, "{down}");
+    assert!(up <= down * (1.0 + 1e-6) && up >= down * (-MU * PI).exp(), "{up} {down}");
+    assert_eq!(tension(&mut w, 0, 0), up.max(down));
 }

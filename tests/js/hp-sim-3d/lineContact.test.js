@@ -88,6 +88,24 @@ test('the bed edge pulls on the machine: a bent line is longer, and its tension 
   const segment = captureFlightRecorderSnapshot(hp4.world).cables.flatMap(cable => cable.segments).find(({ points: p }) => p.length === 3 && Math.abs(p[0][0] - a.x) < 1e-9 && Math.abs(p[0][2] - a.z) < 1e-9 && Math.abs(p[2][0] - b.x) < 1e-9);
   expect(segment.points[1]).toEqual(bends);
   expect(segment.geometric_length).toBeGreaterThan(segment.rest_length);
+  // The joint holds the largest tension along the span, and the recorded force
+  // is the one at end A.
+  const tensions = hp4.world.getResource('cableSolverBackend').lineTensions().get(id);
+  expect(Math.max(...tensions)).toBe(joint.constraintForceMagnitude);
+  expect(segment.force_n).toBe(joint.constraintForceMagnitude);
+  expect(Math.hypot(...segment.force_vector_n)).toBeCloseTo(tensions[0], 9);
+});
+
+test('a restored checkpoint shows its own bends at once', () => {
+  const hp4 = machine('hp4').step(50), backend = hp4.world.getResource('cableSolverBackend');
+  const checkpoint = backend.exportCheckpoint(), bends = new Map(hp4.bends());
+  hp4.world.setResource('collisionsEnabled', false);
+  hp4.step();
+  hp4.world.setResource('collisionsEnabled', true);
+  hp4.step(200);
+  expect(hp4.bends()).not.toEqual(bends);
+  backend.importCheckpoint(checkpoint);
+  expect(hp4.bends()).toEqual(bends);
 });
 
 test('the pull that a mover reports points at the nearest bend', () => {
@@ -102,6 +120,8 @@ test('the pull that a mover reports points at the nearest bend', () => {
     const { attachmentPointA_world: a, attachmentPointB_world: b } = joint, from = a.z > b.z ? a : b;
     const near = a.z > b.z ? bend.slice(0, 3) : bend.slice(-3);
     const delta = [near[0] - from.x, near[1] - from.y, near[2] - from.z], length = Math.hypot(...delta);
+    const tensions = world.getResource('cableSolverBackend').lineTensions().get(leg.segment);
+    expect(leg.tension_n).toBe(tensions[a.z > b.z ? 0 : 1]);
     leg.pull_unit_xyz.forEach((value, i) => expect(value).toBeCloseTo(delta[i] / length, 9));
   }
 });

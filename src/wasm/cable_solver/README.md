@@ -184,9 +184,12 @@ A step with lines on the edge costs up to a third more, as the solver gets more 
 A line found cutting through the block, after a new bed or an edit, is laid over the
 edge at its present tension. The length that this takes is called in over 0.25 s, so the
 tension rises without a jerk. If a step with contacts fails to converge, it is tried once
-more without friction on the edges. An exported spool state carries the contacts, so a
-restored run continues exactly. `tests/line_contact.rs` checks the tension against capstan
-friction, sliding, release, material conservation, and restored and failed steps.
+more without friction on the edges. A failed step takes back all it did to the contacts.
+An exported spool state carries them, so a restored run continues exactly. A span with
+contacts reports its largest tension to the host. `line_contacts` has the tension on each
+side of every bend. While the engine may merge or split spans itself (options 6 and 7, which
+hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks all this, and the
+tension against capstan friction, sliding, release and material conservation.
 
 ## Numerical methods
 
