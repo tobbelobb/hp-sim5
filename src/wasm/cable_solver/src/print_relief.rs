@@ -12,6 +12,8 @@ pub const CELL: f64 = 0.001;
 /// Cells along one side of a tile.
 const SIDE: i32 = 32;
 const TILE: f64 = SIDE as f64 * CELL;
+/// Cells farther out than this are left out: about 16 m.
+const FAR: f64 = 16384.0;
 /// A line may be this deep in the print before it is bent (m). It stands off
 /// by its own radius, so that cannot be seen, and coarse cells make no extra
 /// bends on round and sloping prints.
@@ -109,7 +111,7 @@ impl Relief {
         let mut around: Option<Block> = None;
         for c in cells.chunks_exact(3) {
             let (cell, top) = ([c[0] as i32, c[1] as i32], c[2]);
-            if top <= self.height(cell) {
+            if !(c[0].abs() < FAR && c[1].abs() < FAR && top < f64::from(f32::MAX) && top > self.height(cell)) {
                 continue;
             }
             let t = cell.map(|c| c.div_euclid(SIDE));
@@ -178,7 +180,7 @@ impl Relief {
         let (flat, along) = ([a[0], a[1]], [d[0], d[1]]);
         let k = usize::from(d[1].abs() > d[0].abs());
         let o = 1 - k;
-        let tile = |x: f64| (x / TILE).floor() as i32;
+        let tile = |x: f64| (x / TILE).floor().clamp(-1e6, 1e6) as i32;
         let (first, last) = (tile(a[k].min(b[k])) - 1, tile(a[k].max(b[k])) + 1);
         // The part of the line that can be in the print
         let (mut from, mut to) = (f64::INFINITY, f64::NEG_INFINITY);

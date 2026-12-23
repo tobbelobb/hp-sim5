@@ -1,6 +1,6 @@
 import { MAX_DRAPE_POINTS, tautLength, writeDrapedCable } from './cable_drape.js';
 import { LineSway, follow } from './line_sway.js';
-import { CELL } from './print_relief.js';
+import { CELL, CLIMB, inPrint } from './print_relief.js';
 
 // A loose line that moves like one: a chain of points with weight, a little
 // stiffness, and friction against the print, the bed and the floor. What lies on a surface
@@ -37,8 +37,6 @@ const REST_SPEED = .004, REST_STEPS = 30, SAME = 2e-5;
 const LAYING_TIME = 1, SETTLING_TIME = 1, LAYING_STEP = 1 / 100;
 const RADIANS_PER_PART = .1;
 const SOFT = 1e-4;
-// Steps on the print that a line slides over. Higher ones stop it. In m
-const CLIMB = .002;
 // A line that lies on the bed does not cut through it, whatever the rounding.
 const GRAZE = 1e-6;
 const EPSILON = 1e-9;
@@ -53,7 +51,6 @@ const rest = scalars(), pull = scalars(), carry = scalars(), scale = scalars(), 
 const shape = new Float64Array(3 * MAX_DRAPE_POINTS), shapeLengths = new Float64Array(MAX_DRAPE_POINTS);
 const hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, depth: 0, far: 0 };
 
-const inside = ({ heights, up }, x, y, z) => heights.at(x, y) + up > z + CLIMB && heights.at(x, y) > 0;
 const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
 // How far it is out of the print from a point in it, but at most `most`.
 function reach({ heights, up }, x, y, z, dx, dy, most) {
@@ -389,7 +386,7 @@ export class LooseLine {
     const { x } = this, { heights, up } = print, top = heights.at(x[k], x[k+1]) + up;
     if (top === up || x[k+2] >= top) return -Infinity;
     if (Math.max(x[k+2], old[k+2]) >= top - CLIMB) return top;
-    if (inside(print, old[k], old[k+1], old[k+2])) {
+    if (inPrint(print, old[k], old[k+1], old[k+2])) {
       let least = top - x[k+2], way = null;
       for (const [dx, dy] of AROUND) {
         const r = reach(print, x[k], x[k+1], x[k+2], dx, dy, least);
@@ -421,7 +418,7 @@ export class LooseLine {
       let move = [was(0) - is(0), was(1) - is(1), 0];
       if (above) {
         move = [0, 0, deepest];
-      } else if (inside(print, was(0), was(1), was(2))) {
+      } else if (inPrint(print, was(0), was(1), was(2))) {
         // Out to one side, all of it, or up.
         const dx = x[k+3] - x[k], dy = x[k+4] - x[k+1], size = Math.hypot(dx, dy) || 1;
         let least = deepest;
@@ -431,7 +428,7 @@ export class LooseLine {
           let far = 0, there = at;
           for (let j = 1; j < parts && far < least; ++j) {
             const t = j / parts, [px, py, pz] = [0, 1, 2].map(c => x[k+c] + (x[k+c+3] - x[k+c]) * t);
-            if (!inside(print, px, py, pz)) continue;
+            if (!inPrint(print, px, py, pz)) continue;
             const r = reach(print, px, py, pz, nx, ny, least);
             if (r > far) { far = r; there = t; }
           }

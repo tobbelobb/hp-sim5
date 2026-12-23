@@ -424,3 +424,18 @@ fn a_line_takes_the_shorter_way_round() {
     let up = bends([0.95, 0.9, -0.6], [0.95, 0.4, 0.1]);
     assert_eq!(up.iter().map(|at| (at[1], at[2])).collect::<Vec<_>>(), [(0.5, 0.0)]);
 }
+
+#[test]
+fn a_line_that_grazes_the_bed_is_left_alone() {
+    // Half a hundredth of a millimetre inside its side
+    let (a, b) = ([-1.0, 0.499995, -0.1], [1.2, 0.499995, -0.1]);
+    let step = |bed: Option<Block>| {
+        let line = path(&[(ATTACHMENT, false, 0.0); 2], &[Seg { a: 0, b: 1, rest: distance(a, b), pa: a, pb: b }], EA, 0.0);
+        let mut w = down(vec![fixed(0, a, 0.0), mass(1, b, 1.0)], vec![line]);
+        w.set_line_contact(bed, MU);
+        w.step(DT).unwrap();
+        assert!(w.line_contacts().is_empty());
+        w.entities[1]
+    };
+    assert!(same(&step(Some(BED)), &step(None)));
+}
