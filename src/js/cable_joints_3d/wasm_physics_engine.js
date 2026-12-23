@@ -34,6 +34,18 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
       setCableSeriesCompliance(index, seriesCompliance) {
         exports.engine_set_cable_series_compliance?.(handle, index, seriesCompliance);
       },
+      setLineContact(halfX, halfY, top, friction) {
+        exports.engine_set_line_contact?.(handle, halfX, halfY, top, friction);
+      },
+      lineContacts() {
+        const len = exports.engine_line_contacts?.(handle, 0, 0) >>> 0;
+        if (!len) return new Float64Array(0);
+        const ptr = exports.alloc_buffer(len);
+        exports.engine_line_contacts(handle, ptr, len);
+        const copy = new Float64Array(exports.memory.buffer, ptr, len).slice();
+        exports.free_buffer(ptr, len);
+        return copy;
+      },
       exportSpoolState(index) {
         if (!exports.engine_spool_state_len || !exports.engine_export_spool_state) return new Float64Array(0);
         const len = exports.engine_spool_state_len(handle, index) >>> 0;

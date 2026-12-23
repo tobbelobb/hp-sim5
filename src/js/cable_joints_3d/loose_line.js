@@ -452,7 +452,7 @@ export class MovingLines {
       return;
     }
     if (!(line instanceof LineSway)) this.lines.set(joint, line = new LineSway(joint, line));
-    line.advance(slack, stiffness, force, time);
+    line.advance(slack, stiffness, force, time, Boolean(surfaces.bends));
   }
 
   // Undefined for very short lines, and for those not seen yet

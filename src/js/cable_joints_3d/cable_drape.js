@@ -1,8 +1,8 @@
 // Rendered shape of a tight or nearly tight line that may rest on the print bed
 // and the floor. Pure math on the current state. A line with length to spare
-// also depends on where it lay before: see loose_line.js. The solver has no
-// contact between lines and surfaces: this only shows where the length it
-// reports would lie.
+// also depends on where it lay before: see loose_line.js. Where the solver bends
+// a line over an edge it is drawn through that point. Else this only shows where
+// the length that the solver reports would lie.
 //
 // In the vertical plane through both ends, a hanging line is a catenary with
 // one parameter a = horizontal tension / weight per length. Without friction, a
@@ -23,8 +23,13 @@ const ROUNDING = 1e-12;
 const RADIANS_PER_SEGMENT = .04;
 const MISS = 3e-4; // m between the curve and what is drawn. More, and sag comes and goes in jumps.
 const MAX_ARC_SEGMENTS = 24;
-const EPSILON = 1e-9;
+const EPSILON = 1e-9, GRAZE = 1e-7;
 
+// A line that the solver bends has one leg on each side of every bend, each in
+// its own vertical plane. They share a, as they hang at the same tension. The
+// first legCount are in use.
+const legs = [];
+let legCount = 0, leg = null;
 // The current layout, from start to end. An arc has its lowest point at
 // (centre, low). A run lies flat on the bed or the floor.
 const pieces = [];
@@ -33,7 +38,7 @@ let used = 0, total = 0, resting = 0;
 function addPiece(run, s0, s1, centre, low, a) {
   const p = pieces[used] ??= {};
   ++used;
-  p.run = run; p.s0 = s0; p.s1 = s1; p.centre = centre; p.low = low; p.a = a;
+  p.leg = leg; p.run = run; p.s0 = s0; p.s1 = s1; p.centre = centre; p.low = low; p.a = a;
   if (run) {
     resting += 1;
     total += s1 - s0;
@@ -83,9 +88,12 @@ function layOut(s0, z0, s1, z1, a, ground) {
   }
 }
 
-function tryLayout(z0, width, z1, a, ground) {
+function tryLayout(a) {
   used = total = resting = 0;
-  layOut(0, z0, width, z1, a, ground);
+  for (let i = 0; i < legCount; ++i) {
+    leg = legs[i];
+    layOut(0, leg.z0, leg.width, leg.z1, a, leg.ground);
+  }
   return total;
 }
 
@@ -106,26 +114,41 @@ function crossBed(ground, x, y, ux, uy, width, { halfX, halfY }) {
     enter = Math.max(enter, Math.min(p, q));
     leave = Math.min(leave, Math.max(p, q));
   }
-  const crosses = enter < leave && leave > 0 && enter < width;
+  // A bend sits on the face of the bed, give or take a rounding error.
+  const crosses = enter < leave && leave > GRAZE && enter < width - GRAZE;
   ground.enter = crosses ? enter : Infinity;
   ground.leave = crosses ? leave : -Infinity;
 }
 
-// The vertical plane through both ends. An end inside the bed or the floor
-// starts from the surface above it. Reuses one object: read it before the next call.
-const plane = { ground: { floorZ: 0, bedZ: 0, enter: Infinity, leave: -Infinity }, ux: 1, uy: 0, width: 0, z0: 0, z1: 0 };
-function section(start, end, { floorZ, bed }) {
+// Adds the leg between two points, in the vertical plane through both. An end
+// inside the bed or the floor starts from the surface above it. Returns the
+// length that takes.
+function addLeg(start, end, { floorZ, bed }) {
   const dx = end.x - start.x, dy = end.y - start.y;
   const flat = Math.hypot(dx, dy);
   const ux = flat > EPSILON ? dx / flat : 1, uy = flat > EPSILON ? dy / flat : 0;
   const width = Math.max(flat, 1e-6);
-  const ground = plane.ground;
+  const next = legs[legCount++] ??= { ground: { floorZ: 0, bedZ: 0, enter: Infinity, leave: -Infinity }, start: null, end: null, ux: 1, uy: 0, width: 0, z0: 0, z1: 0 };
+  const { ground } = next;
   ground.floorZ = floorZ; ground.bedZ = bed?.z ?? floorZ; ground.enter = Infinity; ground.leave = -Infinity;
   if (bed) crossBed(ground, start.x, start.y, ux, uy, width, bed);
-  plane.ux = ux; plane.uy = uy; plane.width = width;
-  plane.z0 = Math.max(start.z, ground.enter <= 0 ? ground.bedZ : floorZ);
-  plane.z1 = Math.max(end.z, ground.leave >= width ? ground.bedZ : floorZ);
-  return plane;
+  next.start = start; next.end = end; next.ux = ux; next.uy = uy; next.width = width;
+  next.z0 = Math.max(start.z, ground.enter <= 0 ? ground.bedZ : floorZ);
+  next.z1 = Math.max(end.z, ground.leave >= width ? ground.bedZ : floorZ);
+  return next.z0 - start.z + next.z1 - end.z;
+}
+
+// Splits a line into legs. Returns the same for all of them.
+function addLegs(start, end, surfaces) {
+  legCount = 0;
+  const { bends } = surfaces;
+  let from = start, below = 0;
+  for (let i = 0; bends && i < bends.length; i += 3) {
+    const to = { x: bends[i], y: bends[i+1], z: bends[i+2] };
+    below += addLeg(from, to, surfaces);
+    from = to;
+  }
+  return below + addLeg(from, end, surfaces);
 }
 
 // The catenary parameter of a line of this length that hangs free between
@@ -154,34 +177,51 @@ function freeHanging(z0, width, z1, length) {
 
 // The shortest line between two points that stays out of the bed and the floor.
 export function tautLength(start, end, surfaces) {
-  const { ground, width, z0, z1 } = section(start, end, surfaces);
-  return z0 - start.z + tryLayout(z0, width, z1, TAUT, ground) + z1 - end.z;
+  return addLegs(start, end, surfaces) + tryLayout(TAUT);
+}
+
+// Sag takes less length on a line that is held on the way: at one tension it
+// goes as the cube of the free span. The share of what a free one takes.
+export function sagShare(start, end, bends) {
+  if (!bends) return 1;
+  let from = start, sum = 0, cubes = 0;
+  for (let i = 0; i <= bends.length; i += 3) {
+    const to = i < bends.length ? { x: bends[i], y: bends[i+1], z: bends[i+2] } : end;
+    const size = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+    sum += size;
+    cubes += size ** 3;
+    from = to;
+  }
+  return cubes / (sum ** 3 || 1);
 }
 
 // Writes xyz triples to `points` and the length of line up to each of them to
 // `lengths`. Returns the number of points, at most MAX_DRAPE_POINTS.
 //   surfaces  { floorZ, bed } with bed { z, halfX, halfY } centred on the origin,
-//             or null for a line that passes beneath it. Heights are those of
-//             the centre of a line lying there.
+//             or null for a line that passes beneath it, and optional bends,
+//             the points where the solver bends the line, as flat xyz. Heights
+//             are those of the centre of a line lying there.
 export function writeDrapedCable(points, lengths, start, end, length, surfaces) {
-  const { ground, ux, uy, width, z0, z1 } = section(start, end, surfaces);
+  addLegs(start, end, surfaces);
 
   let a = TAUT, spare = 0;
   // Most lines hang clear of everything: then the length gives a at once.
-  const free = freeHanging(z0, width, z1, length);
+  const { width, z0, z1 } = legs[0], free = legCount === 1 ? freeHanging(z0, width, z1, length) : 0;
   if (free >= width / 1000 && free < TAUT) {
-    tryLayout(z0, width, z1, free, ground);
+    tryLayout(free);
     const rise = z1 - z0, sinh = 2 * TAUT * Math.sinh(width / (2 * TAUT));
     if (used === 1 && !pieces[0].run && Math.abs(total - length) < CLOSE * (length - Math.sqrt(rise * rise + sinh * sinh)) + ROUNDING) a = free;
   }
-  if (a === TAUT) spare = length - tryLayout(z0, width, z1, TAUT, ground);
+  if (a === TAUT) spare = length - tryLayout(TAUT);
   if (spare > ROUNDING) {
     // Limper than LIMP is only for narrow loops that hang free.
-    const limpEnough = value => tryLayout(z0, width, z1, value, ground) >= length || (value <= LIMP && resting > 0);
+    const limpEnough = value => tryLayout(value) >= length || (value <= LIMP && resting > 0);
     if (limpEnough(LIMP) && total <= length) {
       a = LIMP;
     } else {
-      let low = total > length ? LIMP : width / 1000, high = total > length ? TAUT : LIMP;
+      let widest = 0;
+      for (let i = 0; i < legCount; ++i) widest = Math.max(widest, legs[i].width);
+      let low = total > length ? LIMP : widest / 1000, high = total > length ? TAUT : LIMP;
       let guess = 0;
       for (let i = 0; i < BISECTIONS; ++i) {
         const middle = i % 3 < 2 && guess > low && guess < high ? guess : Math.sqrt(low * high);
@@ -193,18 +233,25 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
         a = low;
       }
     }
-    tryLayout(z0, width, z1, a, ground);
+    tryLayout(a);
   }
 
-  let count = 0, along = 0, height = z0;
+  let count = 0, along = 0, height = 0, on = legs[0];
   const put = (s, z, l) => {
-    points[count * 3] = start.x + ux * s; points[count * 3 + 1] = start.y + uy * s; points[count * 3 + 2] = z;
+    points[count * 3] = on.start.x + on.ux * s; points[count * 3 + 1] = on.start.y + on.uy * s; points[count * 3 + 2] = z;
     lengths[count++] = l;
   };
   put(0, start.z, 0);
-  if (z0 > start.z) put(0, z0, along = z0 - start.z);
+  const rise = () => { height = on.z0; if (on.z0 > on.start.z) put(0, on.z0, along += on.z0 - on.start.z); };
+  const fall = () => { if (on.z1 > on.end.z) put(on.width, on.end.z, along += on.z1 - on.end.z); };
+  rise();
   for (let i = 0; i < used; ++i) {
     const { run, s0, s1, centre, low } = pieces[i];
+    if (pieces[i].leg !== on) {
+      fall();
+      on = pieces[i].leg;
+      rise();
+    }
     if (s1 - s0 < EPSILON) {
       // Too short to draw, but a steep arc may still rise.
       height = run ? low : height + 2 * a * Math.sinh((s1 - s0) / (2 * a)) * Math.sinh((s0 + s1 - 2 * centre) / (2 * a));
@@ -232,7 +279,7 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
     height = z;
     along = l;
   }
-  if (z1 > end.z) put(width, end.z, along + z1 - end.z);
+  fall();
   // Meet the end exactly, also when the ends are straight above each other.
   points[count * 3 - 3] = end.x; points[count * 3 - 2] = end.y; points[count * 3 - 1] = end.z;
   return count;

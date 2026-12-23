@@ -118,6 +118,13 @@ export class Stage3D {
     this.floor.visible = !isSoftwareRenderer(renderer);
     this.group.add(this.floor);
 
+    // The bed that lines bend over, as a thin outline.
+    const corners = [[-.5, -.5, 0], [.5, -.5, 0], [.5, .5, 0], [-.5, .5, 0]].map(p => new THREE.Vector3(...p));
+    this.bed = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners),
+      new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+    this.bed.visible = false;
+    this.group.add(this.bed);
+
     this._layoutKey = '';
   }
 
@@ -134,10 +141,18 @@ export class Stage3D {
     this.scene.environment = this.environmentTarget.texture;
   }
 
-  setColors(backdrop, floor) {
+  setColors(backdrop, floor, bed, bedOpacity) {
+    this.bed.material.color.set(bed);
+    this.bed.material.opacity = bedOpacity;
     this.scene.background.set(backdrop);
     this.fadeUniforms.uBackdrop.value.set(backdrop).convertLinearToSRGB();
     this.floorMaterial.color.set(floor);
+  }
+
+  // `size` is the bed's width and depth, or null without one.
+  setBed(size) {
+    this.bed.visible = Boolean(size);
+    if (size) this.bed.scale.set(size.x, size.y, 1);
   }
 
   setLayout({ reach, floorZ }) {

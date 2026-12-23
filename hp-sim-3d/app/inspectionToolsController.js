@@ -143,6 +143,8 @@ export function createInspectionToolsController({ world, state, dom, quality } =
 
   function syncToRenderSystem({ force = false } = {}) {
     const overlay = getOverlayState();
+    // The bed is made to fit the part. Lines touch the same bed as is drawn.
+    world.setResource?.('partBounds', overlay.metadata?.bounds ?? null);
     const renderSystem = world.getResource('renderSystem');
     if (typeof renderSystem?.setReferencePaths !== 'function' || (!force && !overlay.dirty)) return;
     renderSystem.setReferencePaths(overlay.segments || [], {

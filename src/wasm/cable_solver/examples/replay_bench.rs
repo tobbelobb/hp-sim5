@@ -3,9 +3,12 @@
 //! optional observable trace for fidelity comparison between solver variants.
 //!
 //! cargo run --release --example replay_bench -- FILE.hpr [--repeats N] [--warmup STEPS]
-//!     [--trace OUT.bin --every K] [--steps N]
+//!     [--trace OUT.bin --every K] [--steps N] [--bed HALF]
+//!
+//! `--bed` lets the lines touch a square bed, HALF metres from its centre to
+//! its sides.
 use hp_sim5_cable_solver::{
-    engine::{PhysicsWorld, HEADER, LINK, SEGMENT},
+    engine::{Block, PhysicsWorld, HEADER, LINK, SEGMENT},
     layout::{entity as ent, path as hdr, segment as seg},
 };
 use std::io::Write;
@@ -41,6 +44,12 @@ fn main() {
     let rec = load(&std::fs::read(file).unwrap());
     let n: usize = opt("--steps").map_or(rec.steps.len(), |s| s.parse().unwrap()).min(rec.steps.len());
     let every: usize = opt("--every").map_or(50, |s| s.parse().unwrap());
+    let bed: Option<f64> = opt("--bed").map(|s| s.parse().unwrap());
+    let build = |rec| {
+        let mut w = build(rec);
+        w.set_line_contact(bed.map(|half| Block { low: [-half; 2], high: [half; 2], top: 0.00078 }), 0.45);
+        w
+    };
     let mut times = Vec::new();
     for rep in 0..repeats {
         let mut w = build(&rec);
@@ -108,6 +117,16 @@ fn main() {
                 }
             }
         }
+    }
+    if bed.is_some() {
+        let mut w = build(&rec);
+        let mut touching = 0;
+        for (dt, d) in &rec.steps[..n] {
+            apply(&mut w, d);
+            w.step(*dt).unwrap();
+            touching += usize::from(!w.line_contacts().is_empty());
+        }
+        eprintln!("lines touch the bed in {touching} of {n} steps");
     }
     times.sort_by(f64::total_cmp);
     let med = times[times.len() / 2];
