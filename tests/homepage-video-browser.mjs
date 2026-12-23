@@ -1,16 +1,20 @@
 // Run with node --test tests/homepage-video-browser.mjs using Chrome with H.264 playback.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { executablePath } from 'puppeteer';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const file = root + 'hangprinter-org/images/2_everyday-use.mp4';
+const images = root + 'hangprinter-org/images/';
+const file = images + '2_everyday-use.mp4';
+// These films are kept outside Git, see human_docs/film.md.
+const missing = ['hp5r.mp4', 'where-the-lines-meet.mp4', 'makers.mp4'].filter(name => !existsSync(images + name));
+const skip = missing.length > 0 && `put ${missing.join(', ')} in hangprinter-org/images first, see human_docs/film.md`;
 
-test('homepage films take turns playing and the intro resumes after a dropped stream', { timeout: 60_000 }, async t => {
+test('homepage films take turns playing and the intro resumes after a dropped stream', { skip, timeout: 60_000 }, async t => {
   let stream;
   let downloads = 0;
   let failDownload = false;

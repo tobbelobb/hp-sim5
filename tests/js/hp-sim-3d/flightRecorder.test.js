@@ -10,10 +10,6 @@ import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_steppe
 import { FlightRecorder } from '../../../hp-sim-3d/app/flightRecorder.js';
 import { captureFlightRecorderSnapshot } from '../../../hp-sim-3d/app/flightRecorderSnapshot.js';
 
-jest.mock('three/addons/controls/OrbitControls.js', () => ({
-  OrbitControls: class OrbitControls {},
-}));
-
 function body(world, name, position, tags = []) {
   const id = world.createEntity();
   world.addComponent(id, new SceneEntityInfoComponent(name, tags));

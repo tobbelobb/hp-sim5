@@ -3,7 +3,6 @@ import { createExternalCommandController } from '../../../hp-sim-3d/app/external
 import { createFeatureFlagsController } from '../../../hp-sim-3d/app/featureFlagsController.js';
 import { FlightRecorder } from '../../../hp-sim-3d/app/flightRecorder.js';
 
-jest.mock('three/addons/controls/OrbitControls.js', () => ({ OrbitControls: class {} }));
 const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
 beforeAll(() => Object.defineProperty(globalThis, 'crypto', {
   configurable: true, value: { randomUUID: () => 'test-session' },
