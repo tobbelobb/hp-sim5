@@ -2,8 +2,8 @@ import { parseUsdaAst } from '../../src/js/usd/usda_parser.js';
 import { getAttribute, getChild } from '../../src/js/usd/stage.js';
 import { serializeUsdaSceneAst } from '../../src/js/usd/cable_scene_baker.js';
 
-// Metres above the original installation. Allow for the entire 1.6 m
-// workshop bed and carriage travel to ±600 mm, including the return spans.
+// Metres above the original installation. Allow for a bed as wide as 1.6 m
+// and carriage travel to ±600 mm, including the return spans.
 const LIFT = new Map([
   ['hp3.usda', .10],
   ['hp4.usda', .15],

@@ -195,8 +195,9 @@ more without friction on the edges. A failed step takes back all it did to the c
 An exported spool state carries them, so a restored run continues exactly. A span with
 contacts reports its largest tension to the host. `line_contacts` has the tension on each
 side of every bend. While the engine may merge or split spans itself (options 6 and 7, which
-hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks all this, and the
-tension against capstan friction, sliding, release and material conservation.
+hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks this, except the
+frictionless retry, which no test or trial run has needed yet. It also checks the tension
+against capstan friction, sliding, release and material conservation.
 
 ## Numerical methods
 
