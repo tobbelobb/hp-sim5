@@ -115,6 +115,8 @@ export class Workshop3D {
     this.axis = new THREE.Vector3();
     this.spanLengths = new Float32Array(MAX_DRAPE_POINTS);
     this.moving = new MovingLines();
+    this.copies = new WeakMap();
+    this.fresh = null;
     this.texture = stone();
     this.texture.repeat.set(28,28);
     this.texture.anisotropy = 4;
@@ -248,12 +250,31 @@ export class Workshop3D {
     for (const {mesh} of Object.values(r.machineDetails.pools)) mesh.castShadow = true;
   }
 
+  // A plain copy of the joint's ends, entities and length, as of now. Reading
+  // those of the solver itself again and again is slow. Splitting and merging
+  // lines can give a joint other entities, so copy those too.
+  _copy(joint) {
+    let copy = this.copies.get(joint);
+    if (!copy) {
+      copy = { attachmentPointA_world: { x: 0, y: 0, z: 0 }, attachmentPointB_world: { x: 0, y: 0, z: 0 }, restLength: 0, entityA: 0, entityB: 0 };
+      this.copies.set(joint, copy);
+    }
+    copy.entityA = joint.entityA;
+    copy.entityB = joint.entityB;
+    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world, ca = copy.attachmentPointA_world, cb = copy.attachmentPointB_world;
+    ca.x = a.x; ca.y = a.y; ca.z = a.z;
+    cb.x = b.x; cb.y = b.y; cb.z = b.z;
+    copy.restLength = joint.restLength;
+    return copy;
+  }
+
   // Let a line move on to `time`. Call once per picture, before writeSpan.
   // `start` is where on the material the span begins, `stiffness` the line's EA
   // and `force` its tension. `bends` is where the solver bends it, if it does.
   moveSpan(joint, start, time, stiffness, force, bends) {
-    const { surfaces, _stageMovingMembers } = this.render;
-    this.moving.advance(joint, start, time, surfaces.around(joint, _stageMovingMembers, surfaces.touch, bends), stiffness, force);
+    const { surfaces, _stageMovingMembers } = this.render, copy = this._copy(joint);
+    this.fresh = joint;
+    this.moving.advance(copy, start, time, surfaces.around(copy, _stageMovingMembers, surfaces.touch, bends), stiffness, force);
   }
 
   // The free span of a line, resting on the bed and the floor where it reaches
@@ -261,9 +282,11 @@ export class Workshop3D {
   // returns the number of points.
   writeSpan(joint, bends, points) {
     const { surfaces, _stageMovingMembers } = this.render;
-    const around = surfaces.around(joint, _stageMovingMembers, surfaces.rest, bends), line = this.moving.get(joint);
+    const copy = this.fresh === joint ? this.copies.get(joint) : this._copy(joint);
+    this.fresh = null;
+    const around = surfaces.around(copy, _stageMovingMembers, surfaces.rest, bends), line = this.moving.get(copy);
     if (line) return line.write(points, this.spanLengths, around);
-    return writeDrapedCable(points, this.spanLengths, joint.attachmentPointA_world, joint.attachmentPointB_world, joint.restLength, around);
+    return writeDrapedCable(points, this.spanLengths, copy.attachmentPointA_world, copy.attachmentPointB_world, copy.restLength, around);
   }
 
   dispose() {
