@@ -62,13 +62,16 @@ same when comparing runs; quality checks and reference paths aid inspection.
 **Realistic** during a print, while paused, or during replay. The simulator
 embedded on hangprinter.org starts in Realistic. A style you choose is kept
 in this browser and overrides either default. The workshop loads on demand.
-In Realistic, slack lines rest on the bed, bend over its edge and lie on the floor. A
+In Realistic, lines go over and round what is printed, and slack ones rest on the print, the bed and
+the floor. A
 [loose line](../src/js/cable_joints_3d/loose_line.js) has weight, stiffness and friction, so it stays
 where it lies until it is lifted, dragged or wound in. Its shape depends on what happened before: a
 replay or a seek can lay it differently from the live run. A [tight or nearly tight line](../src/js/cable_joints_3d/line_sway.js)
 sags softly and swings a few millimetres when its ends jerk, at the pitch given by its length, its tension
 and an estimated 0.62 g/m: about 10 Hz for 2 m at 1 N.
-That is drawing. Whether the bed edge also pulls on the machine is up to
+That is drawing, whatever the settings are. The print counts as solid from its top down to the bed, on
+[a grid of 1 mm](../src/js/cable_joints_3d/print_relief.js), so a line never passes below a bridge. A replay shows
+each moment with the print of that moment. Whether the bed edge also pulls on the machine is up to
 [Collisions](#bed-and-material-contact). With Collisions on, Simple too shows lines resting on the bed
 and floor, with a thin outline of the bed. With it off, Simple draws each span where the solver has it,
 and a [taut line](../src/js/cable_joints_3d/cable_drape.js) that Realistic draws bent over the edge still pulls straight.
@@ -179,7 +182,7 @@ it gets longer, pulls on the carriage from the edge, and grips it with friction 
 estimate). The bed is as wide as it is drawn: the loaded part plus 75 mm on each side, or 1 m without a
 part, which the lines of every machine in the menu clear at home. Slack lines have no weight in the
 solver, so one that only rests on the bed or floor is drawn there and pulls on nothing. Lines do
-not touch printed parts yet.
+not touch printed parts in the solver yet. Realistic draws them bent over the parts, but they pull straight.
 
 Positive extrusion deposits a circular footprint on a sparse grid. Each
 cell stores solid vertical intervals, leaving air gaps below bridges.

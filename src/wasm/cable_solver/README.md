@@ -191,6 +191,14 @@ side of every bend. While the engine may merge or split spans itself (options 6 
 hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks all this, and the
 tension against capstan friction, sliding, release and material conservation.
 
+Pictures can show lines bent over more than the solver lets them touch. `show_line_contact`
+gives the bed for that, and `raise_print` the print, as the height of each 1 mm cell that got
+higher (`print_relief.rs`). `line_bends` then finds where the lines bend, by the same rules: a line
+in the print's way takes the shortest way out, over the top or round a side, and stays on that way
+as long as it presses on it. This runs only when it is called, once per picture, and never touches
+the physics. A picture where no line has come near anything new takes 1–2 µs. `tests/line_print.rs`
+moves 1000 lines over random prints and finds none deeper in than two cells.
+
 ## Numerical methods
 
 Native and Wasm run the same Rust step. The engine computes each cable route once, at

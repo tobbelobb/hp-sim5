@@ -9,7 +9,10 @@ pub const OPTIONS: usize = opt::LEN;
 use crate::layout::component::*;
 #[path = "line_contact.rs"]
 mod line_contact;
+#[path = "print_relief.rs"]
+mod print_relief;
 pub use line_contact::{Block, OBSERVED};
+pub use print_relief::CELL;
 const IDENTITY: Q = [0.0, 0.0, 0.0, 1.0];
 const Z: V = [0.0, 0.0, 1.0];
 const TAU: f64 = 2.0 * PI;
@@ -1005,6 +1008,10 @@ pub struct PhysicsWorld {
     kinematic: Vec<bool>,
     members: Vec<Vec<usize>>,
     contacts: line_contact::Contacts,
+    /// Where lines are shown to bend, over more than the solver knows of.
+    shown: line_contact::Contacts,
+    bends: Vec<f64>,
+    print: print_relief::Relief,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
@@ -1079,6 +1086,9 @@ impl PhysicsWorld {
             kinematic: Vec::new(),
             members: Vec::new(),
             contacts: line_contact::Contacts::default(),
+            shown: line_contact::Contacts::default(),
+            bends: Vec::new(),
+            print: print_relief::Relief::default(),
         }
     }
     /// Deep copy of all persistent state, for comparing solver variants from identical states.
@@ -1107,6 +1117,9 @@ impl PhysicsWorld {
             kinematic: Vec::new(),
             members: Vec::new(),
             contacts: self.contacts.clone(),
+            shown: self.shown.clone(),
+            bends: Vec::new(),
+            print: self.print.clone(),
         }
     }
     /// Lets the lines touch the print bed, a block centred on the origin and
@@ -1124,6 +1137,36 @@ impl PhysicsWorld {
         let mut out = Vec::new();
         self.contacts.observe(&mut out);
         out
+    }
+    /// Tells where lines must be shown to bend, over the bed and the print,
+    /// whether or not the solver lets them touch. Takes the same values as
+    /// `set_line_contact`, and changes nothing in the physics.
+    pub fn show_line_contact(&mut self, bed: Option<Block>, friction: f64) {
+        self.shown.configure(bed, friction.max(0.0), &self.entities, &self.cables, &self.shared);
+    }
+    /// Raises the print, given as (column, row, height) for each `CELL` that
+    /// got higher. Column 0 and row 0 start at the origin.
+    pub fn raise_print(&mut self, cells: &[f64]) {
+        if let Some(block) = self.print.raise(cells) {
+            self.shown.beware(&block);
+        }
+    }
+    pub fn clear_print(&mut self) {
+        self.print = print_relief::Relief::default();
+        self.shown.forget();
+    }
+    /// Like `line_contacts`, for what `show_line_contact` set up, without the
+    /// tensions. Lines keep to the way they went round things at the last call,
+    /// so call this for each picture.
+    pub fn line_bends(&mut self) -> &[f64] {
+        self.shown.look(&self.entities, &self.cables, &self.shared, &self.print);
+        self.bends.clear();
+        self.shown.observe(&mut self.bends);
+        &self.bends
+    }
+    /// What `line_bends` found last.
+    pub fn last_line_bends(&self) -> &[f64] {
+        &self.bends
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
         &mut self.cables[index].data
@@ -1460,6 +1503,7 @@ impl PhysicsWorld {
         let can_resize = self.options[opt::MERGE_JOINTS] != 0.0 || self.options[opt::SPLIT_JOINTS] != 0.0;
         if can_resize {
             self.contacts.forget();
+            self.shown.forget();
         }
         let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, dt);
         let split = touching;
