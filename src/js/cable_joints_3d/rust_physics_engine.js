@@ -221,7 +221,7 @@ export class RustPhysicsEngine {
     this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
   prepare(world) {
-    const { print, lineBed, printDue, printSent } = this, goesOn = world === this.world && print && !print.replaced && lineBed !== undefined;
+    const { print, lineBed, printDue, printSent } = this, goesOn = world === this.world && print && print === printOn(world) && lineBed !== undefined;
     this.dispose(); this.world = world;
     // Cable/path entities have no body record. All physical entities, including
     // bodies, sensors and potential splitters, belong to the Rust world.

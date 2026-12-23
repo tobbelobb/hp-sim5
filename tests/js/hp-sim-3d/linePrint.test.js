@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
+import { PrintContact } from '../../../hp-sim-3d/app/printContact.js';
 import { PrintTrack } from '../../../hp-sim-3d/app/printTrack.js';
+import { applyEntityPlan, buildEntityPlan, parseStage, readMachineSceneSpec, validateMachineSceneSpec } from '../../../hp-sim-3d/app/scene/machineScenePipeline.js';
 import { MAX_DRAPE_POINTS } from '../../../src/js/cable_joints_3d/cable_drape.js';
 import { CableJointComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { LineSurfaces } from '../../../src/js/cable_joints_3d/line_surfaces.js';
@@ -11,6 +13,7 @@ import { CELL, PrintRelief, printOn, printRelief } from '../../../src/js/cable_j
 import { RenderSystem3D } from '../../../src/js/cable_joints_3d/render_system_3d.js';
 import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
+import { OpenText } from '../../../src/js/usd/stage.js';
 
 jest.mock('../../../src/js/cable_joints_3d/cable_lines_3d.js', () => ({}));
 
@@ -292,6 +295,22 @@ test('a restored machine shows its own bends, not those from before', () => {
   hp4.world.getComponent(hp4.world.query([ExtruderComponent])[0], ExtruderComponent).extrusions = [];
   hp4.backend.importCheckpoint(home);
   expect(hp4.bends()).toEqual(before);
+});
+
+test('after a reset, lines leave the old print and meet the next one', () => {
+  const hp4 = machine({ collisions: true, bounds: null }), { world, backend } = hp4, bent = () => backend.lineContacts().size;
+  growUnder(hp4, WALL, 3);
+  const lines = bent();
+  expect(lines).toBeGreaterThan(0);
+  // As the app does it: the same world and engine, cleared and filled again.
+  world.clear();
+  applyEntityPlan(world, buildEntityPlan(validateMachineSceneSpec(readMachineSceneSpec(parseStage(OpenText(hp4.bakedScene)), '/World/HangprinterScene'))));
+  world.setResource('printContact', new PrintContact(world));
+  hp4.beads = world.getComponent(world.query([ExtruderComponent])[0], ExtruderComponent).extrusions;
+  hp4.step(200);
+  expect([hp4.beads.length, bent()]).toEqual([0, 0]);
+  growUnder(hp4, WALL, 3);
+  expect(bent()).toBe(lines);
 });
 
 test('a replay goes back and forth through the print, and never builds it anew', () => {
