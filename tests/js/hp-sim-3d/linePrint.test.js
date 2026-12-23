@@ -7,7 +7,7 @@ import { CableJointComponent } from '../../../src/js/cable_joints_3d/cable_joint
 import { LineSurfaces } from '../../../src/js/cable_joints_3d/line_surfaces.js';
 import { MovingLines } from '../../../src/js/cable_joints_3d/loose_line.js';
 import { LINE_RADIUS } from '../../../src/js/cable_joints_3d/print_bed.js';
-import { CELL, PrintRelief, printRelief } from '../../../src/js/cable_joints_3d/print_relief.js';
+import { CELL, PrintRelief, printOn, printRelief } from '../../../src/js/cable_joints_3d/print_relief.js';
 import { RenderSystem3D } from '../../../src/js/cable_joints_3d/render_system_3d.js';
 import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
@@ -21,11 +21,12 @@ const WIDE = { minX: -.725, maxX: .725, minY: -.725, maxY: .725 };
 const worlds = [];
 
 // Lines touch things in the solver only with `collisions`.
-function machine({ name = 'hp4', collisions = false, ...options } = {}) {
+// Without `bounds` of a part, the bed is one that they clear.
+function machine({ name = 'hp4', collisions = false, bounds = WIDE, ...options } = {}) {
   const made = createHeadlessWorld(scene(name), { printContact: true, ...options });
   const { world } = made;
   world.setResource('collisionsEnabled', collisions);
-  world.setResource('partBounds', WIDE);
+  world.setResource('partBounds', bounds);
   made.step = (n = 1) => { for (let i = 0; i < n; ++i) world.update(made.dt); return made; };
   made.beads = world.getComponent(world.query([ExtruderComponent])[0], ExtruderComponent).extrusions;
   made.backend = world.getResource('cableSolverBackend');
@@ -106,12 +107,17 @@ test('beads raise a grid, also as it was after any of them', () => {
   expect(relief.after(0).top).toBe(0);
   expect(relief.after(5).at(.101, .1)).toBeCloseTo(.002, 6);
   expect(relief.since(0).length).toBe(3 * relief.count);
-  // A run that forgets the beads still has the print, and goes on with it.
+  // A run that forgets the beads still has the print, and goes on with it, also
+  // when as many beads come again.
   const { count } = relief;
   hp4.beads.length = 0;
   expect(printRelief(hp4.world).count).toBe(count);
-  block(hp4.beads, .2, .2, .2, .2, .001);
-  expect(printRelief(hp4.world).now.at(.2, .2)).toBeCloseTo(.001, 6);
+  for (const x of [.2, .3, .4]) {
+    hp4.beads.length = 0;
+    block(hp4.beads, x, .2, x, .2, .001);
+    expect(printOn(hp4.world).glance()[2]).toBe(x);
+    expect(printRelief(hp4.world).now.at(x, .2)).toBeCloseTo(.001, 6);
+  }
   expect(relief.now.at(.101, .1)).toBeCloseTo(.002, 6);
   expect(printRelief({ query: () => [], getComponent: () => null }).count).toBe(0);
 });
@@ -215,7 +221,7 @@ test.each([false, true])('a new print clears the old one away: %s', collisions =
   const [[id, before]] = hp4.bends(), inland = bends => bends.filter((_, i) => i % 3 === 2 && bends[i] > .01).length;
   expect(inland(before)).toBeGreaterThan(0);
   hp4.world.getComponent(hp4.world.query([ExtruderComponent])[0], ExtruderComponent).extrusions = [];
-  if (collisions) hp4.step(129);
+  if (collisions) hp4.step();
   expect(inland(hp4.bends().get(id) ?? [])).toBe(0);
 });
 
@@ -303,8 +309,7 @@ const lines = ({ world, joint }) => world.query([CableJointComponent]).map(joint
 
 test('a wall that grows into the lines tightens them, only with Collisions on', () => {
   const run = collisions => {
-    const hp4 = machine({ collisions }), pulls = [];
-    hp4.world.setResource('partBounds', null); // a bed that they clear
+    const hp4 = machine({ collisions, bounds: null }), pulls = [];
     growUnder(hp4.step(100), { ...WALL, above: .02 }, 10, () => {
       hp4.step(100);
       pulls.push(Math.max(...hp4.low().map(id => hp4.joint(id).constraintForceMagnitude)));
@@ -348,8 +353,7 @@ test('Simple draws lines on the print only when they touch it in the solver', ()
 });
 
 test('the solver takes in a print once a line is near it', () => {
-  const hp3 = machine({ name: 'hp3', collisions: true }), sent = () => hp3.backend.printSent?.count ?? 0;
-  hp3.world.setResource('partBounds', null); // a bed that the lines clear
+  const hp3 = machine({ name: 'hp3', collisions: true, bounds: null }), sent = () => hp3.backend.printSent?.count ?? 0;
   block(hp3.beads, -.01, -.01, .01, .01, .002);
   hp3.step(200);
   expect(sent()).toBe(0);
@@ -377,18 +381,77 @@ test('steps in batches and one by one meet the same print', () => {
   expect(run(true)).toEqual(run(false));
 });
 
+// A post round one of the low lines, all at once
+function postAt(hp4, id = hp4.low()[0]) {
+  const { x, y, z } = on(hp4.joint(id), .15);
+  block(hp4.beads, x - .006, y - .006, x + .006, y + .006, z + .03);
+  return id;
+}
+
 test('a restored machine goes on exactly as it did, with lines on a growing print', () => {
   const hp4 = machine({ collisions: true }).step(5);
   growUnder(hp4, WALL, 6);
   hp4.step(7);
-  block(hp4.beads, .1, .1, .12, .12, .05); // not sent yet
-  const saved = hp4.backend.exportCheckpoint(), copy = JSON.parse(JSON.stringify(saved)), after = [];
-  expect(saved.print.raises).toBeLessThan(printRelief(hp4.world).count);
-  for (let k = 0; k < 2; ++k) {
-    if (k) hp4.backend.importCheckpoint(copy);
-    expect(hp4.backend.lineContacts().size).toBe(12);
-    for (let i = 0; i < 100; ++i) hp4.backend.stepPhysics(hp4.world, hp4.dt);
-    after.push([lines(hp4), new Map(hp4.backend.lineContacts())]);
+  postAt(hp4); // not sent yet
+  const copy = JSON.parse(JSON.stringify(hp4.backend.exportCheckpoint())), after = [];
+  // Too short for the next look, and long enough
+  for (const steps of [50, 200]) {
+    for (let k = 0; k < 2; ++k) {
+      hp4.backend.importCheckpoint(copy);
+      expect(hp4.backend.lineContacts().size).toBe(12);
+      expect(hp4.backend.exportCheckpoint()).toEqual(copy);
+      for (let i = 0; i < steps; ++i) hp4.backend.stepPhysics(hp4.world, hp4.dt);
+      after.push([lines(hp4), new Map(hp4.backend.lineContacts())]);
+    }
+    expect(after.pop()).toEqual(after.pop());
   }
-  expect(after[1]).toEqual(after[0]);
+  expect(() => hp4.backend.importCheckpoint({ ...copy, print: { cells: [1, 2], due: 0 } })).toThrow('Invalid print');
+});
+
+test('a checkpoint takes the print along to a machine without one', () => {
+  const hp4 = machine({ collisions: true, bounds: null }).step(5), id = postAt(hp4);
+  hp4.step(130);
+  const bends = new Map(hp4.backend.lineContacts()), saved = JSON.parse(JSON.stringify(hp4.backend.exportCheckpoint()));
+  expect(bends.size).toBe(2);
+  for (const options of [{}, { cableSolverBackend: new WasmPhysicsEngine(wasm) }]) {
+    const other = machine({ collisions: true, bounds: null, ...options }).step();
+    other.backend.importCheckpoint(saved);
+    expect(other.backend.lineContacts().get(id)).toEqual(bends.get(id));
+    expect(other.bends().size).toBe(2);
+    expect(other.backend.exportCheckpoint().print).toEqual(saved.print);
+    for (let i = 0; i < 200; ++i) other.backend.stepPhysics(other.world, other.dt);
+    expect(other.backend.lineContacts().size).toBe(2);
+  }
+});
+
+test('an engine that is prepared again goes on with the same print, at the same pace', () => {
+  const run = again => {
+    const hp4 = machine({ collisions: true, bounds: null }).step(5), counts = [];
+    postAt(hp4);
+    if (again) hp4.backend.prepare(hp4.world);
+    for (let i = 0; i < 100; ++i) {
+      if (again && i === 80) hp4.backend.prepare(hp4.world);
+      counts.push(hp4.step().backend.lineContacts().size);
+    }
+    return counts;
+  };
+  const counts = run(false);
+  expect(counts[0]).toBe(0);
+  expect(counts[99]).toBe(2);
+  expect(run(true)).toEqual(counts);
+});
+
+test.each([true, false])('Realistic shows lines out of a print at once, also before the solver knows: %s', collisions => {
+  const hp4 = machine({ collisions, bounds: null }).step(5), draw = drawer(hp4), id = postAt(hp4), { world } = hp4;
+  expect(hp4.step().backend.lineContacts().size).toBe(0);
+  expect(draw(id, 0).deep).toBeLessThan(.001);
+  // Changing the setting while paused
+  world.setResource('collisionsEnabled', !collisions);
+  expect(draw(id, 0).deep).toBeLessThan(.001);
+  expect(draw(id, 0).deep).toBeLessThan(.001);
+  hp4.step(130);
+  expect(hp4.backend.lineContacts().size).toBe(collisions ? 0 : 2);
+  expect(draw(id, 0).deep).toBeLessThan(.001);
+  // Once the solver knows, the pictures go the same way.
+  if (!collisions) hp4.bends().get(id).forEach((value, i) => expect(value).toBeCloseTo(hp4.backend.lineContacts().get(id)[i], 4));
 });

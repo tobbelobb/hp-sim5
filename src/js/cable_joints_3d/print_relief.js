@@ -80,22 +80,27 @@ export class PrintRelief {
   // Counts the raises, so it tells the time in the life of the print.
   get count() { return this.now.count; }
 
+  // Whether the extruder has started on a new print.
+  get replaced() { return Boolean(this.extruder) && this.extruder.extrusions !== this.beads; }
+
   // Takes in the beads that came since the last call. A long run may empty the
   // list now and then to save memory, after a call. The print stays.
   follow() {
     this.glance();
-    if (this.beads.length < this.used) this.used = 0;
-    for (; this.used < this.beads.length; ++this.used) {
-      const bead = this.beads[this.used], at = bead.landedPos ?? bead.pos;
+    const { beads } = this;
+    if (beads[this.used - 1] !== this.lastUsed) this.used = 0;
+    for (; this.used < beads.length; ++this.used) {
+      const bead = beads[this.used], at = bead.landedPos ?? bead.pos;
       this._add(at[0], at[1], bead.beadWidth ?? WIDTH, topOf(bead));
     }
+    this.lastUsed = beads[this.used - 1];
     return this;
   }
 
   // Only tells where the beads are, which is far faster.
   glance() {
     const { beads, bounds } = this;
-    if (beads.length < this.seen) this.seen = 0;
+    if (beads[this.seen - 1] !== this.lastSeen) this.seen = 0;
     for (; this.seen < beads.length; ++this.seen) {
       const bead = beads[this.seen], at = bead.landedPos ?? bead.pos, x = at[0], y = at[1], top = topOf(bead);
       if (!sound(x, y, top)) continue;
@@ -105,6 +110,7 @@ export class PrintRelief {
       if (y > bounds[3]) bounds[3] = y;
       if (top > bounds[4]) bounds[4] = top;
     }
+    this.lastSeen = beads[this.seen - 1];
     return bounds;
   }
 
@@ -177,12 +183,25 @@ export function cutsPrint(print, points, count) {
 
 const reliefs = new WeakMap(), nothing = new PrintRelief([]);
 
+// The highest raise of each cell among these, as column, row and height.
+export function highest(...lists) {
+  const cells = new Map();
+  for (const list of lists) {
+    for (let i = 0; i < list.length; i += 3) {
+      const at = key(list[i], list[i+1]), cell = cells.get(at);
+      if (!cell) cells.set(at, [list[i], list[i+1], list[i+2]]);
+      else cell[2] = Math.max(cell[2], list[i+2]);
+    }
+  }
+  return [...cells.values()].flat();
+}
+
 // The print in a scene, up to now.
 export const printRelief = world => printOn(world).follow();
 // The same, still without the beads that came since the last look.
 export function printOn(world) {
-  const [id] = world.query([ExtruderComponent]), beads = world.getComponent(id, ExtruderComponent)?.extrusions;
+  const [id] = world.query([ExtruderComponent]), extruder = world.getComponent(id, ExtruderComponent), beads = extruder?.extrusions;
   if (!beads) return nothing;
-  if (!reliefs.has(beads)) reliefs.set(beads, new PrintRelief(beads));
+  if (!reliefs.has(beads)) reliefs.set(beads, Object.assign(new PrintRelief(beads), { extruder }));
   return reliefs.get(beads);
 }

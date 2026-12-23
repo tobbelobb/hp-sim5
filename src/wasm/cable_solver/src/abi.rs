@@ -190,20 +190,22 @@ pub unsafe extern "C" fn engine_show_line_contact(world: *mut PhysicsWorld, half
 pub unsafe extern "C" fn engine_lines_inside(world: *const PhysicsWorld, low_x: f64, low_y: f64, high_x: f64, high_y: f64, top: f64) -> u32 {
     (*world).lines_inside(&Block { low: [low_x, low_y], high: [high_x, high_y], top }).into()
 }
-/// Raises `len` / 3 cells of the print: see `PhysicsWorld::raise_print`.
+/// Raises `len` / 3 cells of the print: see `PhysicsWorld::raise_print`, or
+/// `raise_shown_print` with `shown`.
 /// # Safety
 /// `world` must be live and `cells` must point to `len` readable f64s.
 #[no_mangle]
-pub unsafe extern "C" fn engine_raise_print(world: *mut PhysicsWorld, cells: *const f64, len: usize) {
+pub unsafe extern "C" fn engine_raise_print(world: *mut PhysicsWorld, cells: *const f64, len: usize, shown: u32) {
     if len > 0 && !cells.is_null() {
-        (*world).raise_print(std::slice::from_raw_parts(cells, len));
+        let cells = std::slice::from_raw_parts(cells, len);
+        if shown != 0 { (*world).raise_shown_print(cells) } else { (*world).raise_print(cells) }
     }
 }
 /// # Safety
 /// `world` must be live.
 #[no_mangle]
-pub unsafe extern "C" fn engine_clear_print(world: *mut PhysicsWorld) {
-    (*world).clear_print();
+pub unsafe extern "C" fn engine_clear_print(world: *mut PhysicsWorld, shown: u32) {
+    if shown != 0 { (*world).clear_shown_print() } else { (*world).clear_print() }
 }
 /// Finds `PhysicsWorld::line_bends` and returns how many values there are.
 /// # Safety
