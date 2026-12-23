@@ -241,6 +241,15 @@ test('a long line sags onto a print far below it', () => {
   expect(Math.min(...over.map(([, , z]) => z))).toBeCloseTo(.098 + LINE_RADIUS, 3);
 });
 
+test('a steep line sags onto a post beside it', () => {
+  const { draw } = drawn([0, 0, .2], [.3, 0, 1.2], .56, [.14, -.005, .15, .005]);
+  for (const slack of [.0005, .002, .0059, .02]) {
+    let shown;
+    for (let i = 0; i < 90; ++i) shown = draw(slack * 1e3 + i / 60, slack, 0);
+    expect(shown.deep).toBeLessThan(2e-3);
+  }
+});
+
 test('a line that swings stops at a wall beside it', () => {
   const { line, draw } = drawn([-1, -.01, .05], [1, -.01, .05], .1, [-.2, .0015, .2, .01]);
   draw(0, 0, 1);

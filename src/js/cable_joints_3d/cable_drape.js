@@ -170,8 +170,10 @@ function section(start, end, { floorZ, bed, print }, spare) {
   const over = bed && cross(start.x, start.y, ux, uy, width, -bed.halfX, -bed.halfY, bed.halfX, bed.halfY);
   const z0 = Math.max(start.z, over?.enter <= 0 ? bed.z : floorZ);
   const z1 = Math.max(end.z, over?.leave >= width ? bed.z : floorZ);
-  // As deep as a line pulled down in the middle, with straight legs
-  const sag = Math.sqrt(spare * (2 * Math.hypot(width, z1 - z0) + spare)) / 2 + CELL;
+  // The line stays inside an ellipse with its ends as the foci. This is how far
+  // that reaches straight down.
+  const chord = Math.hypot(width, z1 - z0), long = (chord + spare) / 2, short = Math.sqrt(spare * (2 * chord + spare)) / 2;
+  const sag = CELL + (short && 1 / Math.hypot((z1 - z0) / (chord * long), width / (chord * short)));
   const steps = print ? crossPrint(start, ux, uy, width, z0, z1, print, sag) : [];
   return { corners: outline(floorZ, over && { ...over, z: bed.z }, steps), start, end, ux, uy, width, z0, z1 };
 }
