@@ -453,7 +453,19 @@ test('a checkpoint has every raise, and leaves a replay its history', () => {
   hp4.beads.push(at(.2));
   hp4.backend.importCheckpoint(checkpoint);
   expect(printRelief(hp4.world).after(1).top).toBe(low);
+  expect(printRelief(hp4.world).after(2).top).toBeCloseTo(low + 2e-5, 8);
   expect(printRelief(hp4.world).after(3).top).toBeCloseTo(.2, 6);
+});
+
+test('a machine goes back to before a print whose beads it has forgotten', () => {
+  const hp4 = machine({ collisions: true, bounds: null }).step(5), before = saved(hp4);
+  postAt(hp4);
+  expect(bent(hp4.step(130))).toEqual([2, 2]);
+  hp4.beads.length = 0;
+  hp4.backend.importCheckpoint(before);
+  expect(printRelief(hp4.world).count).toBe(0);
+  expect(bent(hp4)).toEqual([0, 0]);
+  expect(bent(hp4.step(200))).toEqual([0, 0]);
 });
 
 test('a print is kept while Collisions is off', () => {

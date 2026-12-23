@@ -88,7 +88,10 @@ export class PrintRelief {
   follow() {
     this.glance();
     const { beads } = this;
-    if (beads[this.used - 1] !== this.lastUsed) this.used = 0;
+    if (beads[this.used - 1] !== this.lastUsed) {
+      this.used = 0;
+      this.emptied = true;
+    }
     for (; this.used < beads.length; ++this.used) {
       const bead = beads[this.used], at = bead.landedPos ?? bead.pos;
       this._add(at[0], at[1], bead.beadWidth ?? WIDTH, topOf(bead));
@@ -157,7 +160,7 @@ export class PrintRelief {
     if (!this.then || this.then.beads > beads) Object.assign(this.then = new Heights(), { read: 0 });
     const { then } = this;
     for (; then.read < 4 * count && raises[then.read + 3] < beads; then.read += 4) {
-      then.raise(raises[then.read], raises[then.read + 1], raises[then.read + 2]);
+      then.raise(raises[then.read], raises[then.read + 1], raises[then.read + 2], 0);
     }
     then.beads = beads;
     return then;
@@ -213,9 +216,10 @@ export function isPrint({ sent, rest, counts, bounds }) {
 export function restorePrint(world, { sent, rest, counts: [count, total], bounds }) {
   const own = printRelief(world), { beads, extruder } = own;
   if (!extruder) return { relief: own, count: 0 };
-  // The scene that it was saved from also knows which bead raised what.
+  // The scene that it was saved from also knows which bead raised what. What it
+  // printed later is still there if the beads are.
   const same = (list, from, to) => String(highest(own.since(from, to))) === String(list);
-  if (!own.restored && own.count >= total && same(sent, 0, count) && same(rest, count, total)) return { relief: own, count };
+  if (!own.restored && (own.emptied ? own.count === total : own.count >= total) && same(sent, 0, count) && same(rest, count, total)) return { relief: own, count };
   const relief = Object.assign(new PrintRelief(beads), { extruder, restored: true });
   relief._take(sent);
   const had = relief.count;
