@@ -50,7 +50,13 @@ export class RustPhysicsEngine {
     return region;
   }
   bind(object, key, offset, group = null, decode = x => x, encode = x => x, region = this.bindingRegion) {
-    const getter = () => { this.refreshMemory(); return decode(region.data[offset]); };
+    // Growing Wasm memory detaches the old views, which then read undefined.
+    // Only then is a refresh needed: checking the buffer on every read is slow.
+    const getter = () => {
+      let value = region.data[offset];
+      if (value === undefined) { this.refreshMemory(); value = region.data[offset]; }
+      return decode(value);
+    };
     Object.defineProperty(object, key, { enumerable: true, configurable: true,
       get: getter, set: value => {
         const encoded = encode(value);

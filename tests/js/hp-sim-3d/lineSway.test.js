@@ -72,3 +72,12 @@ test('going back in time to when a line was tight shows it tight, and a paused o
   // Whatever a scene says about its lines
   expect(show(2, 0, 0).every(Number.isFinite)).toBe(true);
 });
+
+// LooseLine starts from what a swaying line drew.
+test('a tight line nearly straight up is drawn with its length', () => {
+  const lines = new MovingLines(), xyz = new Float32Array(3 * MAX_DRAPE_POINTS), lengths = new Float32Array(MAX_DRAPE_POINTS);
+  const joint = { entityA: 1, entityB: 2, attachmentPointA_world: v(1, 0, -.1), attachmentPointB_world: v(1.00001, 0, 1.9), restLength: 2 };
+  lines.advance(joint, 0, 0, surfaces, 10000, 0);
+  const count = lines.get(joint).write(xyz, lengths, surfaces);
+  expect(lengths[count - 1]).toBeCloseTo(2, 5);
+});
