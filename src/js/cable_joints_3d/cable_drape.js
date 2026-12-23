@@ -38,8 +38,14 @@ function addPiece(run, s0, s1, centre, low, a) {
     resting += 1;
     total += s1 - s0;
   } else {
-    total += a * (Math.sinh((s1 - centre) / a) - Math.sinh((s0 - centre) / a));
+    total += arcLength(s0, s1, centre, a);
   }
+}
+
+// The length of the catenary with its lowest point at `centre` between s0 and
+// s1, without the cancellation of a sinh(u1) - a sinh(u0) on steep arcs.
+function arcLength(s0, s1, centre, a) {
+  return 2 * a * Math.cosh((s0 + s1 - 2 * centre) / (2 * a)) * Math.sinh((s1 - s0) / (2 * a));
 }
 
 function layOut(s0, z0, s1, z1, a, ground) {
@@ -190,7 +196,7 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
     tryLayout(z0, width, z1, a, ground);
   }
 
-  let count = 0, along = 0;
+  let count = 0, along = 0, height = z0;
   const put = (s, z, l) => {
     points[count * 3] = start.x + ux * s; points[count * 3 + 1] = start.y + uy * s; points[count * 3 + 2] = z;
     lengths[count++] = l;
@@ -199,20 +205,32 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
   if (z0 > start.z) put(0, z0, along = z0 - start.z);
   for (let i = 0; i < used; ++i) {
     const { run, s0, s1, centre, low } = pieces[i];
-    if (s1 - s0 < EPSILON) continue;
-    if (run) {
-      put(s1, low, along += s1 - s0);
+    if (s1 - s0 < EPSILON) {
+      // Too short to draw, but a steep arc may still rise.
+      height = run ? low : height + 2 * a * Math.sinh((s1 - s0) / (2 * a)) * Math.sinh((s0 + s1 - 2 * centre) / (2 * a));
       continue;
     }
-    // Equal steps in slope put the points where the line curves.
-    const from = Math.atan(Math.sinh((s0 - centre) / a)), to = Math.atan(Math.sinh((s1 - centre) / a));
-    const first = Math.tan(from), turn = to - from, size = a * (Math.tan(to) - first);
-    const n = Math.min(MAX_ARC_SEGMENTS, Math.ceil(Math.max(turn / RADIANS_PER_SEGMENT, Math.sqrt(size * turn / (8 * MISS)))) || 1);
-    for (let k = 1; k <= n; ++k) {
-      const slope = Math.tan(from + (to - from) * k / n);
-      put(centre + a * Math.asinh(slope), low + a * (Math.hypot(1, slope) - 1), along + a * (slope - first));
+    if (run) {
+      put(s1, height = low, along += s1 - s0);
+      continue;
     }
-    along += a * (Math.tan(to) - first);
+    // Equal steps in slope put the points where the line curves. Height and
+    // length are taken from s0 on: the slopes of a near-vertical arc are too
+    // steep to subtract.
+    const from = Math.atan(Math.sinh((s0 - centre) / a)), to = Math.atan(Math.sinh((s1 - centre) / a));
+    const turn = to - from, size = arcLength(s0, s1, centre, a);
+    const n = Math.min(MAX_ARC_SEGMENTS, Math.ceil(Math.max(turn / RADIANS_PER_SEGMENT, Math.sqrt(size * turn / (8 * MISS)))) || 1);
+    const u0 = (s0 - centre) / a;
+    let z = height, l = along;
+    for (let k = 1; k <= n; ++k) {
+      const s = k === n ? s1 : Math.min(s1, Math.max(s0, centre + a * Math.asinh(Math.tan(from + turn * k / n))));
+      const half = (s - s0) / (2 * a), mid = u0 + half, rise = 2 * a * Math.sinh(half);
+      z = height + rise * Math.sinh(mid);
+      l = along + rise * Math.cosh(mid);
+      put(s, z, l);
+    }
+    height = z;
+    along = l;
   }
   if (z1 > end.z) put(width, end.z, along + z1 - end.z);
   // Meet the end exactly, also when the ends are straight above each other.
