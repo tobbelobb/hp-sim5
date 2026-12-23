@@ -13,6 +13,7 @@ import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_m
 import { parseRrfMotorAxisMapFromConfigText, parseRrfDriverDirectionsFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { FileFormat } from '../../integrations/shared/fileFormatUtils.js';
 import { playFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
+import { printRelief } from '../../src/js/cable_joints_3d/print_relief.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 
@@ -72,6 +73,7 @@ function advance(entry, count = 1) {
     }
     tipX = tip.x;
     deposits += extrusions.length;
+    printRelief(world); // Lines meet what was printed, also once the beads are gone.
     extrusions.length = 0;
   }
 }

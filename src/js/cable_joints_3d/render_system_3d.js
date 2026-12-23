@@ -6,7 +6,8 @@ import { buildPlaneBasis } from './geometry3.js';
 import { writeSlackCablePositions } from './cable_shape.js';
 import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
 import { LineSurfaces } from './line_surfaces.js';
-import { bedSize, linesTouch } from './print_bed.js';
+import { bedSize, LINE_RADIUS, linesTouch } from './print_bed.js';
+import { printRelief } from './print_relief.js';
 import { Stage3D } from './stage_3d.js';
 import { CableLineBatch } from './cable_lines_3d.js';
 import { DEFAULT_COLOR_THEME, resolveColorTheme } from './color_themes.js';
@@ -1201,10 +1202,14 @@ export class RenderSystem3D {
     }
     this.stage.setLayout({ reach: maxAbs + MACHINE_EXTENT_MARGIN, floorZ: lowestZ - STAGE_FLOOR_CLEARANCE });
     if (this.workshop) return;
+    if (!linesTouch(world)) {
+      this.stage.setBed(null);
+      return;
+    }
     // Lines that bend over the bed's edge in thin air would only confuse.
     const bounds = this.referenceMetadata?.bounds;
-    this.surfaces.update(this.stage.floor.position.z, bounds);
-    this.stage.setBed(linesTouch(world) ? bedSize(bounds) : null);
+    this.stage.setBed(bedSize(bounds));
+    this.surfaces.update(this.stage.floor.position.z, bounds, LINE_RADIUS, printRelief(world).after(world.visibleExtrusions ?? Infinity));
   }
 
   _syncCircles(world) {
@@ -1269,8 +1274,8 @@ export class RenderSystem3D {
   }
 
   // The free span of a line as it is drawn: straight when taut, sagging when
-  // slack. Realistic also rests it on the print, the bed and the floor. Simple
-  // rests it on the bed and the floor when the solver lets lines touch things.
+  // slack. Realistic also rests it on the print, the bed and the floor, and
+  // Simple does when the solver lets lines touch things.
   // Writes xyz triples and returns the number of points, at most MAX_DRAPE_POINTS.
   writeSpan(world, jointId, positions) {
     const joint = world.getComponent(jointId, CableJointComponent);
@@ -1580,7 +1585,7 @@ export class RenderSystem3D {
 // keeps lines out of things always, and Simple when the solver does.
 function drawnBends(world, realistic) {
   const backend = world.getResource('cableSolverBackend');
-  return realistic ? backend?.lineBends?.() : backend?.lineContacts?.();
+  return realistic || linesTouch(world) ? backend?.lineBends?.() : backend?.lineContacts?.();
 }
 
 function getExtrusionPoint(extrusion, extruderComp = null) {

@@ -7,14 +7,19 @@ import { LINE_RADIUS } from './print_bed.js';
 
 export const CELL = .001; // m
 const SIDE = 32, TILE = SIDE * CELL, LEAST = 2e-5, WIDTH = .0008;
-// Beads farther out (m) or wider than this are mistakes.
-const FAR = 16, WIDEST = .05;
+// Beads farther out (m), higher or wider than this are mistakes.
+const FAR = 16, TALLEST = 1e3, WIDEST = .05;
 const key = (x, y) => (x + 32768) * 65536 + y + 32768;
+
+const topOf = ({ pos, landedPos, beadHeight }) => (landedPos ? landedPos[2] + beadHeight / 2 : pos[2]);
+const sound = (x, y, top) => top > 0 && top < TALLEST && Math.abs(x) < FAR && Math.abs(y) < FAR;
 
 // The heights at one moment.
 export class Heights {
   constructor() {
     this.tiles = new Map();
+    this.last = undefined; // the tile at lastX, lastY
+    this.lastX = this.lastY = NaN;
     this.top = 0;
     this.count = 0; // cells raised so far
     this.minX = this.minY = Infinity;
@@ -23,42 +28,57 @@ export class Heights {
 
   // Tells whether the cell got higher. What the tool's trembling adds is not
   // worth a new raise.
-  raise(i, j, top) {
-    const x = Math.floor(i / SIDE), y = Math.floor(j / SIDE), at = key(x, y);
-    let tile = this.tiles.get(at);
+  raise(i, j, top, least = LEAST) {
+    const x = Math.floor(i / SIDE), y = Math.floor(j / SIDE);
+    let tile = this._tile(x, y);
     if (!tile) {
-      this.tiles.set(at, tile = new Float32Array(SIDE * SIDE));
+      this.tiles.set(key(x, y), this.last = tile = new Float32Array(SIDE * SIDE));
       this.minX = Math.min(this.minX, x * TILE); this.maxX = Math.max(this.maxX, (x + 1) * TILE);
       this.minY = Math.min(this.minY, y * TILE); this.maxY = Math.max(this.maxY, (y + 1) * TILE);
-      this.last = null;
     }
     const cell = (j - y * SIDE) * SIDE + i - x * SIDE;
-    if (top <= tile[cell] + LEAST) return false;
+    if (top <= tile[cell] + least) return false;
+    this.was = tile[cell];
     tile[cell] = top;
     this.top = Math.max(this.top, tile[cell]);
     this.count += 1;
     return true;
   }
 
+  // Takes a raise back, given the heights before it, there and of it all.
+  lower(i, j, was, top) {
+    const x = Math.floor(i / SIDE), y = Math.floor(j / SIDE);
+    this._tile(x, y)[(j - y * SIDE) * SIDE + i - x * SIDE] = was;
+    this.top = top;
+    this.count -= 1;
+  }
+
   // Height of the print at a point, 0 where there is none.
   at(x, y) {
     if (!(x > this.minX && x < this.maxX && y > this.minY && y < this.maxY)) return 0;
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
-    const tx = Math.floor(i / SIDE), ty = Math.floor(j / SIDE), at = key(tx, ty);
-    // Points come in along a line, so most are on the same tile as the last one.
-    if (at !== this.lastKey || !this.last) {
-      this.lastKey = at;
-      this.last = this.tiles.get(at) ?? null;
-      if (!this.last) return 0;
+    const tx = Math.floor(i / SIDE), ty = Math.floor(j / SIDE), tile = this._tile(tx, ty);
+    return tile ? tile[(j - ty * SIDE) * SIDE + i - tx * SIDE] : 0;
+  }
+
+  // Beads and points come in along lines, so most are on the last one's tile.
+  _tile(x, y) {
+    if (x !== this.lastX || y !== this.lastY) {
+      this.lastX = x;
+      this.lastY = y;
+      this.last = this.tiles.get(key(x, y));
     }
-    return this.last[(j - ty * SIDE) * SIDE + i - tx * SIDE];
+    return this.last;
   }
 }
 
 export class PrintRelief {
   constructor(beads) {
-    this.beads = beads; // the extruder's list, which only gets longer
-    this.used = 0; // beads taken in so far
+    this.beads = beads; // the extruder's list
+    this.used = 0; // how many of them have been taken in
+    this.seen = 0; // and how many `glance` has seen
+    // Where their centres are: from x and y, to x and y, and the highest top
+    this.bounds = new Float64Array([Infinity, Infinity, -Infinity, -Infinity, 0]);
     this.now = new Heights();
     // Every raise in order: column, row, height and the bead behind it. From
     // them come the engine's grid and the heights at any time in a replay.
@@ -69,18 +89,45 @@ export class PrintRelief {
   // Counts the raises, so it tells the time in the life of the print.
   get count() { return this.now.count; }
 
-  // Takes in the beads that came since the last call.
+  // Whether the extruder has started on a new print.
+  get replaced() { return Boolean(this.extruder) && this.extruder.extrusions !== this.beads; }
+
+  // Takes in the beads that came since the last call. A long run may empty the
+  // list now and then to save memory, after a call. The print stays.
   follow() {
-    for (; this.used < this.beads.length; ++this.used) {
-      const { pos, landedPos, beadHeight, beadWidth = WIDTH } = this.beads[this.used];
-      if (landedPos) this._add(landedPos[0], landedPos[1], beadWidth, landedPos[2] + beadHeight / 2);
-      else if (Array.isArray(pos)) this._add(pos[0], pos[1], beadWidth, pos[2]);
+    this.glance();
+    const { beads } = this;
+    if (beads[this.used - 1] !== this.lastUsed) {
+      this.used = 0;
+      this.emptied = true;
     }
+    for (; this.used < beads.length; ++this.used) {
+      const bead = beads[this.used], at = bead.landedPos ?? bead.pos;
+      this._add(at[0], at[1], bead.beadWidth ?? WIDTH, topOf(bead));
+    }
+    this.lastUsed = beads[this.used - 1];
     return this;
   }
 
+  // Only tells where the beads are, which is far faster.
+  glance() {
+    const { beads, bounds } = this;
+    if (beads[this.seen - 1] !== this.lastSeen) this.seen = 0;
+    for (; this.seen < beads.length; ++this.seen) {
+      const bead = beads[this.seen], at = bead.landedPos ?? bead.pos, x = at[0], y = at[1], top = topOf(bead);
+      if (!sound(x, y, top)) continue;
+      if (x < bounds[0]) bounds[0] = x;
+      if (y < bounds[1]) bounds[1] = y;
+      if (x > bounds[2]) bounds[2] = x;
+      if (y > bounds[3]) bounds[3] = y;
+      if (top > bounds[4]) bounds[4] = top;
+    }
+    this.lastSeen = beads[this.seen - 1];
+    return bounds;
+  }
+
   _add(x, y, width, top) {
-    if (!(top > 0 && top < 1e3 && Math.abs(x) < FAR && Math.abs(y) < FAR && width >= 0 && width <= WIDEST)) return;
+    if (!(sound(x, y, top) && width >= 0 && width <= WIDEST)) return;
     // A line is just its centre on this grid, so the bead is wider by its radius.
     const r = width / 2 + LINE_RADIUS, from = Math.floor((y - r) / CELL), to = Math.floor((y + r) / CELL);
     for (let j = from; j <= to; ++j) {
@@ -89,6 +136,11 @@ export class PrintRelief {
         if (this.now.raise(i, j, top)) this._note(i, j, top);
       }
     }
+  }
+
+  // Takes in the raises of another print, however small.
+  _take(cells) {
+    for (let i = 0; i < cells.length; i += 3) if (this.now.raise(cells[i], cells[i+1], cells[i+2], 0)) this._note(cells[i], cells[i+1], cells[i+2]);
   }
 
   _note(i, j, top) {
@@ -101,9 +153,9 @@ export class PrintRelief {
     this.raises[at] = i; this.raises[at+1] = j; this.raises[at+2] = top; this.raises[at+3] = this.used;
   }
 
-  // The raises from number `from` on, as column, row and height.
-  since(from) {
-    const { raises, count } = this, out = new Float64Array(3 * (count - from));
+  // The raises from number `from` up to `to`, as column, row and height.
+  since(from, to = this.count) {
+    const { raises } = this, out = new Float64Array(3 * (to - from));
     for (let n = 0, at = 4 * from; n < out.length; n += 3, at += 4) {
       out[n] = raises[at]; out[n+1] = raises[at+1]; out[n+2] = raises[at+2];
     }
@@ -114,12 +166,20 @@ export class PrintRelief {
   after(beads) {
     if (beads >= this.used) return this.now;
     const { raises, count } = this;
-    if (!this.then || this.then.beads > beads) Object.assign(this.then = new Heights(), { read: 0 });
-    const { then } = this;
-    for (; then.read < 4 * count && raises[then.read + 3] < beads; then.read += 4) {
-      then.raise(raises[then.read], raises[then.read + 1], raises[then.read + 2]);
+    // What each raise replaced, so that a replay can go back step by step.
+    const then = this.then ??= Object.assign(new Heights(), { before: new Float32Array(0) });
+    if (then.before.length < 2 * count) {
+      const more = new Float32Array(raises.length / 2);
+      more.set(then.before);
+      then.before = more;
     }
-    then.beads = beads;
+    const { before } = then;
+    for (let n = then.count - 1; n >= 0 && raises[4*n+3] >= beads; --n) then.lower(raises[4*n], raises[4*n+1], before[2*n], before[2*n+1]);
+    for (let n = then.count; n < count && raises[4*n+3] < beads; ++n) {
+      before[2*n+1] = then.top;
+      then.raise(raises[4*n], raises[4*n+1], raises[4*n+2], -1);
+      before[2*n] = then.was;
+    }
     return then;
   }
 }
@@ -148,10 +208,50 @@ export function cutsPrint(print, points, count) {
 
 const reliefs = new WeakMap(), nothing = new PrintRelief([]);
 
+// The highest of these raises for each cell, as column, row and height.
+export function highest(raises) {
+  const cells = new Map();
+  for (let i = 0; i < raises.length; i += 3) cells.set(key(raises[i], raises[i+1]), [raises[i], raises[i+1], raises[i+2]]);
+  return [...cells.values()].flat();
+}
+
+// What a checkpoint holds of a print: the cells the solver had, the rest of them,
+// how many raises these come from, and `bounds`.
+export function savePrint(relief, count) {
+  return { sent: highest(relief.since(0, count)), rest: highest(relief.since(count)), counts: [count, relief.count], bounds: relief.bounds[4] > 0 ? [...relief.bounds] : null };
+}
+export function isPrint({ sent, rest, counts, bounds }) {
+  const finite = list => Array.isArray(list) && list.every(Number.isFinite), high = top => top > 0 && top < TALLEST;
+  const cells = list => finite(list) && list.length % 3 === 0
+    && list.every((value, i) => (i % 3 === 2 ? high(value) : Number.isInteger(value) && Math.abs(value) < 16384)); // as in the engine
+  if (!cells(sent) || !cells(rest) || !finite(counts) || counts.length !== 2 || !counts.every(Number.isInteger) || counts[0] < 0 || counts[1] < counts[0]) return false;
+  if (bounds === null) return sent.length + rest.length === 0;
+  return finite(bounds) && bounds.length === 5 && bounds[0] <= bounds[2] && bounds[1] <= bounds[3] && high(bounds[4]);
+}
+// Gives a scene the print of a checkpoint, under the beads that it has itself.
+// `count` tells how many of its raises the solver had.
+export function restorePrint(world, { sent, rest, counts: [count, total], bounds }) {
+  const own = printRelief(world), { beads, extruder } = own;
+  if (!extruder) return { relief: own, count: 0 };
+  // The scene that it was saved from also knows which bead raised what. What it
+  // printed later is still there if the beads are.
+  const same = (list, from, to) => String(highest(own.since(from, to))) === String(list);
+  if (!own.restored && (own.emptied ? own.count === total : own.count >= total) && same(sent, 0, count) && same(rest, count, total)) return { relief: own, count };
+  const relief = Object.assign(new PrintRelief(beads), { extruder, restored: true });
+  relief._take(sent);
+  const had = relief.count;
+  relief._take(rest);
+  if (bounds) relief.bounds.set(bounds);
+  reliefs.set(beads, relief);
+  return { relief, count: had };
+}
+
 // The print in a scene, up to now.
-export function printRelief(world) {
-  const [id] = world.query([ExtruderComponent]), beads = world.getComponent(id, ExtruderComponent)?.extrusions;
+export const printRelief = world => printOn(world).follow();
+// The same, still without the beads that came since the last look.
+export function printOn(world) {
+  const [id] = world.query([ExtruderComponent]), extruder = world.getComponent(id, ExtruderComponent), beads = extruder?.extrusions;
   if (!beads) return nothing;
-  if (!(reliefs.get(beads)?.used <= beads.length)) reliefs.set(beads, new PrintRelief(beads));
-  return reliefs.get(beads).follow();
+  if (!reliefs.has(beads)) reliefs.set(beads, Object.assign(new PrintRelief(beads), { extruder }));
+  return reliefs.get(beads);
 }

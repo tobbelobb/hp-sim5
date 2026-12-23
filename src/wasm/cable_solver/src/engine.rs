@@ -156,7 +156,9 @@ const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
 /// records whether a completed solve supplied the checkpoint's reactions.
 const SPOOL_STATE_VERSION: f64 = 3.0;
 /// The same, followed by where the line bends over things it touches.
-const TOUCHING_STATE_VERSION: f64 = 4.0;
+const TOUCHING_STATE_VERSION: f64 = 5.0;
+/// The same, before lines could touch the print.
+const TOUCHING_BED_STATE_VERSION: f64 = 4.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -1010,6 +1012,7 @@ pub struct PhysicsWorld {
     contacts: line_contact::Contacts,
     /// Where lines are shown to bend, over more than the solver knows of.
     shown: line_contact::Contacts,
+    shown_print: print_relief::Relief,
     bends: Vec<f64>,
     print: print_relief::Relief,
 }
@@ -1087,6 +1090,7 @@ impl PhysicsWorld {
             members: Vec::new(),
             contacts: line_contact::Contacts::default(),
             shown: line_contact::Contacts::default(),
+            shown_print: print_relief::Relief::default(),
             bends: Vec::new(),
             print: print_relief::Relief::default(),
         }
@@ -1118,6 +1122,7 @@ impl PhysicsWorld {
             members: Vec::new(),
             contacts: self.contacts.clone(),
             shown: self.shown.clone(),
+            shown_print: self.shown_print.clone(),
             bends: Vec::new(),
             print: self.print.clone(),
         }
@@ -1148,18 +1153,37 @@ impl PhysicsWorld {
     /// got higher. Column 0 and row 0 start at the origin.
     pub fn raise_print(&mut self, cells: &[f64]) {
         if let Some(block) = self.print.raise(cells) {
-            self.shown.beware(&block);
+            self.contacts.beware(&block);
         }
     }
     pub fn clear_print(&mut self) {
         self.print = print_relief::Relief::default();
+    }
+    /// The same for `line_bends`, which has a print of its own.
+    pub fn raise_shown_print(&mut self, cells: &[f64]) {
+        if let Some(block) = self.shown_print.raise(cells) {
+            self.shown.beware(&block);
+        }
+    }
+    pub fn clear_shown_print(&mut self) {
+        self.shown_print = print_relief::Relief::default();
         self.shown.forget();
     }
-    /// Like `line_contacts`, for what `show_line_contact` set up, without the
-    /// tensions. Lines keep to the way they went round things at the last call,
-    /// so call this for each picture.
+    /// Whether a line may be inside `block`. While none is near the print, the
+    /// host need not raise it.
+    pub fn lines_inside(&self, block: &Block) -> bool {
+        self.contacts.inside(&self.cables, block)
+    }
+    /// Like `line_contacts`, without the tensions, for where lines are now and
+    /// for the print that is shown. Lines that touch things in the solver go
+    /// round them as they do there. Otherwise this is for the bed that
+    /// `show_line_contact` set up, and lines keep to the way they went at the
+    /// last call, so call this for each picture.
     pub fn line_bends(&mut self) -> &[f64] {
-        self.shown.look(&self.entities, &self.cables, &self.shared, &self.print);
+        if let Some(seen) = self.contacts.seen() {
+            self.shown = seen;
+        }
+        self.shown.look(&self.entities, &self.cables, &self.shared, &self.shown_print);
         self.bends.clear();
         self.shown.observe(&mut self.bends);
         &self.bends
@@ -1387,7 +1411,7 @@ impl PhysicsWorld {
         let Some(c) = self.cables.get_mut(index) else {
             return false;
         };
-        if data.len() < 4 || ![2.0, SPOOL_STATE_VERSION, TOUCHING_STATE_VERSION].contains(&data[0]) {
+        if data.len() < 4 || ![2.0, SPOOL_STATE_VERSION, TOUCHING_BED_STATE_VERSION, TOUCHING_STATE_VERSION].contains(&data[0]) {
             return false;
         }
         if !data.iter().all(|v| v.is_finite()) {
@@ -1450,14 +1474,15 @@ impl PhysicsWorld {
         let solved = if data[0] == 2.0 && data.len() == wheels_end {
             !strain.is_empty()
         } else if (data[0] == SPOOL_STATE_VERSION && data.len() == wheels_end + 1
-            || data[0] == TOUCHING_STATE_VERSION && data.len() > wheels_end + 1)
+            || data[0] >= TOUCHING_BED_STATE_VERSION && data.len() > wheels_end + 1)
             && matches!(data[wheels_end], 0.0 | 1.0)
         {
             data[wheels_end] == 1.0
         } else {
             return false;
         };
-        let Some(spans) = self.contacts.import(index, c, data.get(wheels_end + 1..).unwrap_or_default()) else {
+        let touching = data.get(wheels_end + 1..).unwrap_or_default();
+        let Some(spans) = self.contacts.import(index, c, touching, data[0] == TOUCHING_BED_STATE_VERSION) else {
             return false;
         };
         let hyst_strain = data[cursor];
@@ -1505,7 +1530,7 @@ impl PhysicsWorld {
             self.contacts.forget();
             self.shown.forget();
         }
-        let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, dt);
+        let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, &self.print, dt);
         let split = touching;
         if split {
             self.contacts.split(&mut self.cables, self.entities.len());

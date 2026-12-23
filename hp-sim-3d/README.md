@@ -71,10 +71,10 @@ sags softly and swings a few millimetres when its ends jerk, at the pitch given 
 and an estimated 0.62 g/m: about 10 Hz for 2 m at 1 N.
 That is drawing, whatever the settings are. The print counts as solid from its top down to the bed, on
 [a grid of 1 mm](../src/js/cable_joints_3d/print_relief.js), so a line never passes below a bridge. A replay shows
-each moment with the print of that moment. Whether the bed edge also pulls on the machine is up to
-[Collisions](#bed-and-material-contact). With Collisions on, Simple too shows lines resting on the bed
-and floor, with a thin outline of the bed. With it off, Simple draws each span where the solver has it,
-and a [taut line](../src/js/cable_joints_3d/cable_drape.js) that Realistic draws bent over the edge still pulls straight.
+each moment with the print of that moment. Whether the bed and the print also pull on the machine is up to
+[Collisions](#bed-and-material-contact). With Collisions on, Simple too shows lines resting on the print, the bed
+and the floor, with a thin outline of the bed. With it off, Simple draws each span where the solver has it,
+and a [taut line](../src/js/cable_joints_3d/cable_drape.js) that Realistic draws bent still pulls straight.
 If motion is uneven on a display with a high pixel density, the simulator lowers
 the resolution while things move, and restores it for still pictures.
 
@@ -178,13 +178,14 @@ corrects the position and orientation reached during the substep. This lets
 a loaded tip hold still below the friction limit. See
 [Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
 
-A line that meets the edge of the bed [bends over it](../src/wasm/cable_solver/README.md#lines-that-touch-things):
-it gets longer, pulls on the carriage from the edge, and grips it with friction (coefficient 0.45, an
+A line that meets the edge of the bed or a printed part [bends round it](../src/wasm/cable_solver/README.md#lines-that-touch-things):
+it gets longer, pulls on the carriage from there, and grips it with friction (coefficient 0.45, an
 estimate). The bed is as wide as it is drawn: the loaded part plus 75 mm on each side, or 1 m without a
-part, which the lines of every machine in the menu clear at home. Slack lines have no weight in the
-solver, so one that only rests on the bed or floor is drawn there and pulls on nothing. The floor lies
-below everything that lines run over, so tight lines clear it as long as the bed holds up the carriage. Lines do
-not touch printed parts in the solver yet. Realistic draws them bent over the parts, but they pull straight.
+part, which the lines of every machine in the menu clear at home. The print is the same grid of 1 mm that
+Realistic draws lines on, solid from its top down to the bed. It does not give way, and new material reaches the lines
+within 128 steps. Slack lines have no weight in the solver, so one that only rests on something is drawn there and
+pulls on nothing. The floor lies below everything that lines run over, so tight lines clear it as long as the bed
+holds up the carriage.
 
 Positive extrusion deposits a circular footprint on a sparse grid. Each
 cell stores solid vertical intervals, leaving air gaps below bridges.
