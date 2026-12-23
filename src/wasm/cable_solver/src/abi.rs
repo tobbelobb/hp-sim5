@@ -176,13 +176,6 @@ pub unsafe extern "C" fn engine_line_contacts(world: *const PhysicsWorld, out: *
     }
     contacts.len()
 }
-/// `PhysicsWorld::bed_lines`.
-/// # Safety
-/// `world` must be live.
-#[no_mangle]
-pub unsafe extern "C" fn engine_bed_lines(world: *const PhysicsWorld) -> u32 {
-    (*world).bed_lines() as u32
-}
 /// Like `engine_set_line_contact`, for lines as they are drawn.
 /// # Safety
 /// `world` must be live.

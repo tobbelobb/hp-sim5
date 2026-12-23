@@ -59,25 +59,44 @@ fn shape(w: &PhysicsWorld, anchor: P) -> Vec<P> {
 #[test]
 fn a_printed_block_holds_a_weight_as_a_bed_of_that_size_does() {
     let down = [0.8 * G, 0.0, -0.6 * G];
-    let (anchor, at) = ([-0.2, 0.0, 0.25], [0.18, 0.0, 0.1]);
-    let settle = |bed: Block, print: &[f64]| {
-        let mut w = hung(anchor, at, 0.45, down);
+    // The bed's top is at height 0, and that of the block 0.2 m up.
+    let settle = |bed: Block, print: &[f64], up: f64| {
+        let mut w = hung([-0.2, 0.0, 0.05 + up], [0.18, 0.0, -0.1 + up], 0.45, down);
         w.raise_print(print);
         w.set_line_contact(Some(bed), MU);
         for _ in 0..8000 {
             damp(&mut w);
             w.step(DT).unwrap();
         }
-        (position(&w), w.line_contacts())
+        let ([x, y, z], mut contacts) = (position(&w), w.line_contacts());
+        contacts.chunks_mut(OBSERVED).for_each(|c| c[4] -= up);
+        ([x, y, z - up], contacts)
     };
-    let (on_bed, bed) = settle(Block { low: [-0.1, -0.1], high: [0.1, 0.1], top: 0.2 + RADIUS }, &[]);
-    let (on_print, print) = settle(BED, &cells(|x, y| if x.abs().max(y.abs()) < 0.1 { 0.2 } else { 0.0 }));
+    let (on_bed, bed) = settle(Block { low: [-0.1, -0.1], high: [0.1, 0.1], top: RADIUS }, &[], 0.0);
+    let (on_print, print) = settle(BED, &cells(|x, y| if x.abs().max(y.abs()) < 0.1 { 0.2 } else { 0.0 }), 0.2);
     assert!(distance(on_bed, on_print) < 5e-4, "{on_bed:?} {on_print:?}");
+    assert!(!bed.is_empty());
     assert_eq!(bed.len(), print.len(), "{bed:?} {print:?}");
     for (bed, print) in bed.chunks(OBSERVED).zip(print.chunks(OBSERVED)) {
         for k in 2..OBSERVED {
             assert!((bed[k] - print[k]).abs() < if k < 5 { 5e-4 } else { 0.02 * G }, "{bed:?} {print:?}");
         }
+    }
+}
+
+#[test]
+fn a_line_between_ends_above_the_bed_touches_only_the_print() {
+    // Level across the whole bed, just above its surface and just below. Both are
+    // lower than a line that lies on it.
+    for (height, contacts) in [(0.5 * RADIUS, 0), (-0.5 * RADIUS, 2)] {
+        let mut w = hung([-0.7, 0.0, height], [0.7, 0.0, height], 1.4, [0.0; 3]);
+        w.set_line_contact(Some(BED), MU);
+        w.step(DT).unwrap();
+        assert_eq!(w.line_contacts().len(), contacts * OBSERVED, "{height}");
+        w.raise_print(&cells(|x, y| if x.abs().max(y.abs()) < 0.02 { 0.02 } else { 0.0 }));
+        w.step(DT).unwrap();
+        let highest = w.line_contacts().chunks(OBSERVED).map(|c| c[4]).fold(0.0, f64::max);
+        assert!((highest - 0.02 - RADIUS).abs() < 1e-6, "{height}: {highest}");
     }
 }
 
