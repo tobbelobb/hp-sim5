@@ -585,8 +585,11 @@ export class RenderSystem3D {
     pool.length = 0;
   }
 
+  // The height that pictures are drawn at, in CSS pixels. Asking the canvas
+  // instead would lay out the page in the middle of every picture.
   _viewportHeight() {
-    return Math.max(1, this.renderer?.domElement?.clientHeight || this.renderer?.domElement?.height || this.canvas?.clientHeight || this.canvas?.height || 1);
+    if (this._lastHeight > 0) return this._lastHeight;
+    return Math.max(1,this.renderer?.domElement?.clientHeight || this.renderer?.domElement?.height || this.canvas?.clientHeight || this.canvas?.height || 1);
   }
 
   setAnimationLoop(callback) {
