@@ -31,7 +31,14 @@ jobs:
           - name: Slow integration
             suite: slow
             lane: integration
-            select: not test_native_collector
+            select: not test_native_collector and not test_homing.py
+          # Every case is its own simulation in a private directory, on simulated
+          # time, so one runner can work on several at once.
+          - name: Homing
+            suite: slow
+            lane: homing
+            select: test_homing.py
+            workers: logical
           - name: Live Autocal collection
             suite: slow
             lane: collection
@@ -214,7 +221,8 @@ jobs:
         if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
         env:
           SELECT: ${{ matrix.select }}
-        run: .venv/bin/python -m pytest -k "$SELECT" -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
+          WORKERS: ${{ matrix.workers || 0 }}
+        run: .venv/bin/python -m pytest -k "$SELECT" -n "$WORKERS" -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
       - name: Upload simulator startup logs
         if: failure() && github.event_name == 'push' && matrix.suite == 'slow'
         uses: actions/upload-artifact@v6
