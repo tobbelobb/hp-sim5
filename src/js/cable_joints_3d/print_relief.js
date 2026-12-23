@@ -28,7 +28,7 @@ export class Heights {
 
   // Tells whether the cell got higher. What the tool's trembling adds is not
   // worth a new raise.
-  raise(i, j, top) {
+  raise(i, j, top, least = LEAST) {
     const x = Math.floor(i / SIDE), y = Math.floor(j / SIDE);
     let tile = this._tile(x, y);
     if (!tile) {
@@ -37,7 +37,7 @@ export class Heights {
       this.minY = Math.min(this.minY, y * TILE); this.maxY = Math.max(this.maxY, (y + 1) * TILE);
     }
     const cell = (j - y * SIDE) * SIDE + i - x * SIDE;
-    if (top <= tile[cell] + LEAST) return false;
+    if (top <= tile[cell] + least) return false;
     tile[cell] = top;
     this.top = Math.max(this.top, tile[cell]);
     this.count += 1;
@@ -126,10 +126,9 @@ export class PrintRelief {
     }
   }
 
-  // Takes in raises from elsewhere, as column, row and height.
+  // Takes in the raises of another print, however small.
   _take(cells) {
-    for (let i = 0; i < cells.length; i += 3) if (this.now.raise(cells[i], cells[i+1], cells[i+2])) this._note(cells[i], cells[i+1], cells[i+2]);
-    return this.count;
+    for (let i = 0; i < cells.length; i += 3) if (this.now.raise(cells[i], cells[i+1], cells[i+2], 0)) this._note(cells[i], cells[i+1], cells[i+2]);
   }
 
   _note(i, j, top) {
@@ -195,21 +194,35 @@ export function highest(raises) {
   for (let i = 0; i < raises.length; i += 3) cells.set(key(raises[i], raises[i+1]), [raises[i], raises[i+1], raises[i+2]]);
   return [...cells.values()].flat();
 }
-export const areCells = list => Array.isArray(list) && list.length % 3 === 0
-  && list.every((value, i) => (i % 3 === 2 ? value > 0 && value < TALLEST : Number.isInteger(value) && Math.abs(value) < 16384)); // as in the engine
-export const areBounds = list => list === null || Array.isArray(list) && list.length === 5 && list.every(Number.isFinite);
 
-// Gives a scene the print of a checkpoint: what the solver had, and the rest. The
-// scene may have the beads behind it, or not. `count` tells how many raises the
-// solver had.
-export function restorePrint(world, { sent, rest, bounds }) {
-  const { beads, extruder } = printOn(world);
-  if (!extruder) return { relief: nothing, count: 0 };
-  const relief = Object.assign(new PrintRelief(beads), { extruder }), count = relief._take(sent);
+// What a checkpoint holds of a print: the cells the solver had, the rest of them,
+// how many raises these come from, and `bounds`.
+export function savePrint(relief, count) {
+  return { sent: highest(relief.since(0, count)), rest: highest(relief.since(count)), counts: [count, relief.count], bounds: relief.bounds[4] > 0 ? [...relief.bounds] : null };
+}
+export function isPrint({ sent, rest, counts, bounds }) {
+  const finite = list => Array.isArray(list) && list.every(Number.isFinite), high = top => top > 0 && top < TALLEST;
+  const cells = list => finite(list) && list.length % 3 === 0
+    && list.every((value, i) => (i % 3 === 2 ? high(value) : Number.isInteger(value) && Math.abs(value) < 16384)); // as in the engine
+  if (!cells(sent) || !cells(rest) || !finite(counts) || counts.length !== 2 || !counts.every(Number.isInteger) || counts[0] < 0 || counts[1] < counts[0]) return false;
+  if (bounds === null) return sent.length + rest.length === 0;
+  return finite(bounds) && bounds.length === 5 && bounds[0] <= bounds[2] && bounds[1] <= bounds[3] && high(bounds[4]);
+}
+// Gives a scene the print of a checkpoint, under the beads that it has itself.
+// `count` tells how many of its raises the solver had.
+export function restorePrint(world, { sent, rest, counts: [count, total], bounds }) {
+  const own = printRelief(world), { beads, extruder } = own;
+  if (!extruder) return { relief: own, count: 0 };
+  // The scene that it was saved from also knows which bead raised what.
+  const same = (list, from, to) => String(highest(own.since(from, to))) === String(list);
+  if (!own.restored && own.count >= total && same(sent, 0, count) && same(rest, count, total)) return { relief: own, count };
+  const relief = Object.assign(new PrintRelief(beads), { extruder, restored: true });
+  relief._take(sent);
+  const had = relief.count;
   relief._take(rest);
   if (bounds) relief.bounds.set(bounds);
   reliefs.set(beads, relief);
-  return { relief, count };
+  return { relief, count: had };
 }
 
 // The print in a scene, up to now.
