@@ -206,7 +206,9 @@ impl Contact {
         let [x, y] = [0, 1].map(|k| self.at[k] + inward * self.out[k]);
         let Some(rest) = ground.print.rest(x, y, ground.radius) else { return false };
         if !top {
-            return self.at[2] < rest - GIVE;
+            // A line that slides down a wall may meet print that widens below.
+            let below = ground.print.rest(self.at[0], self.at[1], ground.radius);
+            return self.at[2] < rest - GIVE && below.is_none_or(|own| self.at[2] >= own - GIVE);
         }
         if rest < self.at[2] - CLIMB {
             return false;

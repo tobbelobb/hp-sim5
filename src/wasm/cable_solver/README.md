@@ -202,10 +202,11 @@ more without friction on the edges. A failed step takes back all it did to the c
 An exported spool state carries them, so a restored run continues exactly. A span with
 contacts reports its largest tension to the host. `line_contacts` has the tension on each
 side of every bend. While the engine may merge or split spans itself (options 6 and 7, which
-hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks all this, and the
-tension against capstan friction, sliding, release and material conservation.
-`tests/print_contact.rs` compares a printed block with a bed of that size, and swings weights
-over random prints without a failed step or a gain in energy.
+hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks this, except the
+frictionless retry, which its cases never need. It also checks the tension against capstan
+friction, sliding, release and material conservation. `tests/print_contact.rs` compares a
+printed block with a bed of that size, and swings weights over random prints without a failed
+step or a gain in energy.
 
 Pictures can show lines bent over things that they do not touch in the solver.
 `show_line_contact` gives the bed for that and `raise_shown_print` the print, and `line_bends`
