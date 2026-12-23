@@ -272,14 +272,17 @@ export class Workshop3D {
     return below;
   }
 
-  // A plain copy of the joint's ends and length, as of now. Reading those of
-  // the solver itself again and again is slow.
+  // A plain copy of the joint's ends, entities and length, as of now. Reading
+  // those of the solver itself again and again is slow. Splitting and merging
+  // lines can give a joint other entities, so copy those too.
   _copy(joint) {
     let copy = this.copies.get(joint);
     if (!copy) {
-      copy = { attachmentPointA_world: { x: 0, y: 0, z: 0 }, attachmentPointB_world: { x: 0, y: 0, z: 0 }, restLength: 0, entityA: joint.entityA, entityB: joint.entityB };
+      copy = { attachmentPointA_world: { x: 0, y: 0, z: 0 }, attachmentPointB_world: { x: 0, y: 0, z: 0 }, restLength: 0, entityA: 0, entityB: 0 };
       this.copies.set(joint, copy);
     }
+    copy.entityA = joint.entityA;
+    copy.entityB = joint.entityB;
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world, ca = copy.attachmentPointA_world, cb = copy.attachmentPointB_world;
     ca.x = a.x; ca.y = a.y; ca.z = a.z;
     cb.x = b.x; cb.y = b.y; cb.z = b.z;
