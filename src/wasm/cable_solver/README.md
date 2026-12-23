@@ -181,6 +181,12 @@ move before it can touch, and until then costs one comparison per end and step. 
 prints with every span clear, this adds less than 0.1% to the instruction count.
 A step with lines on the edge costs up to a third more, as the solver gets more segments.
 
+There is no floor here, as no tight line can reach it. A tight line is straight between the
+parts and edges it runs over, so it gets no lower than the lowest of them. hp-sim-3d has its
+floor 2 cm below the lowest fixed part, and the bed holds up the moving ones. A loose line
+does lie on the floor, but could pull with no more than its friction there, 3 mN per metre
+(0.45 times the weight at 0.62 g/m), which the solver leaves out with the weight.
+
 A line found cutting through the block, after a new bed or an edit, is laid over the
 edge at its present tension. The length that this takes is called in over 0.25 s, so the
 tension rises without a jerk. If a step with contacts fails to converge, it is tried once
