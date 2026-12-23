@@ -8,7 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 497bb0e04a93a9292b36 | 2026-12-23T10:20 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 497bb0e04a93a9292b36 | 2026-12-23T10:20 | 2/2 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 7d88b628187ee3b1615c | 2026-12-23T10:18 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 d79082ee8dc163623694 | 2026-12-23T09:13 | 2/2 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 5f60265440bf16833e33 | 2026-12-22T21:38 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -169,7 +169,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 e8194a6efea987534647 | 2026-12-23T10:20 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 e8194a6efea987534647 | 2026-12-23T10:20 | 2/2 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 927aa7f4a89f0e54870e | 2026-12-23T10:18 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 4533316c3114cd987cdb | 2026-12-23T09:13 | 2/2 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 31fe2857cf361caf7aab | 2026-12-22T21:38 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -330,7 +330,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 e54b569b8058ac274a06 | 2026-12-23T10:20 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 e54b569b8058ac274a06 | 2026-12-23T10:20 | 2/2 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 eef25505d9dfd90c2a70 | 2026-12-23T10:18 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 7c9d96779cbf8947283c | 2026-12-23T09:13 | 2/2 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 2069719d38c919579756 | 2026-12-22T21:38 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -491,7 +491,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 8d8046ce34b863546cd1 | 2026-12-23T10:20 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 8d8046ce34b863546cd1 | 2026-12-23T10:20 | 2/2 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 be4037047964a9e79715 | 2026-12-23T10:18 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 506cb20df13b355ce694 | 2026-12-23T09:13 | 2/2 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 c6dbf8f089e41f21f57a | 2026-12-22T21:38 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -652,7 +652,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 9b2cb4d1c1388e761dd7 | 2026-12-23T10:20 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 9b2cb4d1c1388e761dd7 | 2026-12-23T10:20 | 2/2 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 9a7132bb461e64815cd8 | 2026-12-23T10:18 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 19c12d3027fde0bc67a6 | 2026-12-23T09:13 | 2/2 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 f8dcfcfcd6b7f9143b60 | 2026-12-22T21:38 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -738,7 +738,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 12ce79c9ca1765b88884 | 2026-12-23T10:20 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 12ce79c9ca1765b88884 | 2026-12-23T10:20 | 2/2 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 6f5bdbbf7b3f25404dd4 | 2026-12-23T10:18 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 31895e34000568e72d6d | 2026-12-23T09:13 | 2/2 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 4b08fae9cf07f77d7660 | 2026-12-22T21:38 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
@@ -824,7 +824,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 0e96e5b4d7 | v2 f0ec318383eda5712dc2 | 2026-12-23T10:20 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
+| 0e96e5b4d7 | v2 f0ec318383eda5712dc2 | 2026-12-23T10:20 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
 | 4fcd25ed79 | v2 74e237959c13ad2f3609 | 2026-12-23T10:18 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #267 from tobbelobb/t3/line-collision-solver-visuals |
 | ddc085bce8 | v2 c9e399e834df2a0d02ae | 2026-12-23T09:13 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 168cd501ca9d0823397c | 2026-12-22T21:38 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
