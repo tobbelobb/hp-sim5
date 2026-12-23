@@ -170,6 +170,22 @@ describe('reference extrusion mode follows the firmware that runs the job', () =
     expect(totalE(parseGcodeText(`M82\n${job}`))).toBeCloseTo(10, 9);
     expect(totalE(parseGcodeText(`M83\n${job}`, { firmware: 'klipper' }))).toBeCloseTo(55, 9);
   });
+
+  // E1, E2, E3 after G91: 6 mm when relative, 3 mm when absolute.
+  const relativeMoves = 'G91\nG1 X10 E1\nG1 X10 E2\nG1 X10 E3';
+
+  test('RRF G90/G91 leave E to M82/M83', () => {
+    expect(totalE(parseGcodeText(`M82\nG92 E0\n${relativeMoves}`))).toBeCloseTo(3, 9);
+    expect(totalE(parseGcodeText(`M83\n${relativeMoves}\nG90\nG1 X50 E4`))).toBeCloseTo(10, 9);
+  });
+
+  test('Klipper G91 makes E relative and G90 restores the M82/M83 choice', () => {
+    const klipper = { firmware: 'klipper' };
+    expect(totalE(parseGcodeText(`M82\nG92 E0\n${relativeMoves}`, klipper))).toBeCloseTo(6, 9);
+    // Back in G90 with M82, E9 is absolute: 9 - 6 = 3 more mm.
+    expect(totalE(parseGcodeText(`M82\nG92 E0\n${relativeMoves}\nG90\nG1 X50 E9`, klipper))).toBeCloseTo(9, 9);
+    expect(totalE(parseGcodeText(`M83\n${relativeMoves}\nG90\nG1 X50 E4`, klipper))).toBeCloseTo(10, 9);
+  });
 });
 
 describe('reference line numbers and units', () => {

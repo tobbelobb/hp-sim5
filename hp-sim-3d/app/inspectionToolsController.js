@@ -25,11 +25,13 @@ export function readBeadDimensions(text) {
 // unsaid, so the reference path follows the motion actually printed.
 // RRF: every shipped RRF/run/*/sys/config*.g sets M83 and the job inherits it;
 // RRF executes G2/G3 arcs, honours G20 inches and checks line checksums.
+// RRF's G90/G91 set only X, Y and Z; E follows M82/M83 alone (GCodes2.cpp).
 // Klipper: absolute E by default; no shipped printer cfg enables [gcode_arcs]
-// (scripts/klipper_file.py rejects G2/G3) and Klipper rejects G20.
+// (scripts/klipper_file.py rejects G2/G3) and Klipper rejects G20. Its G91 makes
+// E relative too, and G90 restores the M82/M83 choice (extras/gcode_move.py).
 export const GCODE_FIRMWARE_DIALECTS = Object.freeze({
-  rrf: Object.freeze({ extrusionAbsolute: false, arcs: true, inches: true, checksums: true }),
-  klipper: Object.freeze({ extrusionAbsolute: true, arcs: false, inches: false, checksums: false }),
+  rrf: Object.freeze({ extrusionAbsolute: false, relativeAxesMakeExtrusionRelative: false, arcs: true, inches: true, checksums: true }),
+  klipper: Object.freeze({ extrusionAbsolute: true, relativeAxesMakeExtrusionRelative: true, arcs: false, inches: false, checksums: false }),
 });
 export const DEFAULT_GCODE_FIRMWARE = 'rrf';
 
@@ -217,8 +219,10 @@ export function parseGcodeText(text, { includeTravel = false, firmware = DEFAULT
     }
 
     const rawE = 'E' in words ? words.E * state.unitScale : null;
-    const extrusionDelta = rawE == null ? 0 : (state.extrusionAbsolute ? rawE - state.extruder : rawE);
-    const nextExtruder = rawE == null ? state.extruder : (state.extrusionAbsolute ? rawE : state.extruder + rawE);
+    const extrusionAbsolute = state.extrusionAbsolute
+      && (state.positionAbsolute || !dialect.relativeAxesMakeExtrusionRelative);
+    const extrusionDelta = rawE == null ? 0 : (extrusionAbsolute ? rawE - state.extruder : rawE);
+    const nextExtruder = rawE == null ? state.extruder : (extrusionAbsolute ? rawE : state.extruder + rawE);
     // Zero-length extrusion segments (prime after retract) stay so the reference accounts for all filament.
     const extruding = extrusionDelta > GCODE_EXTRUSION_EPSILON;
     let from = startPos;
