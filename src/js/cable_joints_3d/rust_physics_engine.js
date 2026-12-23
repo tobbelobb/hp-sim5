@@ -151,7 +151,10 @@ export class RustPhysicsEngine {
     // The records are from another time, when Collisions may have been set otherwise.
     const contact = this._touchable(this.world);
     this._syncActiveContact(contact);
-    this._writeContact(this.world.resources.printContact, Boolean(contact));
+    if (contact) this._writeContact(contact, true);
+    else for (let o = 0; o < this.entityRegion.data.length; o += E) {
+      for (const slot of ['NOZZLE_ACTIVE', 'BED_RADIUS', 'CONTACT_FRICTION']) this.entityRegion.data[o + CONTACT_LAYOUT[slot]] = 0;
+    }
     // The spool states hold the contacts of lines with this bed and print.
     const { relief, count } = print ? restorePrint(this.world, print) : { relief: printOn(this.world), count: 0 };
     this._resumePrint(relief, count, print?.due ?? 0);
