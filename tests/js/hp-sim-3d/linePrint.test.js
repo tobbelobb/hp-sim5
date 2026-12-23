@@ -294,12 +294,23 @@ test('a restored machine shows its own bends, not those from before', () => {
   expect(hp4.bends()).toEqual(before);
 });
 
+test('a replay goes back and forth through the print, and never builds it anew', () => {
+  const beads = Array.from({ length: 400 }, (_, i) => ({ pos: [.02 * Math.sin(i), .02 * Math.cos(.7 * i), .001 + .0003 * (i >> 3)] }));
+  const relief = new PrintRelief(beads).follow(), first = relief.after(0), shown = heights => [...heights.tiles].filter(([, tile]) => tile.some(Boolean));
+  for (const n of [399, 398, 120, 121, 300, 7, 0, 250, 249, 1]) {
+    const then = relief.after(n), anew = new PrintRelief(beads).follow().after(n);
+    expect(then).toBe(first);
+    expect([then.top, then.count]).toEqual([anew.top, anew.count]);
+    expect(new Map(shown(then))).toEqual(new Map(shown(anew)));
+  }
+});
+
 test('a print is read once, however it is rounded, and stray beads are left out', () => {
   const at = (x, top) => ({ pos: [x, 0, top] }), beads = [at(0, .1), at(0, Math.fround(.1) + .00002000001), at(0, .2), at(1e9, .1), at(NaN, .1), at(0, Infinity)];
   const relief = new PrintRelief(beads).follow(), { count } = relief;
   expect(count).toBeGreaterThan(20);
   for (const n of [1, 2, 3, 1, 2, 5]) expect(relief.after(n).top).toBeCloseTo(n > 2 ? .2 : .1, 4);
-  expect(relief.then.read).toBe(4 * count);
+  expect(relief.then.count).toBe(count);
   expect(relief.now.maxX).toBeLessThan(.1);
 });
 
