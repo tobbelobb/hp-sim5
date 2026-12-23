@@ -108,6 +108,12 @@ test('a restored checkpoint leaves the carriage on the bed, or off it, as Collis
   made.step();
   backend.importCheckpoint(withBed);
   expect(heightWhenPushed(made, 2, 8)).toBeLessThan(-.05);
+  // Nor does it bring contacts to a world that has none
+  const bare = machine('four_high_anchors', { bounds: null, printContact: false });
+  const other = bare.world.getResource('cableSolverBackend');
+  other.prepare(bare.world);
+  other.importCheckpoint(withBed);
+  expect(heightWhenPushed(bare, 2, 8)).toBeLessThan(-.05);
 });
 
 test('without lines on the bed, contact changes nothing at all', () => {
