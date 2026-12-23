@@ -137,8 +137,12 @@ export class RustPhysicsEngine {
       }
       this.regions[i].data.set(decode(checkpoint.regions[i]));
     }
+    // The records are from another time, when Collisions may have been set otherwise.
+    const contact = this._touchable(this.world);
+    this._syncActiveContact(contact);
+    this._writeContact(this.world.resources.printContact, Boolean(contact));
     // The spool states hold the contacts of lines with this bed.
-    this._syncLineContact(this.world, this._touchable(this.world));
+    this._syncLineContact(this.world, contact);
     this.contactsRead = null;
     // Pictures start afresh, print and all.
     if (this.bendsRead) this.transport.clearPrint();
@@ -478,22 +482,14 @@ export class RustPhysicsEngine {
     }
     this._lazyResourcesInstalled = true;
   }
-  _syncActiveContact(contact) {
-    if (contact === this.activeContact) return;
+  // Whether the tools and probes of `contact` feel anything, in the entity
+  // records. Each step switches on the tools itself.
+  _writeContact(contact, on) {
     const data = this.entityRegion.data;
-    for (const tool of this.activeContact?.tools.values() ?? []) {
-      tool.bedN = tool.materialN = 0;
-      tool.hit = tool.previousTip = undefined;
+    for (const tool of on ? [] : contact?.tools.values() ?? []) {
       const index = this.index.get(tool.body);
       if (index != null) {
         data[index * E + CONTACT_LAYOUT.NOZZLE_ACTIVE] = 0;
-        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = 0;
-      }
-    }
-    for (const id of this.activeContact?.bedProbes.keys() ?? []) {
-      const index = this.index.get(id);
-      if (index != null) {
-        data[index * E + CONTACT_LAYOUT.BED_RADIUS] = 0;
         data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = 0;
       }
     }
@@ -501,10 +497,19 @@ export class RustPhysicsEngine {
     for (const [id, radius] of contact?.bedProbes ?? []) {
       const index = this.index.get(id);
       if (index != null) {
-        data[index * E + CONTACT_LAYOUT.BED_RADIUS] = radius;
-        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = bedFriction;
+        data[index * E + CONTACT_LAYOUT.BED_RADIUS] = on ? radius : 0;
+        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = on ? bedFriction : 0;
       }
     }
+  }
+  _syncActiveContact(contact) {
+    if (contact === this.activeContact) return;
+    for (const tool of this.activeContact?.tools.values() ?? []) {
+      tool.bedN = tool.materialN = 0;
+      tool.hit = tool.previousTip = undefined;
+    }
+    this._writeContact(this.activeContact, false);
+    this._writeContact(contact, true);
     this.activeContact = contact;
   }
   _touchable(world) { return world.resources.collisionsEnabled === false ? null : world.resources.printContact; }
