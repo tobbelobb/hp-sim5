@@ -27,8 +27,9 @@ extern void engine_set_cable_series_compliance(PhysicsWorld *, size_t, double);
 extern void engine_set_line_contact(PhysicsWorld *, double, double, double, double);
 extern size_t engine_line_contacts(const PhysicsWorld *, double *, size_t);
 extern void engine_show_line_contact(PhysicsWorld *, double, double, double, double);
-extern void engine_raise_print(PhysicsWorld *, const double *, size_t);
-extern void engine_clear_print(PhysicsWorld *);
+extern uint32_t engine_lines_inside(const PhysicsWorld *, double, double, double, double, double);
+extern void engine_raise_print(PhysicsWorld *, const double *, size_t, uint32_t);
+extern void engine_clear_print(PhysicsWorld *, uint32_t);
 extern size_t engine_line_bends(PhysicsWorld *);
 extern const double *engine_line_bends_data(const PhysicsWorld *);
 extern size_t engine_spool_state_len(const PhysicsWorld *, size_t);
@@ -250,19 +251,33 @@ static napi_value line_contacts(napi_env env, napi_callback_info info) {
     CHECK(napi_create_typedarray(env, napi_float64_array, len, buffer, 0, &array));
     return array;
 }
+static napi_value lines_inside(napi_env env, napi_callback_info info) {
+    size_t argc = 5; napi_value args[5], result; double block[5];
+    Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
+    for (size_t i = 0; i < 5; ++i) {
+        if (i >= argc || napi_get_value_double(env, args[i], &block[i]) != napi_ok) {
+            napi_throw_range_error(env, NULL, "Invalid native block"); return NULL;
+        }
+    }
+    CHECK(napi_get_boolean(env, engine_lines_inside(host->world, block[0], block[1], block[2], block[3], block[4]), &result));
+    return result;
+}
 static napi_value raise_print(napi_env env, napi_callback_info info) {
-    size_t argc = 1, len = 0; napi_value args[1];
+    size_t argc = 2, len = 0; napi_value args[2]; bool shown = false;
     Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
     double *cells = NULL;
-    if (argc != 1 || !doubles(env, args[0], &cells, &len)) {
+    if (argc != 2 || !doubles(env, args[0], &cells, &len) || napi_get_value_bool(env, args[1], &shown) != napi_ok) {
         napi_throw_range_error(env, NULL, "Invalid native print cells"); return NULL;
     }
-    engine_raise_print(host->world, cells, len); return NULL;
+    engine_raise_print(host->world, cells, len, shown); return NULL;
 }
 static napi_value clear_print(napi_env env, napi_callback_info info) {
-    size_t argc = 0;
-    Host *host = receiver(env, info, &argc, NULL); if (!host) return NULL;
-    engine_clear_print(host->world); return NULL;
+    size_t argc = 1; napi_value args[1]; bool shown = false;
+    Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
+    if (argc != 1 || napi_get_value_bool(env, args[0], &shown) != napi_ok) {
+        napi_throw_range_error(env, NULL, "Invalid native print"); return NULL;
+    }
+    engine_clear_print(host->world, shown); return NULL;
 }
 static napi_value line_bends(napi_env env, napi_callback_info info) {
     size_t argc = 0; napi_value buffer, array;
@@ -393,6 +408,7 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"setLineContact", NULL, set_line_contact, NULL, NULL, NULL, napi_default, NULL},
         {"lineContacts", NULL, line_contacts, NULL, NULL, NULL, napi_default, NULL},
         {"showLineContact", NULL, show_line_contact, NULL, NULL, NULL, napi_default, NULL},
+        {"linesInside", NULL, lines_inside, NULL, NULL, NULL, napi_default, NULL},
         {"raisePrint", NULL, raise_print, NULL, NULL, NULL, napi_default, NULL},
         {"clearPrint", NULL, clear_print, NULL, NULL, NULL, napi_default, NULL},
         {"lineBends", NULL, line_bends, NULL, NULL, NULL, napi_default, NULL},

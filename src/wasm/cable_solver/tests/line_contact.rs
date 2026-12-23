@@ -232,6 +232,18 @@ fn contacts_survive_a_new_world_with_the_same_state() {
     }
     // Damaged or foreign state is refused.
     assert!(!copy.import_spool_state(0, &state[..state.len() - 1], true));
+    // State from before lines could touch the print lacks the last value of
+    // each contact, which tells whether it is on the print.
+    let count = w.line_contacts().len() / OBSERVED;
+    let contacts = state.len() - 6 * (count + 1) - 13 * count;
+    assert_eq!((state[0], state[contacts - 2]), (5.0, count as f64));
+    let mut old = state.clone();
+    old[0] = 4.0;
+    for k in (0..count).rev() {
+        assert_eq!(old.remove(contacts + 13 * k + 12), 0.0);
+    }
+    assert!(copy.import_spool_state(0, &old, true));
+    assert_eq!(copy.export_spool_state(0), state);
     // Without the bed the contacts are forgotten, and the state is the old kind.
     let mut plain = PhysicsWorld::new(w.entities.clone(), vec![w.path_data(0).to_vec()]);
     plain.options = w.options;

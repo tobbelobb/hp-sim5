@@ -894,14 +894,17 @@
         "src/wasm/cable_solver/tests/native_engine.rs",
         "src/wasm/cable_solver/tests/contact.rs",
         "src/wasm/cable_solver/tests/line_contact.rs",
+        "src/wasm/cable_solver/tests/print_contact.rs",
         "tests/js/hp-sim-3d/printContact.test.js",
         "tests/js/hp-sim-3d/lineContact.test.js",
+        "tests/js/hp-sim-3d/linePrint.test.js",
         "tests/js/hp-sim-3d/headlessWorld.test.js"
       ],
       "evidence": [
         "free-rotation-test",
         "print-contact-tests",
         "line-contact-tests",
+        "line-print-tests",
         "hp4-slack-strands",
         "exceptions",
         "unified-cable-solver",

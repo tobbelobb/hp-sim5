@@ -169,18 +169,25 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 
 `PhysicsWorld::set_line_contact` (`engine_set_line_contact`) gives the lines a bed to
 touch: an upright block with a friction coefficient. Without one, nothing below runs.
+`raise_print` adds what is printed on it, as the height of each 1 mm cell that got higher
+(`print_relief.rs`), solid from there down to the bed. `lines_inside` tells whether a line is in a
+given block. hp-sim-3d raises the print only once a line is less than 10 cm beside it and 3 cm
+above it, and until then a print costs about 0.1 µs per step.
 
-`line_contact.rs` splits a free span where it meets an edge of the block, for the length
+`line_contact.rs` splits a free span where it meets an edge of these, for the length
 of a step. The new link acts as a guide with friction, so the solver needs no new
 constraint: the pieces share tension along the line, and the edge pushes on it. It slides
 along the edge when the pull along it exceeds the friction cone, and lets go when the line
-no longer presses on both faces. The pieces are joined again before the step returns, so
-hosts never see the extra links. `line_contacts` reads the points where lines bend.
+no longer presses on both faces. A line in the print's way takes the shortest way out, over
+the top or round a side, and stays on that way as long as it presses on it. There it holds on
+to a point, slides up and down a wall or sideways over a top, and steps of up to 1 mm do not
+stop it. The pieces are joined again before the step returns, so hosts never see the extra
+links. `line_contacts` reads the points where lines bend.
 
 Clear spans stay cheap. After one distance calculation, each knows how far its ends can
 move before it can touch, and until then costs one comparison per end and step. In recorded
 prints with every span clear, this adds less than 0.1% to the instruction count.
-A step with lines on the edge costs up to a third more, as the solver gets more segments.
+A step with every low line of an HP4 bent costs up to a half more, as the solver gets more segments.
 
 There is no floor here. A tight line is straight between the parts and edges it runs over, so
 it gets no lower than the lowest of them, and hp-sim-3d has its floor 2 cm below the lowest
@@ -189,24 +196,27 @@ then it is the carriage that lacks a contact: a line has no edge to bend over. A
 does lie on the floor, but could pull with no more than its friction there, 3 mN per metre
 (0.45 times the weight at 0.62 g/m), which the solver leaves out with the weight.
 
-A line found cutting through the block, after a new bed or an edit, is laid over the
-edge at its present tension. The length that this takes is called in over 0.25 s, so the
+A line found cutting through something, after an edit or when the print grows into it, is laid
+round it at its present tension. The length that this takes is called in over 0.25 s, so the
 tension rises without a jerk. If a step with contacts fails to converge, it is tried once
 more without friction on the edges. A failed step takes back all it did to the contacts.
 An exported spool state carries them, so a restored run continues exactly. A span with
 contacts reports its largest tension to the host. `line_contacts` has the tension on each
 side of every bend. While the engine may merge or split spans itself (options 6 and 7, which
 hp-sim-3d leaves off), lines touch nothing. `tests/line_contact.rs` checks this, except the
-frictionless retry, which no test or trial run has needed yet. It also checks the tension
-against capstan friction, sliding, release and material conservation.
+frictionless retry, which its cases never need. It also checks the tension against capstan
+friction, sliding, release and material conservation. `tests/print_contact.rs` compares a
+printed block with a bed of that size, and swings 1 kg weights over random prints: no step
+fails, and the energy never rises by more than 0.07 J. There the retry does run, about once
+in 8000 steps with contact.
 
-Pictures can show lines bent over more than the solver lets them touch. `show_line_contact`
-gives the bed for that, and `raise_print` the print, as the height of each 1 mm cell that got
-higher (`print_relief.rs`). `line_bends` then finds where the lines bend, by the same rules: a line
-in the print's way takes the shortest way out, over the top or round a side, and stays on that way
-as long as it presses on it. This runs only when it is called, once per picture, and never touches
-the physics. A picture where no line has come near anything new takes 1–2 µs. `tests/line_print.rs`
-moves 1000 lines over random prints and finds none deeper in than two cells.
+Pictures can show lines bent over things that they do not touch in the solver.
+`show_line_contact` gives the bed for that and `raise_shown_print` the print, and `line_bends`
+finds where the lines bend, by the same rules. Lines that touch things in the solver go the same
+way there, and also round what the solver has not been told of yet. This runs only when it is
+called, once per picture, and never touches the physics. A picture where no line has come near
+anything new takes 1–2 µs, or 6 µs where lines can touch things in the solver.
+`tests/line_print.rs` moves 1000 lines over random prints and finds none deeper in than two cells.
 
 ## Numerical methods
 
