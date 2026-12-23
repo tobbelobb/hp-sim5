@@ -1,0 +1,11 @@
+header dir: /home/torbjorn/repos/hp-sim5/forward-transform-dev/hangprinter-forward-transform
+Q=0.0     b=-0.0000 mm/turn^2 start=(130.0, -90.0, 0.0) status=1 off_mm=0.0001
+Q=0.0     b=-0.0000 mm/turn^2 start=(500.0, 300.0, 0.0) status=1 off_mm=0.0003
+Q=0.0     b=-0.0000 mm/turn^2 start=(-700.0, 400.0, 0.0) status=1 off_mm=0.0001
+Q=0.007   b=-0.0691 mm/turn^2 start=(130.0, -90.0, 0.0) status=1 off_mm=0.0002
+Q=0.007   b=-0.0691 mm/turn^2 start=(500.0, 300.0, 0.0) status=1 off_mm=0.0007
+Q=0.007   b=-0.0691 mm/turn^2 start=(-700.0, 400.0, 0.0) status=1 off_mm=0.0004
+Q=0.6366  b=-6.2830 mm/turn^2 start=(130.0, -90.0, 0.0) status=1 off_mm=0.0589
+Q=0.6366  b=-6.2830 mm/turn^2 start=(500.0, 300.0, 0.0) status=1 off_mm=4.8098
+Q=0.6366  b=-6.2830 mm/turn^2 start=(-700.0, 400.0, 0.0) status=2 off_mm=37.4730
+exit=1

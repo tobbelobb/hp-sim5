@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "program-2026-12-23-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-8fcdbb52",
+  "question": "Discover new, reproducible cases where hp-sim5 behaves incorrectly (user-facing bugs or wrong physics). Do not fix them. For each, produce the smallest possible reproducer and quantitative evidence of the failure.",
+  "agents": [
+    {
+      "id": "session-2026-12-23-find-wrong-physics-check-kinematics-cable-length-spool-pulley-an-145fbe9a",
+      "question": "Find wrong physics: check kinematics, cable-length, spool, pulley and unit transforms against their documented contracts (PHYSICS.md, physics/semantic_registry.md, Kinematics_spaces_lists.md) using round-trip, symmetry, conservation and limit checks; report minimal reproducers with quantitative error.",
+      "directory": "session-2026-12-23-find-wrong-physics-check-kinematics-cable-length-spool-pulley-an-145fbe9a"
+    },
+    {
+      "id": "session-2026-12-23-find-user-facing-bugs-probe-how-the-simulator-and-its-cli-config-856a88de",
+      "question": "Find user-facing bugs: probe how the simulator and its CLI/config/scene/recording inputs handle valid edge-case and malformed inputs (units, defaults, unit suffixes, empty or extreme values, file round-trips, save/load); report minimal reproducers where output is wrong, silently ignored, or crashes unexpectedly.",
+      "directory": "session-2026-12-23-find-user-facing-bugs-probe-how-the-simulator-and-its-cli-config-856a88de"
+    },
+    {
+      "id": "session-2026-12-23-find-consistency-bugs-between-machine-definitions-machines-shipp-6141967b",
+      "question": "Find consistency bugs between machine definitions (machines/), shipped RRF and Klipper configs, the Klipper compile/playback path, and the simulated plant (anchors, spool radii, gear ratios, line counts, steps/mm, layering, flex/pretension settings): report cases where one machine is simulated with parameters that disagree with its firmware config or docs, with minimal reproducers and quantitative position/length/force error.",
+      "directory": "session-2026-12-23-find-consistency-bugs-between-machine-definitions-machines-shipp-6141967b"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+HP4 layered: a = [146.412 146.412 146.412  73.206] mm/turn, b = [-3.1416 -3.1416 -3.1416 -1.5708] mm/turn^2
+start   200 mm from origin: stock status=1 err=0 found-pos error    0.558 mm | exact-root control status=1 error 0.0001 mm
+start   400 mm from origin: stock status=1 err=0 found-pos error    2.904 mm | exact-root control status=1 error 0.0002 mm
+start   600 mm from origin: stock status=1 err=0 found-pos error    5.783 mm | exact-root control status=1 error 0.0004 mm
+start   800 mm from origin: stock status=1 err=0 found-pos error    8.602 mm | exact-root control status=1 error 0.0006 mm
+FAIL
+exit=1

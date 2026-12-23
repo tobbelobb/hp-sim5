@@ -1,0 +1,6 @@
+CLI default --machine 'hp4': line_layering=False, rrf_config=RRF/run/vsd/sys/config_hp4.g
+App start-up: scene public/usd_scenes/hp4.usda, Line Layering checkbox checked=True
+Commanded displacement: [100.0, 0.0, 0.0] mm
+  played as the CLI machine intends (layering=False): [100.006, -0.003, 0.008] mm
+  played in the app start-up state  (layering=True): [149.996, -2.259, 1.836] mm  -> X ratio 1.500, error 50.0 mm
+FAIL: CLI default output does not match the app default state

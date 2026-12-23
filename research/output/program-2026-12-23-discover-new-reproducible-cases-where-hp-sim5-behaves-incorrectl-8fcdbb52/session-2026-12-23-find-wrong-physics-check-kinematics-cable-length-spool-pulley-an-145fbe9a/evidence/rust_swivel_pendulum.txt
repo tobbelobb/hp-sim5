@@ -1,0 +1,4 @@
+RESULT pinhole dt=0.002 Lz_final_rel_change=-7.5150e-2 Lz_worst_rel=7.5150e-2 final_radius_m=0.4818
+RESULT swivel dt=0.002 Lz_final_rel_change=-7.5737e-2 Lz_worst_rel=7.5737e-2 final_radius_m=0.4804
+RESULT pinhole dt=0.0005 Lz_final_rel_change=-1.9406e-2 Lz_worst_rel=1.9406e-2 final_radius_m=0.4954
+RESULT swivel dt=0.0005 Lz_final_rel_change=-1.9566e-2 Lz_worst_rel=1.9566e-2 final_radius_m=0.4940

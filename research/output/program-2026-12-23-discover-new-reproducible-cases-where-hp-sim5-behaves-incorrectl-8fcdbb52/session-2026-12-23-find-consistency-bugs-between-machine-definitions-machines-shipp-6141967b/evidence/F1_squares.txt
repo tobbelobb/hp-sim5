@@ -1,0 +1,10 @@
+F1 realistic job: public/gcode/draw_squares_bigger.gcode compiled with the CLI default
+(`.venv/bin/python scripts/compile_gcode.py sq.gcode -o sq.can`, i.e. --machine hp4, RRF),
+scheduled with scripts/headless_commands.mjs (config_hp4.g), played with reproducers/play_commands.mjs
+on public/usd_scenes/hp4.usda, sampling the effector every 100 frames (0.2 s).
+Commands: scratch/e2e/sq.can, sq.json; raw outputs scratch/e2e/sq_l0.out (layering off), sq_l1.out (layering on).
+frames 45013 | max |layered - intended| = 493.4 mm at frame 33700: intended [599.716, -576.098, -0.146], layered [139.975, -539.167, -175.495]
+X range: intended (layering off) (-600.011, 600.008) mm; app default (layering on) (-1007.931, 921.871) mm
+Y range: intended (layering off) (-600.011, 600.002) mm; app default (layering on) (-855.738, 780.781) mm
+Z range: intended (layering off) (-0.161, 0.022) mm; app default (layering on) (-176.171, 159.457) mm
+final (job returns to 0,0,0): intended [0.015, 0.018, 0.005] app default [10.548, -168.456, 7.652]

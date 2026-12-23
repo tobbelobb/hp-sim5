@@ -1,0 +1,5 @@
+A minimal job: exit=0, extruded 0.000 mm (G-code asks 4.000 mm), firmware warning printed: False
+  same file, --firmware klipper: exit=0, extruded 3.999 mm
+B Hangprinter_logo6.gcode via compile_gcode.py: exit=0, extruded 0.0 mm; catalogue preset (compile_machine_commands.py, preheat=True) extrudes 49708.5 mm
+  firmware "Tool 0 was not driven ..." warnings buried in the output: 487; last stdout line: 'In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload File and pick it.'
+FAIL: compile_gcode.py reported success but the job carries no extrusion
