@@ -25,6 +25,10 @@ export function getRigidBodyMemberSpoolFrame(world, entityId, spoolState) {
   };
 }
 
+// A closed-loop motor's servo drive (M2): the engine's entity slots 167–178, in
+// this order, read from USD `servo:*` attributes (servo:torqueConstant, …).
+export const SERVO_KEYS = Object.freeze(['servoTorqueConstant', 'servoGearRatio', 'servoCurrentLimit', 'servoPhaseResistance', 'servoPhaseInductance', 'servoPolePairs', 'servoBusVoltage', 'servoCurrentBandwidth', 'servoVelocityLimit', 'servoPosGain', 'servoVelGain', 'servoVelIntegratorGain']);
+
 export class StepperMotorComponent {
   constructor(
     commandedAngle = 0.0,
@@ -50,6 +54,8 @@ export class StepperMotorComponent {
     this.servoEngaged = false;
     this.servoIntegralTorque = 0.0;
     this.servoError = 0.0;
+    // A servo drive's motor torque (N·m), lagging its command.
+    this.servoTorque = 0.0;
     // Readback: the drive's torque k_t·I, written by the physics engine.
     this.driveTorque = 0.0;
   }

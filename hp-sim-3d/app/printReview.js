@@ -113,7 +113,7 @@ export function bindPrintReview({ document, world, runtime, view, startClock }) 
       runtime.getGameControls().pause();
       for (const id of [
         'pauseBtn', 'resetBtn', 'stepBtn', 'speedSlowerBtn', 'speedFasterBtn',
-        'collisionsToggle', 'lineLayeringToggle', 'closedLoopMotorsToggle', 'motorStrength', 'physicsSubsteps',
+        'collisionsToggle', 'lineLayeringToggle', 'closedLoopMotorsToggle', 'servoTracking', 'motorStrength', 'physicsSubsteps',
       ]) {
         const button = byId(id);
         if (!button) continue;

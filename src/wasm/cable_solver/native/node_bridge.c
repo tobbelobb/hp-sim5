@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define PATH_HEADER 9
-#define ENTITY_LEN 167
+#define ENTITY_LEN 183
 #define PATH_LINK 5
 #define PATH_JOINT 16
 

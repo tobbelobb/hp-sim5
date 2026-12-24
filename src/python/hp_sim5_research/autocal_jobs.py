@@ -14,7 +14,7 @@ from .experiments import write_json
 import machines
 from autocal.sweep_strategy import JOINT_ATTEMPTS, JOINT_MACHINES, JOINT_POINTS, MIN_PROFILED_PATHS
 
-from .configuration import LAYERED_BUILDUP, number, validate_spools, firmware_path
+from .configuration import LAYERED_BUILDUP, number, servo_speedup, validate_spools, firmware_path
 from .services import register_test_process
 
 
@@ -65,7 +65,7 @@ def settings(args):
         number(key, budgets[key], low, high, integer=True)
     collection = args.get('collection', {})
     forces = {'force_low_n', 'force_mid_n', 'force_max_n'}
-    if not isinstance(collection, dict) or set(collection) - (forces | {'sensor_collection_force_n'}):
+    if not isinstance(collection, dict) or set(collection) - (forces | {'sensor_collection_force_n', 'servo_speedup'}):
         raise ValueError('Unknown collection setting')
     if forces & set(collection):
         if not forces <= set(collection):
@@ -76,6 +76,9 @@ def settings(args):
             raise ValueError('Collection forces must satisfy low < mid <= max')
     if 'sensor_collection_force_n' in collection:
         number('sensor_collection_force_n', collection['sensor_collection_force_n'], .001, 10)
+    if 'servo_speedup' in collection:
+        # The collector's --servo-speedup; omitted, it is the collection default, the ODrive.
+        servo_speedup(collection['servo_speedup'])
     result.update(budgets=budgets, collection=dict(collection))
     return result
 

@@ -40,6 +40,23 @@ def Xform "World"
             # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
             # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
             custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -111,6 +128,23 @@ def Xform "World"
             # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
             # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
             custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -169,6 +203,23 @@ def Xform "World"
             # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
             # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
             custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -215,6 +266,23 @@ def Xform "World"
             # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
             # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
             custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 

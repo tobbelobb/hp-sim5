@@ -134,6 +134,20 @@ def _positive_finite_float(value: str) -> float:
     return number
 
 
+def servo_speedup_arg(value: str) -> str:
+    """A simulated closed-loop servo: odrive, perfect or a speed-up s >= 1 (hp-sim-3d/app/servo-tracking.js)."""
+    text = str(value).strip().lower()
+    if text in ("odrive", "perfect"):
+        return text
+    try:
+        number = float(text)
+    except ValueError:
+        number = float("nan")
+    if not np.isfinite(number) or number < 1.0:
+        raise argparse.ArgumentTypeError("must be odrive, perfect or a number of at least 1")
+    return text
+
+
 def _arg_has_flag(args: Sequence[str], *flags: str) -> bool:
     for arg in args:
         if isinstance(arg, str) and any(arg == f or arg.startswith(f + "=") for f in flags):
@@ -731,6 +745,9 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
     parser.add_argument("--physics-substeps", type=int, choices=range(1, 17), metavar="N",
                         help="Physics steps per firmware tick, 1..16 (default: simulator setting).")
     parser.add_argument("--open-loop-motors", action="store_true", help="Use open-loop motors in the simulator.")
+    parser.add_argument("--servo-speedup", type=servo_speedup_arg, default=None, metavar="S",
+                        help="Simulated closed-loop servo tracking: odrive, perfect or a speed-up S >= 1 of the ODrive "
+                             "(default: odrive, the scenes' ODrive drives, as in every collection).")
     parser.add_argument("--matched-pairs", action="store_true",
                         help="Revisit each sweep point from beyond it to identify sheave bearing friction (B1).")
     parser.add_argument("--collector-args", nargs=argparse.REMAINDER, default=(), help="Extra collector options; place last.")

@@ -182,7 +182,8 @@ def start_autocal(machine: str | None = None,
     to 20 steps and 20 points per direction. Budgets also accept sweep_points,
     wall_timeout_s (3600), max_physics_steps (5000000) and threads (1).
     collection optionally supplies force_low_n, force_mid_n, force_max_n together (0.001–10 N,
-    low < mid <= max) to use the CLI's manual forces, and/or sensor_collection_force_n.
+    low < mid <= max) to use the CLI's manual forces, and/or sensor_collection_force_n,
+    and/or servo_speedup ('odrive', the default, 'perfect' or a number >= 1).
     Omitted forces preserve production autotuning.
     recording_mode: none retains numerical artifacts and command traces; events (default) records
     G-code, replies, encoder reads and stages; sampled adds physics every 100 steps;
@@ -221,6 +222,8 @@ class WorldSettings(BaseModel):
     machine: str | None = None
     base_radii_mm: list[Annotated[float, Field(ge=1, le=200)]] | None = None
     buildup_factor: Annotated[float, Field(ge=0, le=2)] | None = None
+    servo_speedup: Literal['odrive', 'perfect'] | Annotated[float, Field(ge=1, allow_inf_nan=False)] | None = None
+    open_loop_motors: bool | None = None
 
 
 @mcp.tool(annotations=MUTATION)
@@ -232,6 +235,9 @@ def configure_session(configuration: WorldSettings) -> dict[str, Any]:
     Unlayered worlds accept one shared physical radius or one per configured anchor
     in base_radii_mm (1–200 mm), with zero buildup. Layered worlds support stock
     30 mm base radii and buildup_factor=2/pi only. Custom anchor layouts are unsupported.
+    Motors are closed loop on the scenes' ODrive servo drives, as in every collection world;
+    servo_speedup selects perfect tracking or an ODrive sped up s >= 1 times, and
+    open_loop_motors=true selects open-loop steppers.
     Settings are immutable until the next configure_session; ordinary reset retains them.
     Explicitly cancel active collection/autocal jobs first. Invalid settings leave the live world
     intact; startup failure preserves evidence and reports reset_required with recovery instructions.

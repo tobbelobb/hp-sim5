@@ -25,7 +25,10 @@ def ensure_native_physics(root):
 
 
 class JSPhysics:
-    def __init__(self, root, directory, scene_path, *, layering=True, dt=None, scene_prim=None):
+    # simulation_settings: closedLoopMotorsEnabled and closedLoopServoSpeedup for the new
+    # world; the worker defaults both to a collection world's (scripts/research_physics.mjs).
+    def __init__(self, root, directory, scene_path, *, layering=True, dt=None, scene_prim=None,
+                 simulation_settings=None):
         self.directory = Path(directory)
         self.physics_wall_s = 0.
         self.queue_length = 0
@@ -39,7 +42,8 @@ class JSPhysics:
             digest.update(str(path.relative_to(source_root)).encode() + b'\0' + path.read_bytes())
         self.physics_host_sha256 = digest.hexdigest()
         self.log = (self.directory / 'physics-js.log').open('a')
-        self.process = subprocess.Popen(['node', str(worker), str(scene_path), str(layering).lower(), scene_prim or ''],
+        self.process = subprocess.Popen(['node', str(worker), str(scene_path), str(layering).lower(), scene_prim or '',
+                                         json.dumps(simulation_settings or {})],
                                         cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=self.log, text=True, bufsize=1)
         from .services import register_test_process
@@ -67,6 +71,7 @@ class JSPhysics:
         if 'error' in state:
             raise RuntimeError(state['error'])
         self.queue_length = state.get('queue_length', 0)
+        self.simulation_settings = state.get('simulation_settings')
         return state
 
     def close(self):

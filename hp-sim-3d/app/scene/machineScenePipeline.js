@@ -42,7 +42,7 @@ import { sceneSettingsForMachine } from '../../../machines/catalog.js';
 import { setPhysicsSubsteps } from '../physics-substeps.js';
 import { ExtruderComponent } from '../hangprinter_extruder.js';
 import { SpoolStateComponent, SpoolTagComponent, normalizeSpoolAxisLocal } from '../hangprinter_spools.js';
-import { StepperMotorComponent } from '../hangprinter_stepper_motor.js';
+import { SERVO_KEYS, StepperMotorComponent } from '../hangprinter_stepper_motor.js';
 
 const DEFAULT_PLANE_NORMAL = new Vector3(0, 0, 1);
 const DEFAULT_PINHOLE_RADIUS = 0.002;
@@ -275,6 +275,11 @@ function buildStepperMotorComponent(prim) {
     'driveCurrent', 'phaseResistance', 'phaseInductance', 'supplyVoltage', 'coreLossResistance']) {
     const value = readNumericAttribute(prim, `stepper:${name}`);
     if (value !== null) stepper[name] = value;
+  }
+  // A closed-loop motor's servo drive (M2), e.g. servo:torqueConstant → servoTorqueConstant.
+  for (const key of SERVO_KEYS) {
+    const value = readNumericAttribute(prim, `servo:${key[5].toLowerCase()}${key.slice(6)}`);
+    if (value !== null) stepper[key] = value;
   }
   return stepper;
 }

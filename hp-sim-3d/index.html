@@ -137,6 +137,12 @@
                     <span>Closed Loop Motors</span>
                     <span id="closedLoopMotorsToggleHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Corrects motor position using feedback. Motor strength is still limited like a real closed loop motor.</span>
                   </label>
+                  <label class="sim-toggle sim-select sim-range" for="servoTracking">
+                    <span>Servo Tracking</span>
+                    <input id="servoTracking" aria-describedby="servoTrackingHelp" type="range" min="0" max="3.5" step="0.25" value="3.5">
+                    <output id="servoTrackingValue" for="servoTracking">Perfect</output>
+                    <span id="servoTrackingHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Closed loop motors only. Left: the machine's ODrive servos, which lag a moving target and are limited in torque and speed. Right: perfect tracking. Between: servos 10, 100 or 1000 times faster and stronger.</span>
+                  </label>
                   <label class="sim-toggle sim-select sim-range" for="motorStrength">
                     <span>Motor Strength</span>
                     <input id="motorStrength" aria-describedby="motorStrengthHelp" type="range" min="0.25" max="4" step="0.25" value="1">

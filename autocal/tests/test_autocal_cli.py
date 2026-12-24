@@ -59,7 +59,8 @@ def test_autocal_main_normalizes_hangprinter_alias(monkeypatch, tmp_path):
     assert captured["verbose"] is True
 
 
-@pytest.mark.parametrize("flag, value", [("--speedup", "40"), ("--physics-substeps", "4")])
+@pytest.mark.parametrize("flag, value", [("--speedup", "40"), ("--physics-substeps", "4"),
+                                         ("--servo-speedup", "perfect"), ("--servo-speedup", "31.6")])
 def test_autocal_main_forwards_top_level_simulation_settings_to_collector_args(monkeypatch, tmp_path, flag, value):
     captured = {}
 
@@ -107,6 +108,19 @@ def test_autocal_main_keeps_explicit_collector_speedup_untouched(monkeypatch, tm
 
     assert rc == 0
     assert captured["collector_args"] == ["--speedup", "40"]
+
+
+@pytest.mark.parametrize("value", ["fast", "0.5", "inf", ""])
+def test_servo_speedup_option_rejects_impossible_servos(value):
+    with pytest.raises(SystemExit):
+        _parse_args("--servo-speedup", value)
+
+
+def test_servo_speedup_defaults_to_the_collectors_choice():
+    # The collector then sends the collection default, the scenes' ODrive drives.
+    _, defaults = _parse_args()
+    assert defaults.servo_speedup is None
+    assert _parse_args("--servo-speedup", "ODrive")[1].servo_speedup == "odrive"
 
 
 def test_open_loop_motors_option():

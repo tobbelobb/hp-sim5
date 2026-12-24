@@ -15,6 +15,15 @@ uses the selected machine to generate sweep roles and validate the resulting
 dataset. See [world configuration](architecture.md#world-configuration) for
 spool settings.
 
+The world's motors are closed loop and run the scenes' ODrive servo drives,
+the same default as every collection path ([Servo Tracking](../hp-sim-3d/README.md)).
+`configure_session` accepts `servo_speedup`: `"odrive"`, `"perfect"` or a
+speed-up s ≥ 1. `open_loop_motors: true` selects open-loop steppers. The world
+manifest and each collection manifest record the applied `simulation_settings`.
+The trace starts every world with a `service_settings` event, and the replay
+applies it. A trace without that event predates closed-loop native worlds, so
+its replay uses open-loop motors.
+
 ## Collect sweeps
 
 After `research_preflight` passes, call `start_collection`. This HP3 example

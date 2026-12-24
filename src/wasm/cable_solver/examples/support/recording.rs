@@ -79,7 +79,10 @@ pub fn build(rec: &Recording) -> PhysicsWorld {
         .collect();
     let paths: Vec<Vec<f64>> = rec.regions[2..].to_vec();
     let mut w = PhysicsWorld::new(entities, paths);
-    w.options.copy_from_slice(&rec.regions[1]);
+    // Options a file predates are NaN too.
+    let n = rec.regions[1].len().min(w.options.len());
+    w.options.fill(f64::NAN);
+    w.options[..n].copy_from_slice(&rec.regions[1][..n]);
     for (p, s) in rec.spool.iter().enumerate() {
         if !s.is_empty() {
             assert!(w.import_spool_state(p, s, true), "spool import");

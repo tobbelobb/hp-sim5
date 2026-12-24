@@ -21,13 +21,14 @@ import { NativePhysicsEngine } from '../src/js/cable_joints_3d/native_physics_en
 import { ENTITY_LEN } from '../src/js/cable_joints_3d/rust_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
+import { normalizeServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { loadWorkload } from './profile_headless.mjs';
 import { applyLegacySolverIterations, parseLegacySolverIterations } from './legacy_solver_iterations.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values: a } = parseArgs({ options: {
   machine: { type: 'string' }, scene: { type: 'string' }, commands: { type: 'string' }, output: { type: 'string' },
-  layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false },
+  layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false }, 'servo-speedup': { type: 'string', default: 'perfect' },
   start: { type: 'string', default: '0' }, steps: { type: 'string' }, 'native-addon': { type: 'string' },
   'legacy-solver-iterations': { type: 'string' }, events: { type: 'string' },
 } });
@@ -37,7 +38,7 @@ const scene = fs.readFileSync(a.scene ?? path.join(root, findMachine(a.machine).
 const backend = applyLegacySolverIterations(new NativePhysicsEngine({ addonPath: a['native-addon'] }),
   parseLegacySolverIterations(a['legacy-solver-iterations']));
 const inst = createHeadlessWorld(scene, { lineLayeringEnabled: a.layering === 'on',
-  closedLoopMotorsEnabled: a['closed-loop'], cableSolverBackend: backend });
+  closedLoopMotorsEnabled: a['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(a['servo-speedup']), cableSolverBackend: backend });
 // --commands: a scheduled command list handed over at step 0. --events: a frozen autocal trace,
 // whose command and closed-loop boundaries are applied at their recorded steps (as profile_headless does).
 const workload = a.events ? loadWorkload(fs.readFileSync(a.events, 'utf8'), true) : null;

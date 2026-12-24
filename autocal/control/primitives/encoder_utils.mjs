@@ -236,6 +236,13 @@ export async function sendHpSimSettings(bridgeCtx, settings) {
       throw new Error(`Simulator did not apply ${key}=${settings[key]}`);
     }
   }
+  // Reported as a number, or 'perfect'.
+  if (applied && settings.closedLoopServoSpeedup !== undefined
+      && applied.closedLoopServoSpeedup !== settings.closedLoopServoSpeedup) {
+    throw new Error(applied.closedLoopServoSpeedup === undefined
+      ? 'Simulator did not acknowledge closedLoopServoSpeedup; reload the simulator page'
+      : `Simulator did not apply closedLoopServoSpeedup=${settings.closedLoopServoSpeedup}`);
+  }
   if (settings.recordingUrl && applied && (applied.recordingError || !applied.recording)) {
     throw new Error(`Rerun recording could not start: ${applied.recordingError ?? 'not connected'}`);
   }
