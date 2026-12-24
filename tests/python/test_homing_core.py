@@ -40,6 +40,12 @@ int tick(const float turns[], unsigned passed, float force[], float pos[])
     return status;
 }
 int error(void) { return h.error; }
+float turns_from_origin(float a, float b, float mm)
+{
+    struct hph_config k = { .n = 1 };
+    k.mm_per_turn[0] = a; k.mm_per_turn2[0] = b;
+    return hph_turns_from_origin(&k, 0, mm);
+}
 '''
 
 
@@ -53,6 +59,8 @@ def core(tmp_path_factory):
     floats = np.ctypeslib.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS')
     library.start.argtypes = [ctypes.c_int, floats, *[ctypes.c_float] * 4]
     library.tick.argtypes = [floats, ctypes.c_uint, floats, floats]
+    library.turns_from_origin.argtypes = [ctypes.c_float] * 3
+    library.turns_from_origin.restype = ctypes.c_float
     return library
 
 
@@ -67,16 +75,22 @@ def start(core, table, weight=WEIGHT_N, low=3., high=100., reach=200.):
     return core.start(len(table), table, weight, low, high, reach)
 
 
-def home(core, table, late=lambda call: 1, nudge_at=None):
+def turns_from_origin(table, length):
+    """Rigid lines on spools that pay out mm = a t + b t^2 in motor turns t from the origin"""
+    a, b, paid_out = table[:, 4].astype(float), table[:, 5].astype(float), length - table[:, 3]
+    return 2 * paid_out / (a + np.sqrt(a * a + 4 * b * paid_out))
+
+
+def home(core, table, late=lambda call: 1, nudge_at=None, at=(130., -90., 0.)):
     """Rigid lines, so the motors turn with the nozzle. late() says how many ticks have passed at each call.
     At the call nudge_at, one motor turns a little more than the nozzle moved."""
     assert start(core, table) == 0
     anchors, step = table[:, :3].astype(float), .001
-    at, speed = np.array([130., -90., 0.]), np.zeros(3)
-    first = np.linalg.norm(at - anchors, axis=1)
+    at, speed = np.array(at), np.zeros(3)
+    first = turns_from_origin(table, np.linalg.norm(at - anchors, axis=1))
     force, found = np.zeros(8, np.float32), np.zeros(3, np.float32)
     for call in range(2000):
-        turns = ((np.linalg.norm(at - anchors, axis=1) - first) / MM_PER_TURN).astype(np.float32)
+        turns = (turns_from_origin(table, np.linalg.norm(at - anchors, axis=1)) - first).astype(np.float32)
         if call == nudge_at:
             turns[1] += .05
         status = core.tick(turns, late(call), force, found)
@@ -106,6 +120,32 @@ def test_some_ticks_may_come_late(core, late):
     result = home(core, machine(5), late)
     assert result.status == DONE, core.error()
     assert result.off_mm < .5
+
+
+# Line wound in layers pays out less per turn the more of it is out: b = -Q (a/R)^2 / 4 with a = 2 pi R,
+# and the simulator's layered presets use Q = 2/pi. The search has to know how many turns from the
+# origin it started, or every millimetre it counts after that comes out slightly wrong.
+LAYERED = -2 * math.pi
+
+
+@pytest.mark.parametrize('at', [(130., -90., 0.), (500., 300., 0.), (-700., 400., 0.)])
+def test_spools_with_rope_in_layers_are_followed_from_far_away(core, at):
+    table = machine(5)
+    table[:, 5] = LAYERED
+    result = home(core, table, at=at)
+    assert result.status == DONE, core.error()
+    assert result.off_mm < .01
+
+
+@pytest.mark.parametrize('b', [0., 1e-9, -1e-9, LAYERED, -LAYERED])
+def test_turns_from_the_origin_undo_the_payout(core, b):
+    for mm in np.linspace(-2000., 2000., 81):
+        t = core.turns_from_origin(MM_PER_TURN, b, mm)
+        if MM_PER_TURN ** 2 + 4 * b * mm >= 0:
+            assert MM_PER_TURN * t + b * t * t == pytest.approx(mm, rel=1e-5, abs=1e-4)
+        else:  # more than the spool holds: it gives what it has
+            assert t == pytest.approx(-MM_PER_TURN / (2 * b), rel=1e-6)
+    assert core.turns_from_origin(MM_PER_TURN, b, 0.) == 0.
 
 
 def test_the_result_belongs_to_the_newest_reading(core):
