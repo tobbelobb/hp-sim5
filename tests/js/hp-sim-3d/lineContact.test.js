@@ -88,9 +88,7 @@ function heightWhenPushed(made, down, turn, pushes = 8) {
 // that lines run over, as long as the bed holds up the carriage.
 test.each([
   ...['cubecorners', 'four_high_anchors', 'hp3', 'hp4', 'hp5', 'hp5_pulley_reduced', 'copacabana',
-    'slideprinter_hexagon', 'slideprinter_multi_unit', 'slideprinter_single_pinholes'].map(name => [name, 2, 3]),
-  // Only the nozzle holds this carriage up, so a push down could tip it through the bed.
-  ['slideprinter', 0, 0],
+    'slideprinter', 'slideprinter_hexagon', 'slideprinter_multi_unit', 'slideprinter_single_pinholes'].map(name => [name, 2, 3]),
 ])('tight lines of %s stay above the floor when the carriage is shoved about', (name, down, turn) => {
   for (const bounds of [null, WIDE]) expect(heightWhenPushed(machine(name, { bounds }), down, turn)).toBeGreaterThan(.01);
 });

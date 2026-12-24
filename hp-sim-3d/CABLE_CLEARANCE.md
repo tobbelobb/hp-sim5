@@ -43,8 +43,17 @@ move together, preserving relative cable geometry, payout and force directions.
 | HP4, HP4 worn bearings, COPacabana | 150 |
 | HP5 pulley reduced | 110 |
 | HP3, CubeCorners | 100 |
-| HP5, all Slideprinters | 50 |
+| HP5 | 50 |
+| Slideprinter, hexagon and single-pinhole Slideprinters | 15 |
+| Multi-unit Slideprinter | 10 |
 | Four High Anchors | 0 |
+
+Slideprinter lines run level with the carriage, so these lifts only rest the
+carriage on the bed, on the lower faces of its spools or on its attachments.
+Their nozzle homes 0.05 mm above the bed instead of at Z = 0. It still draws on
+the bed, since even a line laid at zero gap is 0.16 mm thick. A nozzle touching
+the bed as well would be a fourth rigid support, which the contact solver
+cannot balance.
 
 For a nominal check, move each carriage endpoint to the opposite side of
 the workspace from its guide, up to 600 mm in each horizontal axis. Follow
