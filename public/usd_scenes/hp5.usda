@@ -25,7 +25,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (-0.25, -0.25, 0.1)
+            double3 xformOp:translate = (-0.25, -0.25, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -38,7 +38,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (0.25, -0.25, 0.1)
+            double3 xformOp:translate = (0.25, -0.25, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -51,7 +51,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (0.25, 0.25, 0.1)
+            double3 xformOp:translate = (0.25, 0.25, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -64,7 +64,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (-0.25, 0.25, 0.1)
+            double3 xformOp:translate = (-0.25, 0.25, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -110,7 +110,7 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, -2.5, -0.18)
+            double3 xformOp:translate = (0, -2.5, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -118,7 +118,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, -2.15, -0.18)
+            double3 xformOp:translate = (-0.25, -2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -126,7 +126,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, -2.15, -0.18)
+            double3 xformOp:translate = (0.25, -2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -232,7 +232,7 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.5, -1.5308084989341916e-16, -0.18)
+            double3 xformOp:translate = (2.5, -1.5308084989341916e-16, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -240,7 +240,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (2.15, -0.2500000000000001, -0.18)
+            double3 xformOp:translate = (2.15, -0.2500000000000001, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -248,7 +248,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (2.15, 0.24999999999999986, -0.18)
+            double3 xformOp:translate = (2.15, 0.24999999999999986, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -354,7 +354,7 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (3.061616997868383e-16, 2.5, -0.18)
+            double3 xformOp:translate = (3.061616997868383e-16, 2.5, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -362,7 +362,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.2500000000000003, 2.15, -0.18)
+            double3 xformOp:translate = (0.2500000000000003, 2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -370,7 +370,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.24999999999999975, 2.15, -0.18)
+            double3 xformOp:translate = (-0.24999999999999975, 2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -476,7 +476,7 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.5, 4.592425496802574e-16, -0.18)
+            double3 xformOp:translate = (-2.5, 4.592425496802574e-16, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -484,7 +484,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-2.15, 0.2500000000000004, -0.18)
+            double3 xformOp:translate = (-2.15, 0.2500000000000004, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -492,7 +492,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-2.15, -0.2499999999999996, -0.18)
+            double3 xformOp:translate = (-2.15, -0.2499999999999996, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -598,7 +598,7 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, 0, 2)
+            double3 xformOp:translate = (0, 0, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
 
@@ -606,7 +606,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, -0.25, 2)
+            double3 xformOp:translate = (-0.25, -0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -644,7 +644,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, -0.25, 2)
+            double3 xformOp:translate = (0.25, -0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -682,7 +682,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, 0.25, 2)
+            double3 xformOp:translate = (0.25, 0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -720,7 +720,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, 0.25, 2)
+            double3 xformOp:translate = (-0.25, 0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -776,7 +776,7 @@ def Xform "World"
 
             def Xform "Tip"
             {
-                double3 xformOp:translate = (0, 0, -0.1)
+                double3 xformOp:translate = (0, 0, -0.15)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
         }

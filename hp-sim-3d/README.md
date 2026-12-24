@@ -170,9 +170,8 @@ The solver handles contact at the rigid tool tip alongside the cable constraints
 Small spheres at wheels, guides and attachments also support a tilted frame
 against the bed. A Slideprinter carriage rests on such spheres at the spools
 of its motors (half a spool radius, the lower face of the drawn spool) or at
-its attachments, with the nozzle 0.05 mm above the bed. In the original
-installation, where these lie level with the nozzle, they lift it off the bed
-by as much. Only the tip probes printed material. Contact loads affect
+its attachments, with the nozzle 0.05 mm above the bed. Only the tip probes
+printed material. Contact loads affect
 both translation and rotation. The normal force is the position multiplier
 magnitude divided by the squared substep duration. After velocity reconstruction,
 each loaded contact receives a Coulomb friction impulse (coefficient 0.2)

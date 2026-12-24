@@ -15,8 +15,8 @@ jest.mock('../../../src/js/cable_joints_3d/cable_lines_3d.js', () => ({}));
 
 const scene = name => fs.readFileSync(`public/usd_scenes/${name}.usda`, 'utf8');
 const wasm = new WebAssembly.Module(fs.readFileSync('public/wasm/cable_solver.wasm'));
-// With this part, the bed is 1.6 m wide. Lines of an HP4 at home pass below its edge.
-const WIDE = { minX: -.725, maxX: .725, minY: -.725, maxY: .725 };
+// With this part, the bed is 3.4 m wide. Lines of an HP4 at home pass below its edge.
+const WIDE = { minX: -1.625, maxX: 1.625, minY: -1.625, maxY: 1.625 };
 const worlds = [];
 
 function machine(name, { bounds = WIDE, collisions = true, ...options } = {}) {
@@ -39,7 +39,7 @@ test('lines bend over the edge of the bed only with Collisions on', () => {
   for (const bends of hp4.bends().values()) {
     for (const [x, y, z] of points(bends)) {
       expect(z).toBeCloseTo(LINE_RADIUS, 9);
-      expect(Math.max(Math.abs(x), Math.abs(y))).toBeCloseTo(.8 + LINE_RADIUS, 9);
+      expect(Math.max(Math.abs(x), Math.abs(y))).toBeCloseTo(bedSize(WIDE).x / 2 + LINE_RADIUS, 9);
     }
   }
   hp4.world.setResource('collisionsEnabled', false);
