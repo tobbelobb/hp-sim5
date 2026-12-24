@@ -4,12 +4,14 @@ The simulator plays what firmware sends to the motors, so G-code first goes
 through a real firmware planner running on this computer:
 
   ReprapFirmware writes CAN motion packets (.can):
-    python3 scripts/compile_gcode.py ~/Downloads/benchy.gcode --machine hp4 --firmware rrf
+    python3 scripts/compile_gcode.py ~/Downloads/benchy.gcode --firmware rrf
 
   Klipper writes MCU serial traffic (.serial):
-    .venv/bin/python scripts/compile_gcode.py ~/Downloads/benchy.gcode --machine hp4 --firmware klipper
+    .venv/bin/python scripts/compile_gcode.py ~/Downloads/benchy.gcode --firmware klipper
 
-The output lands next to the G-code unless -o is given. --list shows the machines.
+The default machine, hp4_w_line_layers, is what hp-sim-3d starts with: Hangprinter
+version 4 with Line Layering on. Pass --machine for any other; --list shows them.
+The output lands next to the G-code unless -o is given.
 """
 import argparse
 import importlib.util
@@ -27,6 +29,8 @@ RRF_SIMULATOR = ROOT / 'RRF/build/rrf_simulator'
 KLIPPY = ROOT / 'klipper/klippy/klippy.py'
 KLIPPER_DICT = ROOT / 'public/klipper/linux_mcu/klipper.dict'
 SUFFIX = {'rrf': '.can', 'klipper': '.serial'}
+# hp-sim-3d's start-up state: the HP4 scene with Line Layering on.
+DEFAULT_MACHINE = 'hp4_w_line_layers'
 
 
 def compile_rrf(gcode, rrf_config, target):
@@ -102,7 +106,9 @@ def list_machines():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('gcode', nargs='?', type=Path, help='G-code file to compile')
-    parser.add_argument('--machine', default='hp4', help='machine name or nickname, see --list (default: hp4)')
+    parser.add_argument('--machine', default=DEFAULT_MACHINE,
+                        help=f'machine name or nickname, see --list (default: {DEFAULT_MACHINE}, '
+                             "hp-sim-3d's start-up machine)")
     parser.add_argument('--firmware', choices=sorted(SUFFIX), default='rrf', help='firmware to plan with (default: rrf)')
     parser.add_argument('-o', '--output', type=Path, help='output file (default: next to the G-code)')
     parser.add_argument('--list', action='store_true', help='list machine nicknames and exit')
