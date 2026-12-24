@@ -6,6 +6,7 @@ import { runFixture } from '../parity3d/oracle.mjs';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../../src/js/cable_joints_3d/native_physics_engine.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
+import { ENTITY_LEN } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
@@ -86,7 +87,8 @@ test('native boundary rejects malformed records, indices and disposed handles', 
   const { addon } = loadNativePhysicsAddon();
   assert.throws(() => addon.create(new Float64Array(1), new Float64Array(), 0), /records/);
   assert.throws(() => addon.create(new Float64Array(), new Float64Array([1, 0]), 1), /path/);
-  const cycle = new Float64Array(320); cycle[50] = 1; cycle[210] = 0;
+  // Two entities, each the other's parent (entity slot 50).
+  const cycle = new Float64Array(2 * ENTITY_LEN); cycle[50] = 1; cycle[ENTITY_LEN + 50] = 0;
   assert.throws(() => addon.create(cycle, new Float64Array(), 0), /parent/);
   const host = addon.create(new Float64Array(), new Float64Array(), 0);
   const options = host.options();
