@@ -332,14 +332,16 @@ export class PrintContact {
         const position = world.getComponent(body, PositionComponent).pos;
         const local = orientation.clone().conjugate().transformVector(tip.clone().subtract(position));
         // The tip can act as a pivot when a user pulls a corner down. Also
-        // support the frame at its attachments, rims and ceramic guides.
+        // support the frame at its attachments, rims and ceramic guides, and
+        // at the spools of motors that ride on it. A spool is drawn as tall
+        // as its radius, so its lower face lies half a radius below the line.
         for (const id of world.getComponent(body, RigidBodyComponent)?.members ?? []) {
           const tags = world.getComponent(id, SceneEntityInfoComponent)?.tags ?? [];
           const radius = world.getComponent(id, RadiusComponent)?.radius || 0;
           if (tags.includes('Pinhole')) this.bedProbes.set(id, .0036);
           else if (tags.includes('Wheel') || tags.includes('Attachment')) {
             this.bedProbes.set(id, radius || .004);
-          }
+          } else if (tags.includes('Spool') && radius > 0) this.bedProbes.set(id, radius / 2);
         }
         const surface = new PrintSurface(bead, material);
         this.primarySurface ??= surface;
