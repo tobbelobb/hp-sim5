@@ -917,7 +917,7 @@
       "milestones": [
         {
           "id": "stepper-speed-losses",
-          "title": "Check the stepper's torque at speed against a measured curve",
+          "title": "Check the stepper's torque above 10 rev/s against a measured curve",
           "state": "open",
           "gaps": [
             "A26"
@@ -1411,9 +1411,9 @@
     },
     {
       "id": "A26",
-      "title": "Simulated steppers keep more torque at speed than datasheets show",
+      "title": "Above 10 rev/s simulated steppers keep more torque than datasheets",
       "importance": 3,
-      "why": "The motor model leaves out iron losses and real driver limits. A real motor may lose steps at speeds where the simulated one does not."
+      "why": "With iron losses and a checked chopper the model follows the datasheet to 7 rev/s, then falls more slowly. A real motor may lose steps at speeds where the simulated one does not."
     }
   ],
   "glossary": [
