@@ -27,7 +27,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, -2.54, -0.18)
+            double3 xformOp:translate = (0, -2.54, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -68,7 +68,7 @@ def Xform "World"
         def Xform "AnchorAL_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.18)
+            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -78,7 +78,7 @@ def Xform "World"
             token[] ecs:tags = ["Anchor"]
             # Distance between vertical action point holes is 59.5 mm. Gotten from hangprinter/src/corner_clamp.scad
             # Like this: echo("dist:", higher_bearing_z + b623_big_ugroove_small_r + Eyelet_extra_dist - (lower_bearing_z - b623_big_ugroove_small_r - Eyelet_extra_dist));
-            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.2395)
+            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -86,7 +86,7 @@ def Xform "World"
         def Xform "AnchorAR_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (0.346410161513775, -2.14, -0.18)
+            double3 xformOp:translate = (0.346410161513775, -2.14, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -94,7 +94,7 @@ def Xform "World"
         def Xform "AnchorAR_bottom" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (0.346410161513775, -2.14, -0.2395)
+            double3 xformOp:translate = (0.346410161513775, -2.14, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -112,7 +112,7 @@ def Xform "World"
             # 0.1-0.0065 = 0.0935
             # Then there's an Eyelet_extra_dist = 0.75
             # 0.1 - 0.0065 - 0.00075 = 0.09275
-            double3 xformOp:translate = (-0.346410161513775, -0.22, 0.09275)
+            double3 xformOp:translate = (-0.346410161513775, -0.22, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             # Typical mass of a 623 bearing is 2 g
@@ -129,7 +129,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.346410161513775, -0.24, 0.1)
+            double3 xformOp:translate = (-0.346410161513775, -0.24, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -147,7 +147,7 @@ def Xform "World"
             double height = 0.004
             # Corner_clamp_bearings_center_to_center = 45 in hangprinter/src/lib/parameters.scad
             # 0.1 - 0.0065 - 0.00075 - 0.045 = 0.04775
-            double3 xformOp:translate = (-0.346410161513775, -0.22, 0.04775)
+            double3 xformOp:translate = (-0.346410161513775, -0.22, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -163,7 +163,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Pinhole"]
             # 0.1 - 0.0065 - 0.00075 - 0.045 - 0.0065 - 0.00075 = 0.1 - 0.0595 = 0.0405
-            double3 xformOp:translate = (-0.346410161513775, -0.24, 0.0405)
+            double3 xformOp:translate = (-0.346410161513775, -0.24, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -177,7 +177,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (-0.346410161513775, -0.2, 0.1)
+            double3 xformOp:translate = (-0.346410161513775, -0.2, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0142
             vector3f physics:velocity = (0, 0, 0)
@@ -192,7 +192,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.0014
             double height = 0.004
-            double3 xformOp:translate = (0.346410161513775, -0.22, 0.09275)
+            double3 xformOp:translate = (0.346410161513775, -0.22, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             # Typical mass of a 623 bearing is 2 g
@@ -209,7 +209,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.346410161513775, -0.24, 0.1)
+            double3 xformOp:translate = (0.346410161513775, -0.24, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -225,7 +225,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.00032
             double height = 0.004
-            double3 xformOp:translate = (0.346410161513775, -0.22, 0.04775)
+            double3 xformOp:translate = (0.346410161513775, -0.22, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -240,7 +240,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.346410161513775, -0.24, 0.0405)
+            double3 xformOp:translate = (0.346410161513775, -0.24, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -254,7 +254,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (0.346410161513775, -0.2, 0.1)
+            double3 xformOp:translate = (0.346410161513775, -0.2, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             # A mass of 0.0142 here takes total mover mass up to 81 g which equals the hp3 total mover mass
             float physics:mass = 0.0142
@@ -271,7 +271,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.1997, 1.2700, -0.18)
+            double3 xformOp:translate = (2.1997, 1.2700, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -311,7 +311,7 @@ def Xform "World"
         def Xform "AnchorBL_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (2.026499444855586, 0.77, -0.18)
+            double3 xformOp:translate = (2.026499444855586, 0.77, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -319,7 +319,7 @@ def Xform "World"
         def Xform "AnchorBL_bottom" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (2.026499444855586, 0.77, -0.2395)
+            double3 xformOp:translate = (2.026499444855586, 0.77, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -327,7 +327,7 @@ def Xform "World"
         def Xform "AnchorBR_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (1.680089283341812, 1.37, -0.18)
+            double3 xformOp:translate = (1.680089283341812, 1.37, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -335,7 +335,7 @@ def Xform "World"
         def Xform "AnchorBR_bottom" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (1.680089283341812, 1.37, -0.2395)
+            double3 xformOp:translate = (1.680089283341812, 1.37, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -348,7 +348,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.00015
             double height = 0.004
-            double3 xformOp:translate = (0.363730669589464, -0.19, 0.09275)
+            double3 xformOp:translate = (0.363730669589464, -0.19, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -363,7 +363,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.381051177665153, -0.18, 0.1)
+            double3 xformOp:translate = (0.381051177665153, -0.18, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -379,7 +379,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 1.3e-05
             double height = 0.004
-            double3 xformOp:translate = (0.363730669589464, -0.19, 0.04775)
+            double3 xformOp:translate = (0.363730669589464, -0.19, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -394,7 +394,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.381051177665153, -0.18, 0.0405)
+            double3 xformOp:translate = (0.381051177665153, -0.18, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -410,7 +410,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.00053
             double height = 0.004
-            double3 xformOp:translate = (0.017320508075689, 0.41, 0.09275)
+            double3 xformOp:translate = (0.017320508075689, 0.41, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -425,7 +425,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.034641016151378, 0.42, 0.1)
+            double3 xformOp:translate = (0.034641016151378, 0.42, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -441,7 +441,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 3.5e-05
             double height = 0.004
-            double3 xformOp:translate = (0.017320508075689, 0.41, 0.04775)
+            double3 xformOp:translate = (0.017320508075689, 0.41, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -456,7 +456,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.034641016151378, 0.42, 0.0405)
+            double3 xformOp:translate = (0.034641016151378, 0.42, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -470,7 +470,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (0, 0.4, 0.1)
+            double3 xformOp:translate = (0, 0.4, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0142
             vector3f physics:velocity = (0, 0, 0)
@@ -486,7 +486,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.1997, 1.27, -0.18)
+            double3 xformOp:translate = (-2.1997, 1.27, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -526,7 +526,7 @@ def Xform "World"
         def Xform "AnchorCL_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-1.68009, 1.37, -0.18)
+            double3 xformOp:translate = (-1.68009, 1.37, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -534,7 +534,7 @@ def Xform "World"
         def Xform "AnchorCL_bottom" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-1.68009, 1.37, -0.2395)
+            double3 xformOp:translate = (-1.68009, 1.37, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -542,7 +542,7 @@ def Xform "World"
         def Xform "AnchorCR_top" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-2.0265, 0.77, -0.18)
+            double3 xformOp:translate = (-2.0265, 0.77, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
@@ -550,7 +550,7 @@ def Xform "World"
         def Xform "AnchorCR_bottom" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-2.0265, 0.77, -0.2395)
+            double3 xformOp:translate = (-2.0265, 0.77, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -563,7 +563,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.0023
             double height = 0.004
-            double3 xformOp:translate = (-0.017320508075689, 0.41, 0.09275)
+            double3 xformOp:translate = (-0.017320508075689, 0.41, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -578,7 +578,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.034641016151378, 0.42, 0.1)
+            double3 xformOp:translate = (-0.034641016151378, 0.42, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -594,7 +594,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.00025
             double height = 0.004
-            double3 xformOp:translate = (-0.017320508075689, 0.41, 0.04775)
+            double3 xformOp:translate = (-0.017320508075689, 0.41, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -609,7 +609,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.034641016151378, 0.42, 0.0405)
+            double3 xformOp:translate = (-0.034641016151378, 0.42, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -625,7 +625,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.0018
             double height = 0.004
-            double3 xformOp:translate = (-0.363730669589464, -0.19, 0.09275)
+            double3 xformOp:translate = (-0.363730669589464, -0.19, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -640,7 +640,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.381051177665153, -0.18, 0.1)
+            double3 xformOp:translate = (-0.381051177665153, -0.18, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -656,7 +656,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.0011
             double height = 0.004
-            double3 xformOp:translate = (-0.363730669589464, -0.19, 0.04775)
+            double3 xformOp:translate = (-0.363730669589464, -0.19, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -671,7 +671,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.381051177665153, -0.18, 0.0405)
+            double3 xformOp:translate = (-0.381051177665153, -0.18, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -688,7 +688,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, 0, 2.0065)
+            double3 xformOp:translate = (0, 0, 2.1565)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -735,7 +735,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(300)*[-0.003,-0.4,0]'
-            double3 xformOp:translate = (-0.34791016, -0.197401924, 2.0)
+            double3 xformOp:translate = (-0.34791016, -0.197401924, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -754,7 +754,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(300)*[0.003,-0.4,0]'
-            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 2.0)
+            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -771,7 +771,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 4.4e-05
             double height = 0.004
-            double3 xformOp:translate = (-0.34791016, -0.197401924, 0.1)
+            double3 xformOp:translate = (-0.34791016, -0.197401924, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -789,7 +789,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 1e-05
             double height = 0.004
-            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 0.1)
+            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -808,7 +808,7 @@ def Xform "World"
             # rotz(300)*[-0.003,-0.4+0.0065,0]': above the first top wheel's axle position, so the
             # crossing strand's 6 mm axle offset is cancelled and the line pivots like a point.
             # An attach point beside the second wheel made the three D lines chiral; the effector rolled.
-            double3 xformOp:translate = (-0.342280996389177, -0.194151923788647, 2.0)
+            double3 xformOp:translate = (-0.342280996389177, -0.194151923788647, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             vector3f physics:velocity = (0, 0, 0)
@@ -825,7 +825,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(60)*[-0.003,-0.4,0]'
-            double3 xformOp:translate = (0.34491016151, -0.20259807621, 2.0)
+            double3 xformOp:translate = (0.34491016151, -0.20259807621, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -844,7 +844,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(60)*[0.003,-0.4,0]'
-            double3 xformOp:translate = (0.34791016151, -0.19740192379, 2.0)
+            double3 xformOp:translate = (0.34791016151, -0.19740192379, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -861,7 +861,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 2.7e-05
             double height = 0.004
-            double3 xformOp:translate = (0.34491016151, -0.20259807621, 0.1)
+            double3 xformOp:translate = (0.34491016151, -0.20259807621, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -879,7 +879,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 0.00041
             double height = 0.004
-            double3 xformOp:translate = (0.34791016151, -0.19740192379, 0.1)
+            double3 xformOp:translate = (0.34791016151, -0.19740192379, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -898,7 +898,7 @@ def Xform "World"
             # rotz(60)*[-0.003,-0.4+0.0065,0]': above the first top wheel's axle position, so the
             # crossing strand's 6 mm axle offset is cancelled and the line pivots like a point.
             # An attach point beside the second wheel made the three D lines chiral; the effector rolled.
-            double3 xformOp:translate = (0.339280996389177, -0.199348076211353, 2.0)
+            double3 xformOp:translate = (0.339280996389177, -0.199348076211353, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             vector3f physics:velocity = (0, 0, 0)
@@ -915,7 +915,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(180)*[-0.003,-0.4,0]'
-            double3 xformOp:translate = (0.003, 0.4, 2.0)
+            double3 xformOp:translate = (0.003, 0.4, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -934,7 +934,7 @@ def Xform "World"
             double height = 0.004
             # Bearing centers are 6 mm apart, found in line_verticalizer.scad
             # rotz(60)*[0.003,-0.4,0]'
-            double3 xformOp:translate = (-0.003, 0.4, 2.0)
+            double3 xformOp:translate = (-0.003, 0.4, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
@@ -951,7 +951,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 9.3e-05
             double height = 0.004
-            double3 xformOp:translate = (0.003, 0.4, 0.1)
+            double3 xformOp:translate = (0.003, 0.4, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -969,7 +969,7 @@ def Xform "World"
             double radius = 0.0065
             custom double bearing:frictionTorque = 5.7e-05
             double height = 0.004
-            double3 xformOp:translate = (-0.003, 0.4, 0.1)
+            double3 xformOp:translate = (-0.003, 0.4, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -988,7 +988,7 @@ def Xform "World"
             # rotz(180)*[-0.003,-0.4+0.0065,0]': above the first top wheel's axle position, so the
             # crossing strand's 6 mm axle offset is cancelled and the line pivots like a point.
             # An attach point beside the second wheel made the three D lines chiral; the effector rolled.
-            double3 xformOp:translate = (0.003, 0.3935, 2.0)
+            double3 xformOp:translate = (0.003, 0.3935, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             vector3f physics:velocity = (0, 0, 0)
@@ -1020,7 +1020,7 @@ def Xform "World"
 
             def Xform "Tip" ()
             {
-                double3 xformOp:translate = (0, 0, -0.1)
+                double3 xformOp:translate = (0, 0, -0.25)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
         }

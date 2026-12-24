@@ -22,7 +22,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             double3 xformOp:rotateXYZ = (0, 0, 0)
-            double3 xformOp:translate = (-2.22757800, 1.91098700, 2.15796000)
+            double3 xformOp:translate = (-2.22757800, 1.91098700, 2.30796)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -40,7 +40,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.037
             double height = 0.006
-            double3 xformOp:translate = (-2.42757800, 1.95998700, 2.15796000)
+            double3 xformOp:translate = (-2.42757800, 1.95998700, 2.30796)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (-1, 0, 0)
         }
@@ -51,7 +51,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (-0.15000000, 0.23650000, 0.02250000)
+            double3 xformOp:translate = (-0.15000000, 0.23650000, 0.1725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -67,7 +67,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.21124300, 1.99312800, 2.17073500)
+            double3 xformOp:translate = (2.21124300, 1.99312800, 2.320735)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -85,7 +85,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.037
             double height = 0.006
-            double3 xformOp:translate = (2.41124300, 1.94412800, 2.17073500)
+            double3 xformOp:translate = (2.41124300, 1.94412800, 2.320735)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (1, 0, 0)
         }
@@ -97,7 +97,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (0.15000000, 0.23650000, 0.02250000)
+            double3 xformOp:translate = (0.15000000, 0.23650000, 0.1725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -113,7 +113,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.20863000, -1.92723700, 2.14928500)
+            double3 xformOp:translate = (2.20863000, -1.92723700, 2.299285)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -131,7 +131,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.037
             double height = 0.006
-            double3 xformOp:translate = (2.40863000, -1.97623700, 2.14928500)
+            double3 xformOp:translate = (2.40863000, -1.97623700, 2.299285)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (1, 0, 0)
         }
@@ -142,7 +142,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (0.15000000, -0.23650000, 0.02250000)
+            double3 xformOp:translate = (0.15000000, -0.23650000, 0.1725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -158,7 +158,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.23343700, -2.01441500, 2.15860300)
+            double3 xformOp:translate = (-2.23343700, -2.01441500, 2.308603)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -176,7 +176,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.037
             double height = 0.006
-            double3 xformOp:translate = (-2.43343700, -1.96541500, 2.15860300)
+            double3 xformOp:translate = (-2.43343700, -1.96541500, 2.308603)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (-1, 0, 0)
         }
@@ -188,7 +188,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (-0.15000000, -0.23650000, 0.02250000)
+            double3 xformOp:translate = (-0.15000000, -0.23650000, 0.1725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -204,7 +204,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.09885600, 1.56086400, -0.92517400)
+            double3 xformOp:translate = (-2.09885600, 1.56086400, -0.775174)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -222,7 +222,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.033
             double height = 0.006
-            double3 xformOp:translate = (-2.29885600, 1.60986400, -0.92517400)
+            double3 xformOp:translate = (-2.29885600, 1.60986400, -0.775174)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (-1, 0, 0)
         }
@@ -233,7 +233,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (-0.20000000, 0.15000000, 0.57500000)
+            double3 xformOp:translate = (-0.20000000, 0.15000000, 0.725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -249,7 +249,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.11532700, 1.66412600, -0.84810200)
+            double3 xformOp:translate = (2.11532700, 1.66412600, -0.698102)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -267,7 +267,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.033
             double height = 0.006
-            double3 xformOp:translate = (2.31532700, 1.61512600, -0.84810200)
+            double3 xformOp:translate = (2.31532700, 1.61512600, -0.698102)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (1, 0, 0)
         }
@@ -279,7 +279,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (0.20000000, 0.15000000, 0.57500000)
+            double3 xformOp:translate = (0.20000000, 0.15000000, 0.725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -295,7 +295,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.10863100, -1.56428100, -0.92503100)
+            double3 xformOp:translate = (2.10863100, -1.56428100, -0.775031)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -313,7 +313,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.033
             double height = 0.006
-            double3 xformOp:translate = (2.30863100, -1.61328100, -0.92503100)
+            double3 xformOp:translate = (2.30863100, -1.61328100, -0.775031)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (1, 0, 0)
         }
@@ -324,7 +324,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (0.20000000, -0.15000000, 0.57500000)
+            double3 xformOp:translate = (0.20000000, -0.15000000, 0.725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -340,7 +340,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.049
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.18598500, -1.66336300, -0.84676800)
+            double3 xformOp:translate = (-2.18598500, -1.66336300, -0.696768)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1.0
             float3 physics:angularVelocity = (0, 0, 0)
@@ -358,7 +358,7 @@ def Xform "World"
             token[] ecs:tags = ["SwivelPulley"]
             double radius = 0.033
             double height = 0.006
-            double3 xformOp:translate = (-2.38598500, -1.61436300, -0.84676800)
+            double3 xformOp:translate = (-2.38598500, -1.61436300, -0.696768)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             custom vector3d swivel:axis = (-1, 0, 0)
         }
@@ -370,7 +370,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.01
-            double3 xformOp:translate = (-0.20000000, -0.15000000, 0.57500000)
+            double3 xformOp:translate = (-0.20000000, -0.15000000, 0.725)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0
             vector3f physics:velocity = (0.0, 0.0, 0.0)
@@ -381,7 +381,7 @@ def Xform "World"
         def Circle "Reflector" {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.025
-            double3 xformOp:translate = (0.00683161, -0.19803316, 0.02250000)
+            double3 xformOp:translate = (0.00683161, -0.19803316, 0.1725)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0
         }
@@ -389,7 +389,7 @@ def Xform "World"
         def Circle "Payload" {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.02
-            double3 xformOp:translate = (0, 0, 0)
+            double3 xformOp:translate = (0, 0, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 13.9
             matrix3d physics:inertiaTensor = ((1,0,0),(0,1,0),(0,0,1))
@@ -412,7 +412,7 @@ def Xform "World"
 
             def Xform "Tip" ()
             {
-                double3 xformOp:translate = (0.0, 0.0, 0.0)
+                double3 xformOp:translate = (0.0, 0.0, -0.15)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
         }

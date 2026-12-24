@@ -67,6 +67,7 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
   const homeAttach = axes.map(axis => world.getComponent(named.get('Attach' + axis), PositionComponent).pos.clone());
   const holds = [];
   let holdStart = 0;
+  const homePayload = world.getComponent(named.get('Payload'), PositionComponent).pos.clone();
   const homeMarker = world.getComponent(named.get('Reflector'), PositionComponent).pos.clone();
   let nominalSquared = 0;
   let constantForceSquared = 0;
@@ -74,11 +75,12 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
     const row = rows[sample];
     if (!row || Math.round(row.time / dt) !== tick) return;
     const { x, y, z } = world.getComponent(named.get('Reflector'), PositionComponent).pos;
+    const marker = row.marker.map((v, k) => v + [homePayload.x, homePayload.y, homePayload.z][k]);
     const nominal = row.target.map((v, k) => v + [homeMarker.x, homeMarker.y, homeMarker.z][k]);
-    const distance = Math.hypot(x - row.marker[0], y - row.marker[1], z - row.marker[2]);
+    const distance = Math.hypot(x - marker[0], y - marker[1], z - marker[2]);
     maxDistance = Math.max(distance, maxDistance);
     positionSquared += distance ** 2;
-    nominalSquared += nominal.reduce((sum, v, k) => sum + (v - row.marker[k]) ** 2, 0);
+    nominalSquared += nominal.reduce((sum, v, k) => sum + (v - marker[k]) ** 2, 0);
     if (sample > 0) {
       joints.forEach((joint, i) => {
         forceSquared += (joint.constraintForceMagnitude - row.force[i]) ** 2;
@@ -125,7 +127,7 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
       hold.trackerSquared += distance ** 2;
       [x, y, z].forEach((v, k) => {
         hold.simulatedMinusNominal[k] += v - nominal[k];
-        hold.measuredMinusNominal[k] += row.marker[k] - nominal[k];
+        hold.measuredMinusNominal[k] += marker[k] - nominal[k];
       });
     }
     sample++;

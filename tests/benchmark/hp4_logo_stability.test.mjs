@@ -40,7 +40,7 @@ for (const [name, createBackend, steps] of [
       const where = `${name}, logo step ${step + 1}`;
       assert([p.x, p.y, p.z, q.x, q.y, q.z, q.w, speed, omega].every(Number.isFinite), `${where}: non-finite body state`);
       assert(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, `${where}: left logo workspace`);
-      assert(Math.abs(p.z - .0903) < .005, `${where}: left print plane: z=${p.z} m`);
+      assert(Math.abs(p.z - .2403) < .005, `${where}: left print plane: z=${p.z} m`);
       assert(speed < .5, `${where}: speed=${speed} m/s`);
       // Smaller steps remove numerical damping: the converged opening-move
       // transient reaches ~0.12 rad/s at four substeps (~0.20 at sixteen),

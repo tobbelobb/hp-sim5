@@ -716,8 +716,9 @@ test('COPacabana swivel pulleys start on the home exit tangents and follow the p
     paths.forEach(path => {
       const axis = world.getComponent(path.jointEntities[1], SceneEntityInfoComponent).name[5];
       const [x, y, z] = home[axis];
+      // copacabana.usda is lifted 150 mm above the bed relative to PlaneA P0.
       assert.ok(world.getComponent(path.jointEntities[1], CableJointComponent).attachmentPointA_world
-        .distanceTo({ x, y, z }) < 1e-7, axis);
+        .distanceTo({ x, y, z: z + .15 }) < 1e-7, axis);
     });
     check(1e-9);
     for (let step = 0; step < 300; step++) world.update(dt);

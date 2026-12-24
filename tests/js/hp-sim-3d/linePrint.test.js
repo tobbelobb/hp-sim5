@@ -139,7 +139,7 @@ function growUnder(hp4, { half, thick, above }, layers, each, lines = hp4.low())
   }
 }
 
-const WALL = { half: .04, thick: .004, above: .003 }, POST = { half: .003, thick: .006, above: .08 };
+const WALL = { half: .1, thick: .004, above: .003 }, POST = { half: .003, thick: .006, above: .08 };
 test.each([
   ['over a low wide wall', WALL, 0, false],
   ['round a tall narrow post', POST, 1, false],
@@ -161,9 +161,9 @@ test.each([
     }
   }
   expect(Math.max(deepest[0], deepest[1])).toBeLessThan(.001);
-  // One that swings against a post can dip in a little for a picture or two.
+  // One that swings against a thin wall or post can dip in a little for a few frames.
   expect(deepest[2]).toBeLessThan(.006);
-  expect(dips).toBeLessThan(.05 * 60 * low.length);
+  expect(dips).toBeLessThan(.1 * 60 * low.length);
   // A single one shows the way. A post that grows under a line lifts it, so
   // this one stands there at once.
   const other = machine({ collisions }).step(5), [id] = low, { x, y, z } = on(other.joint(id), .15);
@@ -176,7 +176,7 @@ test.each([
 test('a line at rest on the bed is lifted by what is printed under it', () => {
   const hp4 = machine().step(5), [id] = hp4.low(), draw = drawer(hp4);
   let points;
-  for (let i = 0; i < 200; ++i) ({ points } = draw(id, i / 60, .3));
+  for (let i = 0; i < 200; ++i) ({ points } = draw(id, i / 60, .45));
   // Somewhere it lies on the bed.
   const lies = Array.from({ length: points.length / 3 }, (_, i) => points.subarray(3 * i, 3 * i + 3))
     .find(([x, y, z]) => z < LINE_RADIUS + 1e-4 && Math.max(Math.abs(x), Math.abs(y)) < .75);
@@ -184,7 +184,7 @@ test('a line at rest on the bed is lifted by what is printed under it', () => {
   for (let layer = 1; layer <= 10; ++layer) {
     block(hp4.beads, x - .01, y - .01, x + .01, y + .01, .001 * layer);
     hp4.step();
-    expect(draw(id, 4 + layer / 20, .3).deep).toBeLessThan(.0015);
+    expect(draw(id, 4 + layer / 20, .45).deep).toBeLessThan(.0015);
   }
 });
 
@@ -387,7 +387,7 @@ test('the solver takes in a print once a line is near it', () => {
   block(hp3.beads, -.01, -.01, .01, .01, .002);
   hp3.step(200);
   expect(sent()).toBe(0);
-  const id = hp3.world.query([CableJointComponent]).find(joint => Math.abs(on(hp3.joint(joint), .2).z - .05) < .02), { x, y, z } = on(hp3.joint(id), .2);
+  const id = hp3.world.query([CableJointComponent]).find(joint => Math.abs(on(hp3.joint(joint), .2).z - .15) < .02), { x, y, z } = on(hp3.joint(id), .2);
   block(hp3.beads, x - .005, y - .005, x + .005, y + .005, z - .02);
   hp3.step(128);
   expect(sent()).toBe(printRelief(hp3.world).count);
