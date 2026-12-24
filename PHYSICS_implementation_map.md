@@ -389,11 +389,11 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
   - The inertial term follows the rim's acceleration averaged over 10 ms (`RIM_AVERAGING`). A reaction from the last two steps alone amplified the solver's noise by I/(r·dt)².
   - HP5r (T1, `hp5_sheave_friction`). The effector settles at rest at z = 0.087 m, then rises; three rise lengths vary where the hold and the descent start.
     - Rise: 36–46 mm/s at 4 substeps, 15 mm/s at one.
-    - Descent: 145–165 mm/s at 4 substeps, 33–35 mm/s at one.
-    - Averaged over the last 0.1–0.2 s, every lossy wheel drops 0.97–1.03 Δ while travelling, at both substep counts and in every variant. At 4 substeps every single step does.
-    - At one substep the drops can alternate about Δ, by up to 0.17 Δ in one step, with the mean within 0.1 %. Accepted: Autocal accuracy with this friction is unaffected, and two substeps remove it. [Measurements](research/output/session-2026-12-22-worn-wheel-chatter/report.md)
+    - Descent: 144–162 mm/s at 4 substeps, 31–35 mm/s at one.
+    - Averaged over the last 0.1–0.2 s, every lossy wheel drops 0.999–1.001 Δ while travelling, at both substep counts and in every variant. Every single step is within 0.013 Δ of Δ at 4 substeps and 0.005 Δ at one. The test checks 1 % and 3 %.
+    - The test sets all five torques in one frame. Sent one per step, they left four spools holding position as open-loop steppers for 1–4 steps, and at one substep the drops then alternated about Δ by up to 0.17 Δ in one step. That start decided the mean too: 0.960–0.972 Δ in the 1300-step rise, depending on the stepper model and the parity of the settle's length. Whether other starts make the engine chatter at one substep was not checked. [Measurements](research/output/session-2026-12-22-worn-wheel-chatter/report.md)
     - At 4 substeps the held effector moves under 1e-11 m and every wheel holds inside its band.
-  - Open: at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.06–0.76 mm in 0.5 s (0.76, 0.27 and 0.06 mm for rises of 1300, 1500 and 1700 steps). A test keeps it below 1 mm.
+  - Open: at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.06–0.75 mm in 0.5 s (0.75, 0.24 and 0.06 mm for rises of 1300, 1500 and 1700 steps). A test keeps it below 1 mm.
   - Cost on HP5r with every wheel worn, per update (native, no PGO, T1 phases, rise 1500): 295–316 µs at one substep and 0.95–1.01 ms at 4. The on-step convergence added under 10 µs at one substep and nothing measurable at 4.
   - Only `hp4_worn_bearings.usda` authors it (25 wheels).
   - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.
