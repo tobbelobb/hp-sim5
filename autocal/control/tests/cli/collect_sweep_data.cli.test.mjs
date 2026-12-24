@@ -22,7 +22,8 @@ import {
   selectRepresentativeConfigs,
   validateSweepConfig,
 } from '../../behaviors/sweep_data_collection.mjs';
-import { parseBridgeArgs } from '../../cli/collect_sweep_data.mjs';
+import { parseBridgeArgs, simulatorMotorSettings } from '../../cli/collect_sweep_data.mjs';
+import { COLLECTION_SERVO_SPEEDUP } from '../../../../hp-sim-3d/app/servo-tracking.js';
 
 describe('collect_sweep_data CLI helpers', () => {
   test('retired return feed cannot silently select a faster default', () => {
@@ -34,6 +35,15 @@ describe('collect_sweep_data CLI helpers', () => {
   test('open-loop motors are opt-in', () => {
     expect(parseBridgeArgs([]).openLoopMotors).toBe(false);
     expect(parseBridgeArgs(['--sim', '--open-loop-motors']).openLoopMotors).toBe(true);
+  });
+
+  test('simulated servos are the ODrive unless --servo-speedup asks otherwise', () => {
+    expect(simulatorMotorSettings(parseBridgeArgs(['--sim'])))
+      .toEqual({ closedLoopMotorsEnabled: true, closedLoopServoSpeedup: COLLECTION_SERVO_SPEEDUP });
+    expect(simulatorMotorSettings(parseBridgeArgs(['--sim', '--servo-speedup', 'perfect'])).closedLoopServoSpeedup)
+      .toBe('perfect');
+    expect(simulatorMotorSettings(parseBridgeArgs(['--sim', '--servo-speedup', '100'])).closedLoopServoSpeedup).toBe(100);
+    expect(() => parseBridgeArgs(['--servo-speedup', '0.5'])).toThrow(RangeError);
   });
 
   test('compliance probe placement defaults to subsweep and validates sweep-end', () => {

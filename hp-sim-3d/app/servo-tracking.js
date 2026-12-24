@@ -24,11 +24,28 @@ export function sliderFromServoSpeedup(speedup) {
     : Math.min(SERVO_TRACKING_SLIDER.max - SERVO_TRACKING_SLIDER.step, Math.log10(speedup));
 }
 
+// Accepts a number s ≥ 1 (or its decimal string), `odrive` (s = 1) or `perfect`.
 export function normalizeServoSpeedup(speedup) {
   if (speedup === 'perfect' || speedup === null || speedup === Infinity) return Infinity;
-  const s = Number(speedup);
-  if (!Number.isFinite(s) || s < 1) throw new RangeError('closedLoopServoSpeedup must be at least 1, or perfect');
+  if (speedup === 'odrive') return 1;
+  const s = typeof speedup === 'string' && speedup.trim() !== '' ? Number(speedup) : speedup;
+  if (typeof s !== 'number' || !Number.isFinite(s) || s < 1) {
+    throw new RangeError('closedLoopServoSpeedup must be at least 1, odrive or perfect');
+  }
   return s;
+}
+
+// Every collection world runs the scenes' ODrive drives as configured: Autocal's
+// headless simulator (scripts/autocal_headless.mjs), the native collector's
+// physics worker (scripts/research_physics.mjs) and browser collections
+// (collect_sweep_data.mjs sends it in its simulation settings). Each takes an
+// explicit override: `--servo-speedup` on autocal.py and collect_sweep_data.mjs,
+// `servo_speedup` in the research runtime's configure_session and start_autocal.
+// The app's own Settings default stays perfect.
+export const COLLECTION_SERVO_SPEEDUP = 1;
+
+export function collectionServoSpeedup(requested = undefined) {
+  return requested === undefined || requested === null ? COLLECTION_SERVO_SPEEDUP : normalizeServoSpeedup(requested);
 }
 
 export function setClosedLoopServoSpeedup(world, speedup) {

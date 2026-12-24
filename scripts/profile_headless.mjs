@@ -86,8 +86,10 @@ export function loadWorkload(source, events = false, { lineLayeringEnabled = tru
     if (payload?.type === 'command' || Array.isArray(payload?.commands)) {
       const commands = payload.type === 'command' ? [payload.command] : payload.commands;
       boundaries.push({ step: event.step, commands });
-    } else if (event.type === 'service_settings' && event.closedLoopServoSpeedup !== undefined) {
-      boundaries.push({ step: event.step, servoSpeedup: event.closedLoopServoSpeedup });
+    } else if (event.type === 'service_settings') {
+      // The motors a world started with (autocal_headless.mjs, the native collector's NativeSession).
+      boundaries.push({ step: event.step, servoSpeedup: event.closedLoopServoSpeedup,
+        closedLoop: typeof event.closedLoopMotorsEnabled === 'boolean' ? event.closedLoopMotorsEnabled : undefined });
     } else if (payload?.type === 'simulation_settings') {
       const { lineLayeringEnabled: layering, closedLoopMotorsEnabled, physicsSubsteps, closedLoopServoSpeedup } = payload;
       if (closedLoopServoSpeedup !== undefined) boundaries.push({ step: event.step, servoSpeedup: closedLoopServoSpeedup });
@@ -200,7 +202,7 @@ async function main() {
   const nativeArtifact = native?.artifact ?? null;
   const wasmBytes = args.solver === 'wasm' ? fs.readFileSync(path.join(root, 'public/wasm/cable_solver.wasm')) : null;
   const wasmModule = wasmBytes ? await WebAssembly.compile(wasmBytes) : null;
-  const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup'] === 'perfect' ? 'perfect' : Number(args['servo-speedup'])),
+  const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup']),
     profiling: { enabled: args.systems, logEverySteps: 0, slowStepMs: Infinity } };
   // Only artifacts from before the unified solver read this; see legacy_solver_iterations.mjs.
   const legacySolverIterations = parseLegacySolverIterations(args['legacy-solver-iterations']);

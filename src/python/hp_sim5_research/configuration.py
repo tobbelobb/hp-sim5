@@ -32,6 +32,15 @@ def validate_spools(layering, radii, buildup, axis_count=4):
         raise ValueError('Nonzero or fitted buildup requires layering')
 
 
+def servo_speedup(value):
+    """Closed-loop servo tracking: 'odrive', 'perfect' or a speed-up s >= 1 (hp-sim-3d/app/servo-tracking.js)."""
+    if value in ('odrive', 'perfect'):
+        return value
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 1:
+        raise ValueError("servo_speedup must be 'odrive', 'perfect' or a number of at least 1")
+    return value
+
+
 def firmware_path(machine):
     return str(Path(machine['rrf_config']).relative_to('RRF/run/vsd'))
 
@@ -52,14 +61,25 @@ class WorldConfiguration:
     base_radii_mm: tuple[float, ...]
     buildup_factor: float
     requested_json: str
+    # None: a collection world's default (the scenes' ODrive drives); the effective
+    # value the worker reports is in the world manifest's simulation_settings.
+    servo_speedup: str | float | None = None
+    open_loop_motors: bool = False
 
     def effective(self):
         return {k: v for k, v in asdict(self).items() if k != 'requested_json'}
 
+    def simulation_settings(self):
+        """The physics worker's starting motor settings (NativeSession)."""
+        settings = {'closedLoopMotorsEnabled': not self.open_loop_motors}
+        if self.servo_speedup is not None:
+            settings['closedLoopServoSpeedup'] = self.servo_speedup
+        return settings
+
 
 def world_configuration(root, args, *, backend):
     root = Path(root).resolve()
-    allowed = {'machine', 'base_radii_mm', 'buildup_factor'}
+    allowed = {'machine', 'base_radii_mm', 'buildup_factor', 'servo_speedup', 'open_loop_motors'}
     if not isinstance(args, dict) or set(args) - allowed:
         raise ValueError(f'World settings must be among {sorted(allowed)}')
     if 'machine' not in args:
@@ -72,6 +92,10 @@ def world_configuration(root, args, *, backend):
         raise ValueError('Research worlds require Hangprinter kinematics')
     axes = machines.anchor_axes((root / machine['rrf_config']).read_text())
     layering = machine['line_layering']
+    servo = servo_speedup(args['servo_speedup']) if 'servo_speedup' in args else None
+    open_loop = args.get('open_loop_motors', False)
+    if type(open_loop) is not bool:
+        raise ValueError('open_loop_motors must be true or false')
     radii = args.get('base_radii_mm', [30.0])
     buildup = args.get('buildup_factor', LAYERED_BUILDUP if layering else 0.)
     validate_spools(layering, radii, buildup, len(axes))
@@ -83,7 +107,7 @@ def world_configuration(root, args, *, backend):
         raise ValueError('Scene and matching RRF configuration must exist')
     return WorldConfiguration(machine['name'], machine_type, layering,
                               machine['scene'], firmware_path(machine),
-                              backend, radii, float(buildup), encode(args))
+                              backend, radii, float(buildup), encode(args), servo, open_loop)
 
 
 def prepare_world(root, directory, config):

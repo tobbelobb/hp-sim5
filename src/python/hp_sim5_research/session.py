@@ -17,7 +17,11 @@ from .recording import RerunSystem, blueprint
 
 
 class NativeSession:
-    def __init__(self, root, directory, scene=DEFAULT_SCENE, *, backend='headless-js', record=True, frozen_scene=None, layering=True):
+    # simulation_settings: closedLoopMotorsEnabled and closedLoopServoSpeedup (a number >= 1,
+    # 'odrive' or 'perfect'); omitted ones take a collection world's defaults: closed loop on
+    # the scenes' ODrive drives (hp-sim-3d/app/servo-tracking.js COLLECTION_SERVO_SPEEDUP).
+    def __init__(self, root, directory, scene=DEFAULT_SCENE, *, backend='headless-js', record=True, frozen_scene=None, layering=True,
+                 simulation_settings=None):
         if backend != 'headless-js':
             raise ValueError('Only the native Rust physics backend is available')
         self.backend = backend
@@ -31,6 +35,7 @@ class NativeSession:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.layering = layering
+        self.requested_simulation_settings = dict(simulation_settings or {})
         if frozen_scene is None:
             frozen_scene = repo_path(self.root, scene).read_text()
         self.frozen_scene = frozen_scene
@@ -59,13 +64,15 @@ class NativeSession:
         self.recorder = None
         try:
             self._start_physics()
+            self.trace_service_settings()
             self.start_recording(self.directory / 'recording.rrd')
         except Exception:
             self.close()
             raise
 
     def _start_physics(self):
-        self.js_physics = JSPhysics(self.root, self.directory, self.scene_path, layering=self.layering, dt=self.dt)
+        self.js_physics = JSPhysics(self.root, self.directory, self.scene_path, layering=self.layering, dt=self.dt,
+                                    simulation_settings=self.requested_simulation_settings)
         state = self.js_physics.request(dt=self.dt)
         self.dt = state['dt_s']
         if not math.isclose(self.dt, .002, abs_tol=1e-12):
@@ -76,6 +83,12 @@ class NativeSession:
         self.remote.set_queue_length(state.get('queue_length', 0))
         if len(self.remote.axis_to_entity) < 4 or set(self.remote.axis_to_entity) - set('ABCDIJKLO'):
             raise ValueError('Collection requires Hangprinter spool axes')
+
+    def trace_service_settings(self):
+        # Each world's starting motor settings, which no bridge payload states, so that
+        # replays (scripts/replay_collection.py) run the same motors.
+        settings = self.js_physics.simulation_settings
+        self.event('service_settings', **{key: settings[key] for key in ('closedLoopMotorsEnabled', 'closedLoopServoSpeedup')})
 
     def start_recording(self, path):
         if self.recording is not None:
@@ -221,6 +234,7 @@ class NativeSession:
                     ('enableLayering', 'layeringFrictionEffectiveRadius', 'layeringRenderWraps')},
                 'cable_half_widths_m': sorted({self.world.get_component(entity, mirror.CablePathComponent).cable_half_width
                                               for entity in self.world.query([mirror.CablePathComponent])}),
+                'simulation_settings': self.js_physics.simulation_settings,
                 'backend': self.backend, 'physics_engine': self.js_physics.physics_engine,
                 'physics_artifact': self.js_physics.physics_artifact,
                 'physics_wall_s': self.physics_wall_s,
@@ -255,6 +269,7 @@ class NativeSession:
             self.recording_step_offset += self.step + 1
             self.step = 0
             self.remote.clear_command_queue()
+            self.trace_service_settings()
             self.observe()
         if session is not None:
             if self.motion_session is not None:

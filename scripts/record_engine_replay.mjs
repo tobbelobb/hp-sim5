@@ -38,7 +38,7 @@ const scene = fs.readFileSync(a.scene ?? path.join(root, findMachine(a.machine).
 const backend = applyLegacySolverIterations(new NativePhysicsEngine({ addonPath: a['native-addon'] }),
   parseLegacySolverIterations(a['legacy-solver-iterations']));
 const inst = createHeadlessWorld(scene, { lineLayeringEnabled: a.layering === 'on',
-  closedLoopMotorsEnabled: a['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(a['servo-speedup'] === 'perfect' ? 'perfect' : Number(a['servo-speedup'])), cableSolverBackend: backend });
+  closedLoopMotorsEnabled: a['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(a['servo-speedup']), cableSolverBackend: backend });
 // --commands: a scheduled command list handed over at step 0. --events: a frozen autocal trace,
 // whose command and closed-loop boundaries are applied at their recorded steps (as profile_headless does).
 const workload = a.events ? loadWorkload(fs.readFileSync(a.events, 'utf8'), true) : null;

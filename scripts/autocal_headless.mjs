@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { setLineLayeringFeatureFlags } from '../hp-sim-3d/app/line-layering-flags.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
-import { normalizeServoSpeedup, reportedServoSpeedup, setClosedLoopServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
+import { closedLoopServoSpeedupOf, collectionServoSpeedup, reportedServoSpeedup, setClosedLoopServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { createExternalCommandController } from '../hp-sim-3d/app/externalCommandSocket.js';
 import { RrfHttpBridge } from '../integrations/rrf/rrfHttpBridge.js';
 import { FlightRecorder } from '../hp-sim-3d/app/flightRecorder.js';
@@ -34,11 +34,11 @@ if (solverChoice === 'wasm') {
 
 let step = 0, epoch = 0, totalSteps = 0, speed = 1, collectorTime = 0, stopped = false, failure = null;
 let lineLayeringEnabled = initialLayering === 'true', closedLoopMotorsEnabled = false, physicsSubsteps;
-// Autocal stands in for the hardware, so its closed-loop motors are the
-// scenes' ODrive servo drives as configured (servo-tracking.js speedup 1), not
-// the app's perfect tracking. HP_SIM5_SERVO_SPEEDUP (at least 1, or `perfect`)
-// or a client's simulation settings change it.
-let closedLoopServoSpeedup = normalizeServoSpeedup(process.env.HP_SIM5_SERVO_SPEEDUP || 1);
+// Autocal stands in for the hardware, so its closed-loop motors start as every
+// collection world's do (servo-tracking.js COLLECTION_SERVO_SPEEDUP: the
+// scenes' ODrive drives), not on the app's perfect tracking. The collector's
+// simulation settings (`--servo-speedup`) change it.
+let closedLoopServoSpeedup = collectionServoSpeedup();
 let world, remote, dt, bakedScene, bakedSceneFile, bakedSceneHash, physicsBackend, physicsSystem, extruderSystem, researchClock;
 const fullEventsLog = recordingMode !== 'none' || process.env.HP_SIM5_KEEP_EVENTS_LOG === '1';
 function buildWorld() {
@@ -78,8 +78,9 @@ function attachRecorder() {
   recorder.extendedReference = true;
   recorder.contextProvider = () => ({ backend: 'headless-js', physics_engine: world.getResource('physicsEngine'), physics_artifact: world.getResource('physicsArtifact'), scene, sourceText: sceneText,
     bakedSourceText: bakedScene, baked_scene_file: bakedSceneFile, baked_scene_sha256: bakedSceneHash,
-    node_version: process.version, settings: Object.fromEntries(['gravity', 'dt', 'timeScale', 'enableLayering',
-      'layeringFrictionEffectiveRadius', 'closedLoopMotorsEnabled', 'physicsSubsteps'].map(key => [key, world.getResource(key)])) });
+    node_version: process.version, settings: { ...Object.fromEntries(['gravity', 'dt', 'timeScale', 'enableLayering',
+      'layeringFrictionEffectiveRadius', 'closedLoopMotorsEnabled', 'physicsSubsteps'].map(key => [key, world.getResource(key)])),
+      closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedupOf(world)) } });
   world.setResource('flightRecorder', recorder);
   world.registerSystem(recorder);
   if (recorder.socket?.readyState === 1) recorder.update(world, 0);
@@ -116,10 +117,10 @@ function event(type, values = {}) {
   flushFirmwareCommands();
   bufferEvent({ type, epoch, step, sim_time_s: step * dt, ...values });
 }
-// Each world's servo tracking, which a client's settings may not mention,
-// so that replays (profile_headless.mjs) run the same servos.
+// Each world's starting motors, which a client's settings may not mention,
+// so that replays (profile_headless.mjs, replay_collection.py) run the same ones.
 function traceServiceSettings() {
-  event('service_settings', { closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedup) });
+  event('service_settings', { closedLoopMotorsEnabled, closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedup) });
 }
 traceServiceSettings();
 function traceFirmwareCommand(command) {
@@ -141,7 +142,9 @@ function status({ includeArtifact = true } = {}) {
     recording_error: recordingError,
     baked_scene_file: bakedSceneFile, baked_scene_sha256: bakedSceneHash,
     settings: { enableLayering: world.getResource('enableLayering') === true,
-      closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true, physicsSubsteps: world.getResource('physicsSubsteps'), timeScale: speed } };
+      closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
+      closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedupOf(world)),
+      physicsSubsteps: world.getResource('physicsSubsteps'), timeScale: speed } };
   if (includeArtifact) base.physics_artifact = world.getResource('physicsArtifact');
   return base;
 }

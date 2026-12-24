@@ -968,6 +968,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args.extend(["--physics-substeps", str(args.physics_substeps)])
     if args.open_loop_motors and "--open-loop-motors" not in collector_args:
         collector_args.append("--open-loop-motors")
+    if args.servo_speedup is not None and not _arg_has_flag(collector_args, "--servo-speedup"):
+        collector_args.extend(["--servo-speedup", args.servo_speedup])
     if args.matched_pairs and "--matched-pairs" not in collector_args:
         collector_args.append("--matched-pairs")
     if args.speedup is not None and not _arg_has_flag(collector_args, "--speedup"):

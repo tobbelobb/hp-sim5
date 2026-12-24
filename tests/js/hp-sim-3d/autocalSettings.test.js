@@ -49,6 +49,36 @@ test('autocal settings update physics resources and visible feature toggles', ()
   expect(world.getResource('closedLoopMotorsEnabled')).toBe(false);
 });
 
+test("a collection's servo setting reaches the page's world and slider without replacing the user's choice", () => {
+  const world = new World();
+  const stored = new Map();
+  const saved = globalThis.localStorage;
+  globalThis.localStorage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
+  try {
+    const slider = { value: '3.5', addEventListener() {}, setAttribute() {} };
+    const label = { textContent: '' };
+    const featureFlags = createFeatureFlagsController({ world, state: {},
+      toggles: { servoTracking: slider, servoTrackingValue: label } });
+    featureFlags.bindUi();
+    expect(world.getResource('closedLoopServoSpeedup')).toBe(Infinity);
+    const controller = createExternalCommandController({ world, featureFlags, url: 'ws://bridge', WebSocketCtor: Socket });
+    controller.connect();
+    const bridge = Socket.last;
+    bridge.open();
+    for (const [sent, applied, shown] of [[1, 1, 'ODrive'], ['perfect', Infinity, 'Perfect'], [10, 10, '10× ODrive']]) {
+      controller.handlePayload({ type: 'simulation_settings', closedLoopMotorsEnabled: true, closedLoopServoSpeedup: sent });
+      controller.handlePayload({ type: 'encoder_request', requestId: 1, axes: [] });
+      expect(world.getResource('closedLoopServoSpeedup')).toBe(applied);
+      expect(label.textContent).toBe(shown);
+      expect(bridge.samples.at(-1).simulationSettings).toMatchObject({ closedLoopServoSpeedup: sent, settingsError: null });
+    }
+    // The next page still opens on the user's own setting (perfect by default).
+    expect(stored.has('hp-sim-3d.servoTracking')).toBe(false);
+  } finally {
+    globalThis.localStorage = saved;
+  }
+});
+
 test('settings barrier waits for Rerun connection and preserves an existing recording', async () => {
   const world = new World();
   const recorder = new FlightRecorder({ world, WebSocketClass: Socket });
