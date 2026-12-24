@@ -9,11 +9,14 @@ import { registerSimulationSystems } from './simulationSystems.js';
 import { RemoteSpoolSystem } from './remoteSpoolSystem.js';
 import { setLineLayeringFeatureFlags } from './line-layering-flags.js';
 import { setClosedLoopMotorFeatureFlags } from './closed-loop-flags.js';
+import { setClosedLoopServoSpeedup } from './servo-tracking.js';
 import { setKinematicMotorMode } from './hangprinter_runtime.js';
 import { PerformanceMonitor } from './performance-monitor.js';
 
 // The same scene construction and system order used by the production app.
-export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, kinematicMotors = false, physicsSubsteps = undefined, profiling = {}, cableSolverBackend = undefined,
+// `closedLoopServoSpeedup`: see servo-tracking.js (1: the scene's servo drives,
+// Infinity, the default: perfect tracking).
+export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, closedLoopServoSpeedup = Infinity, kinematicMotors = false, physicsSubsteps = undefined, profiling = {}, cableSolverBackend = undefined,
   printContact = false, scenePrimPath, requireRrfTimestep = true, baked = false } = {}) {
   const sceneName = sceneText.match(/defaultPrim\s*=\s*"([^"]+)"/)?.[1];
   if (!sceneName && !scenePrimPath) throw new Error('Scene has no defaultPrim');
@@ -29,6 +32,7 @@ export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, clo
   applyEntityPlan(world, buildEntityPlan(checked));
   setLineLayeringFeatureFlags(world, lineLayeringEnabled);
   setClosedLoopMotorFeatureFlags(world, closedLoopMotorsEnabled);
+  setClosedLoopServoSpeedup(world, closedLoopServoSpeedup);
   if (physicsSubsteps !== undefined) setPhysicsSubsteps(world, physicsSubsteps);
   registerSimulationSystems(world, { cableSolverBackend });
   setKinematicMotorMode(world, kinematicMotors);

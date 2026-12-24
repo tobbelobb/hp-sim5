@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
     {'machine': 'hp3', 'base_radii_mm': [30, 30]}, {'machine': 'hp3', 'buildup_factor': .6},
     {'machine': 'hp3_w_line_layers', 'buildup_factor': .6}, {'machine': 'hp3_w_line_layers', 'base_radii_mm': [31]},
     {'machine': 'hp3', 'backend': 'other'}, {'machine': 'hp3', 'anchors': []},
+    {'machine': 'hp3', 'servo_speedup': .5}, {'machine': 'hp3', 'servo_speedup': 'fast'},
+    {'machine': 'hp3', 'servo_speedup': True}, {'machine': 'hp3', 'servo_speedup': float('nan')},
+    {'machine': 'hp3', 'servo_speedup': '10'}, {'machine': 'hp3', 'open_loop_motors': 1},
 ])
 def test_invalid_world_settings(args):
     with pytest.raises(ValueError):
@@ -42,6 +45,61 @@ def test_catalogued_machine_selects_scene_firmware_and_layering(nickname, machin
     config = world_configuration(ROOT, {'machine': nickname}, backend='headless-js')
     assert (config.machine_type, config.layering) == (machine_type, layering)
     assert (config.scene, config.firmware_config) == (f'public/usd_scenes/{scene}.usda', f'sys/config_{firmware}.g')
+
+
+def test_world_motors_default_to_a_collection_worlds_and_take_overrides(monkeypatch):
+    # None leaves the servo speed-up to the physics worker's collection default (the ODrive).
+    assert world_configuration(ROOT, {'machine': 'hp3'}, backend='headless-js').simulation_settings() == {
+        'closedLoopMotorsEnabled': True}
+    for servo in ('odrive', 'perfect', 1, 31.6):
+        config = world_configuration(ROOT, {'machine': 'hp3', 'servo_speedup': servo}, backend='headless-js')
+        assert config.simulation_settings() == {'closedLoopMotorsEnabled': True, 'closedLoopServoSpeedup': servo}
+        assert config.effective()['servo_speedup'] == servo
+    config = world_configuration(ROOT, {'machine': 'hp3', 'open_loop_motors': True}, backend='headless-js')
+    assert config.simulation_settings() == {'closedLoopMotorsEnabled': False}
+    from scripts import hp_sim5_mcp as mcp
+    monkeypatch.setattr(mcp, 'supervised_request', lambda operation, **args: args)
+    assert mcp.configure_session(mcp.WorldSettings(machine='hp3', servo_speedup='perfect')) == {
+        'machine': 'hp3', 'servo_speedup': 'perfect'}
+    assert mcp.configure_session(mcp.WorldSettings(servo_speedup=10, open_loop_motors=True)) == {
+        'servo_speedup': 10, 'open_loop_motors': True}
+
+
+# Starts the native physics worker, which only the slow CI lanes build.
+@pytest.mark.slow
+@pytest.mark.asyncio
+async def test_native_world_starts_on_the_collection_servos_and_traces_them(tmp_path):
+    scripts = ROOT / 'scripts/replay_collection.py'
+    spec = importlib.util.spec_from_file_location('replay_collection', scripts)
+    replay = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(replay)
+    session = NativeSession(ROOT, tmp_path / 'default', record=False)
+    try:
+        assert session.status()['simulation_settings'] == {
+            'closedLoopMotorsEnabled': True, 'closedLoopServoSpeedup': 1, 'physicsSubsteps': 1}
+        # A reset starts the next world on the same motors.
+        await session.handle({'type': 'reset'})
+        assert session.epoch == 1 and session.status()['simulation_settings']['closedLoopServoSpeedup'] == 1
+    finally:
+        session.close()
+    events = [json.loads(line) for line in (tmp_path / 'default/events.jsonl').read_text().splitlines()]
+    traced = [(event['epoch'], event['step'], event['closedLoopMotorsEnabled'], event['closedLoopServoSpeedup'])
+              for event in events if event['type'] == 'service_settings']
+    assert traced == [(0, 0, True, 1), (1, 0, True, 1)]
+    assert replay.recorded_service_settings(tmp_path / 'default/events.jsonl') == {
+        'closedLoopMotorsEnabled': True, 'closedLoopServoSpeedup': 1}
+
+    session = NativeSession(ROOT, tmp_path / 'perfect', record=False,
+                            simulation_settings={'closedLoopServoSpeedup': 'perfect'})
+    try:
+        assert session.status()['simulation_settings']['closedLoopServoSpeedup'] == 'perfect'
+    finally:
+        session.close()
+    assert replay.recorded_service_settings(tmp_path / 'perfect/events.jsonl')['closedLoopServoSpeedup'] == 'perfect'
+    # Traces from before service_settings replay the motors those worlds ran.
+    untraced = tmp_path / 'untraced.jsonl'
+    untraced.write_text(json.dumps({'type': 'observation', 'epoch': 0, 'step': 0}) + '\n')
+    assert replay.recorded_service_settings(untraced) == {'closedLoopMotorsEnabled': False, 'closedLoopServoSpeedup': 1}
 
 
 def test_mcp_defers_autocal_defaults_to_the_selected_machine(monkeypatch):

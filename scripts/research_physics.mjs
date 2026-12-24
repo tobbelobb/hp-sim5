@@ -15,11 +15,20 @@ import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_moto
 import { ExtruderComponent, estimateEffectorRotation } from '../hp-sim-3d/app/hangprinter_extruder.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
 import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
+import { closedLoopServoSpeedupOf, collectionServoSpeedup, reportedServoSpeedup, setClosedLoopServoSpeedup }
+  from '../hp-sim-3d/app/servo-tracking.js';
 
 // Keep stdout strictly a request/reply protocol, including scene-load warnings.
 console.log = console.warn = (...args) => console.error(...args);
+// The native collector's world is a collection world: closed-loop motors on
+// the scenes' ODrive drives (servo-tracking.js COLLECTION_SERVO_SPEEDUP), as
+// collect_sweep_data.mjs asks of the browser and Autocal's headless simulator.
+// argv[5], JSON, overrides closedLoopMotorsEnabled and closedLoopServoSpeedup.
+const initialSettings = JSON.parse(process.argv[5] || '{}');
 const { world, remote } = createHeadlessWorld(fs.readFileSync(process.argv[2], 'utf8'), {
   lineLayeringEnabled: process.argv[3] !== 'false',
+  closedLoopMotorsEnabled: initialSettings.closedLoopMotorsEnabled ?? true,
+  closedLoopServoSpeedup: collectionServoSpeedup(initialSettings.closedLoopServoSpeedup),
   scenePrimPath: process.argv[4] || undefined, requireRrfTimestep: false,
 });
 world.systems.find(system => system.constructor.name === 'ExtruderSystem')?.update(world, 0);
@@ -74,6 +83,9 @@ function state() {
     cable_half_widths: [...new Set(world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent).cableHalfWidth))].sort((a,b)=>a-b),
     layering_flags: Object.fromEntries(['enableLayering','layeringFrictionEffectiveRadius','layeringRenderWraps'].map(key => [key, world.getResource(key)])),
     scene_generation: world.getResource('sceneGeneration') ?? null,
+    simulation_settings: { closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
+      closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedupOf(world)),
+      physicsSubsteps: world.getResource('physicsSubsteps') ?? 1 },
     components: fields.map(([type, read]) => [type.name, world.query([type]).map(id => [id, read(world.getComponent(id, type))])])};
 }
 for await (const line of readline.createInterface({input: process.stdin})) {
@@ -87,6 +99,9 @@ for await (const line of readline.createInterface({input: process.stdin})) {
       throw new Error('Worker advances are bounded to 50 fixed steps');
     }
     if (request.settings?.physicsSubsteps !== undefined) setPhysicsSubsteps(world, request.settings.physicsSubsteps);
+    if (request.settings?.closedLoopServoSpeedup !== undefined) {
+      setClosedLoopServoSpeedup(world, request.settings.closedLoopServoSpeedup);
+    }
     if (typeof request.settings?.closedLoopMotorsEnabled === 'boolean') {
       setClosedLoopMotorFeatureFlags(world, request.settings.closedLoopMotorsEnabled);
     }

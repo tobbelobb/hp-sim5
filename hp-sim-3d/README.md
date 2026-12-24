@@ -262,6 +262,25 @@ Remote `simulation_settings` messages accept `physicsSubsteps` (1–16), and
 encoder replies acknowledge the effective count. Programmatic world creation
 accepts `createHeadlessWorld(source, { physicsSubsteps: 1 })`.
 
+**Servo Tracking** sets how closely closed-loop motors follow their targets:
+the scene's ODrive drives, an ODrive sped up 1.8× to 1800×, or **Perfect**, the
+app's default. Collections use the ODrive instead. Autocal's headless
+simulator, the native collector and browser collections all start on it
+(`COLLECTION_SERVO_SPEEDUP` in [servo-tracking.js](app/servo-tracking.js)). Each
+takes `odrive`, `perfect` or a speed-up s ≥ 1:
+
+| Collection path | Option |
+|---|---|
+| `autocal.py --sim` or `--headless-sim` | `--servo-speedup S` |
+| `collect_sweep_data.mjs --sim` | `--servo-speedup S` |
+| Research runtime `start_autocal` | `collection: {"servo_speedup": S}` |
+| Research runtime native world | `configure_session` `servo_speedup`; `open_loop_motors: true` selects open-loop steppers |
+
+A browser collection sends its choice in `simulation_settings`
+(`closedLoopServoSpeedup`, a number or `"perfect"`), and the encoder reply
+acknowledges it. The page applies it without changing the slider setting that
+is saved for the next visit.
+
 To record a browser print, run
 `.venv/bin/python scripts/hangprinter_flight_recorder.py`, open its printed viewer
 URL, then switch on **Settings → Rerun Recorder** before starting the print. This records

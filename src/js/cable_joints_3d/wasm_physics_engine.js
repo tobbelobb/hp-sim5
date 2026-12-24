@@ -14,7 +14,7 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
   physicsEngine = 'rust-wasm';
   constructor(module) {
     const exports = new WebAssembly.Instance(module, {}).exports;
-    if (exports.abi_version() !== 7) throw new Error('Unsupported Rust physics Wasm ABI (expected 7)');
+    if (exports.abi_version() !== 8) throw new Error('Unsupported Rust physics Wasm ABI (expected 8)');
     let handle = 0, buffer;
     super({
       create(bodies, paths, count) {

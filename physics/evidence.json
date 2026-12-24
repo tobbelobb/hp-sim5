@@ -330,6 +330,12 @@
       "kind": "solver regression and datasheet comparison",
       "path": "src/wasm/cable_solver/tests/stepper_speed.rs",
       "scope": "Pull-out torque of the windings model against classical theory and the SY57STH56-2804A datasheet curve (30 V AC, half step), steady and on a free rotor; iron losses against Sato's measured field iron loss (Power Transmission Engineering, April 2009); the deadbeat chopper against switching fast-decay, TMC5160 spreadCycle, mixed- and slow-decay choppers; step loss lifting a load above and below the pull-out speed, and mid-band loss of synchronism below the steady pull-out torque. Above 10 rev/s the model keeps more torque than the datasheet (A26)."
+    },
+    {
+      "id": "servo-drive",
+      "kind": "solver regression and app setting tests",
+      "path": "src/wasm/cable_solver/tests/servo_drive.rs",
+      "scope": "Closed-loop servo drive with HP4's ODrive parameters (tobbelobb/hangprinter firmware/ODrive): position-loop lag of a moving target without feedforward, velocity limit, current-limited torque falling to zero at the bus voltage's no-load speed, current-loop lag, tracking improving with the speedup and exact when perfect; the Servo Tracking setting in tests/js/hp-sim-3d/servoTracking.test.js. Not checked against a measured ODrive."
     }
   ],
   "metrics": [

@@ -89,6 +89,17 @@ test('simulator configuration is acknowledged before collection proceeds', async
   await expect(sendHpSimSettings(bridge, settings)).rejects.toThrow('did not apply');
 });
 
+test('a collection does not proceed on servos it did not ask for', async () => {
+  const settings = { closedLoopMotorsEnabled: true, closedLoopServoSpeedup: 'perfect' };
+  const bridge = { broadcast: jest.fn(), sendEncoderRequest: jest.fn(async () => ({ simulationSettings: settings })) };
+  await expect(sendHpSimSettings(bridge, settings)).resolves.toEqual(settings);
+  bridge.sendEncoderRequest.mockResolvedValue({ simulationSettings: { ...settings, closedLoopServoSpeedup: 1 } });
+  await expect(sendHpSimSettings(bridge, settings)).rejects.toThrow('closedLoopServoSpeedup=perfect');
+  // A simulator page from before Servo Tracking ignores the setting.
+  bridge.sendEncoderRequest.mockResolvedValue({ simulationSettings: { closedLoopMotorsEnabled: true } });
+  await expect(sendHpSimSettings(bridge, settings)).rejects.toThrow('reload the simulator page');
+});
+
  test('rejects an unacknowledged physics substep count', async () => {
   const bridge = { broadcast: jest.fn(), sendEncoderRequest: jest.fn(async () => ({
     simulationSettings: { physicsSubsteps: 1 },
