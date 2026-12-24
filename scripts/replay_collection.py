@@ -62,11 +62,14 @@ async def replay(args):
                 if payload.get('type') == 'simulation_settings':
                     if payload.get('lineLayeringEnabled', layering) != layering:
                         raise ValueError('Trace layering change requires a separate replay')
-                    settings = {key: payload[key] for key in ('closedLoopMotorsEnabled', 'physicsSubsteps')
-                                if key in payload}
+                    settings = {key: payload[key] for key in ('closedLoopMotorsEnabled', 'physicsSubsteps',
+                                                              'closedLoopServoSpeedup') if key in payload}
                     if settings:
                         session.js_physics.request(settings=settings)
                 await session.handle(payload)
+            elif event['type'] == 'service_settings' and 'closedLoopServoSpeedup' in event:
+                # The servo tracking the headless service started with.
+                session.js_physics.request(settings={'closedLoopServoSpeedup': event['closedLoopServoSpeedup']})
             elif event['type'] == 'encoder_response' and event['axes']:
                 angles = session.encoder_angles(event['axes'])
                 error = max(abs(first - second) for first, second in zip(angles, event['angles_deg']))

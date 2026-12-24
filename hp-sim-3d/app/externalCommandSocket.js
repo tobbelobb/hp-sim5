@@ -325,7 +325,7 @@ export function createExternalCommandController({
         else setPhysicsSubsteps(world, payload.physicsSubsteps);
       }
       if (payload.closedLoopServoSpeedup !== undefined) {
-        if (featureFlags) featureFlags.setServoTrackingState(payload.closedLoopServoSpeedup);
+        if (featureFlags?.setServoTrackingState) featureFlags.setServoTrackingState(payload.closedLoopServoSpeedup);
         else setClosedLoopServoSpeedup(world, payload.closedLoopServoSpeedup);
       }
     } catch (error) {

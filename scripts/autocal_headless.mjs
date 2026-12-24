@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { setLineLayeringFeatureFlags } from '../hp-sim-3d/app/line-layering-flags.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
+import { normalizeServoSpeedup, reportedServoSpeedup, setClosedLoopServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { createExternalCommandController } from '../hp-sim-3d/app/externalCommandSocket.js';
 import { RrfHttpBridge } from '../integrations/rrf/rrfHttpBridge.js';
 import { FlightRecorder } from '../hp-sim-3d/app/flightRecorder.js';
@@ -33,12 +34,17 @@ if (solverChoice === 'wasm') {
 
 let step = 0, epoch = 0, totalSteps = 0, speed = 1, collectorTime = 0, stopped = false, failure = null;
 let lineLayeringEnabled = initialLayering === 'true', closedLoopMotorsEnabled = false, physicsSubsteps;
+// Autocal stands in for the hardware, so its closed-loop motors are the
+// scenes' ODrive servo drives as configured (servo-tracking.js speedup 1), not
+// the app's perfect tracking. HP_SIM5_SERVO_SPEEDUP (at least 1, or `perfect`)
+// or a client's simulation settings change it.
+let closedLoopServoSpeedup = normalizeServoSpeedup(process.env.HP_SIM5_SERVO_SPEEDUP || 1);
 let world, remote, dt, bakedScene, bakedSceneFile, bakedSceneHash, physicsBackend, physicsSystem, extruderSystem, researchClock;
 const fullEventsLog = recordingMode !== 'none' || process.env.HP_SIM5_KEEP_EVENTS_LOG === '1';
 function buildWorld() {
   const cableSolverBackend = wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined;
   ({ world, remote, dt, bakedScene } = createHeadlessWorld(sceneText, {
-    lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, cableSolverBackend,
+    lineLayeringEnabled, closedLoopMotorsEnabled, closedLoopServoSpeedup, physicsSubsteps, cableSolverBackend,
   }));
   remote.recordHistory = false;
   physicsBackend = world.getResource('cableSolverBackend');
@@ -110,6 +116,12 @@ function event(type, values = {}) {
   flushFirmwareCommands();
   bufferEvent({ type, epoch, step, sim_time_s: step * dt, ...values });
 }
+// Each world's servo tracking, which a client's settings may not mention,
+// so that replays (profile_headless.mjs) run the same servos.
+function traceServiceSettings() {
+  event('service_settings', { closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedup) });
+}
+traceServiceSettings();
 function traceFirmwareCommand(command) {
   // The replay tools accept both individual commands and FIFO command arrays.
   // Group only firmware commands arriving at the same clock boundary.
@@ -251,6 +263,7 @@ function attachController() {
         closedLoopMotorsEnabled = enabled;
         setClosedLoopMotorFeatureFlags(world, enabled);
       },
+      setServoTrackingState(speedup) { closedLoopServoSpeedup = setClosedLoopServoSpeedup(world, speedup); },
     },
     commands: {
       getRemoteSystem: () => remote,
@@ -259,6 +272,7 @@ function attachController() {
         // The new world counts motor and encoder angles from zero, as the browser's does.
         rrfBridge.resetSimulationReference();
         epoch++; step = 0; buildWorld();
+        traceServiceSettings();
         attachRecorder();
         attachController();
       },
