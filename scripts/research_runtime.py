@@ -117,7 +117,6 @@ class Runtime:
             metadata['geometry'] = {key: candidate_state[key] for key in ('layering_flags', 'cable_half_widths_m')}
             # The motors this world runs, as its physics worker applied them.
             metadata['simulation_settings'] = candidate_state['simulation_settings']
-            metadata['effective_settings']['servo_speedup'] = candidate_state['simulation_settings']['closedLoopServoSpeedup']
             async with self.browser_lock:
                 await self.close_session()
                 retired = True

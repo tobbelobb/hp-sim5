@@ -65,6 +65,8 @@ def test_world_motors_default_to_a_collection_worlds_and_take_overrides(monkeypa
         'servo_speedup': 10, 'open_loop_motors': True}
 
 
+# Starts the native physics worker, which only the slow CI lanes build.
+@pytest.mark.slow
 @pytest.mark.asyncio
 async def test_native_world_starts_on_the_collection_servos_and_traces_them(tmp_path):
     scripts = ROOT / 'scripts/replay_collection.py'
