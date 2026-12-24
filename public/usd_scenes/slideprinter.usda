@@ -22,7 +22,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.030010606910511, -0.197735589798253, 0.000000000000000)
+            double3 xformOp:translate = (0.030010606910511, -0.197735589798253, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             # Mass should really be 0.11111 to match a 5e-5 rotational inertia with a radius of 0.03...
             float physics:mass = 0.027
@@ -64,7 +64,7 @@ def Xform "World"
         def Xform "AnchorA" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (0.0, -2.1, 0.0)
+            double3 xformOp:translate = (0.0, -2.1, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -78,7 +78,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.156238740542330, 0.124857742866617, 0.000000000000000)
+            double3 xformOp:translate = (0.156238740542330, 0.124857742866617, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0.027
             float3 physics:angularVelocity = (0, 0, 0)
@@ -118,7 +118,7 @@ def Xform "World"
         def Xform "AnchorB" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (1.818653347947321, 1.05, 0.0)
+            double3 xformOp:translate = (1.818653347947321, 1.05, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -132,7 +132,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-0.186249347452841, 0.072877846931635, 0.000000000000000)
+            double3 xformOp:translate = (-0.186249347452841, 0.072877846931635, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = 0.027
             float3 physics:angularVelocity = (0, 0, 0)
@@ -172,7 +172,7 @@ def Xform "World"
         def Xform "AnchorC" ()
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-1.818653347947321, 1.05, 0.0)
+            double3 xformOp:translate = (-1.818653347947321, 1.05, 0.015)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -267,7 +267,7 @@ def Xform "World"
 
             def Xform "Tip" ()
             {
-                double3 xformOp:translate = (0.0, 0.0, 0.0)
+                double3 xformOp:translate = (0.0, 0.0, -0.01495)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
 

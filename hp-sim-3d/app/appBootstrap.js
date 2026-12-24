@@ -245,7 +245,6 @@ export function createHpSimApp({
     dom,
     catalog,
     defaultSourceKey: HP4_USDA_KEY,
-    printInstallationEnabled: interactive && urlParams?.get('installation') !== 'original',
     sceneQueue,
     featureFlags,
     quality,

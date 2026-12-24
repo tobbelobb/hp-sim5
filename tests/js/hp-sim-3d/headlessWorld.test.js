@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
-import { printInstallation } from '../../../hp-sim-3d/app/printInstallation.js';
 import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { AngularVelocityComponent, VelocityComponent, layeringEnabled, PositionComponent, EncoderComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
@@ -217,7 +216,7 @@ test('stepBatch still batches via stepMany when printContact is installed with c
 });
 
 test.each(['native', 'wasm'])('HP3 stays near the bed after a side impact on a 48 mm wall (%s)', backend => {
-  const scene = printInstallation('hp3.usda', fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
+  const scene = fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8');
   const { world, dt } = createHeadlessWorld(scene, {
     printContact: { bead: { width: .0012, height: .0006 } },
     cableSolverBackend: backend === 'wasm'

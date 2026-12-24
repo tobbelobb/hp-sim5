@@ -26,25 +26,9 @@ At fixed applied force **F**, the change in moment about the translated body cen
 
 ## Replay the same moves · tool-mechanics/paired-prints
 
-Use [HP4 Logo stability](../../tests/benchmark/hp4_logo_stability.test.mjs) and its [10,000-step command prefix](../../tests/benchmark/hp4_logo_commands.mjs) for the first Tier 2 comparison. Its original body-height assertion belongs to the original scene. Keep that test intact. Build two fresh worlds per case. This setup runs with `node --input-type=module` from the repository root.
+Use [HP4 Logo stability](../../tests/benchmark/hp4_logo_stability.test.mjs) and its [10,000-step command prefix](../../tests/benchmark/hp4_logo_commands.mjs) for the first Tier 2 comparison. Build two fresh worlds per case (comparing the authored lifted `public/usd_scenes/hp4.usda` against a lowered control scene with −150 mm Z shift on anchors/carriage and +150 mm on `Extruder/Tip`).
 
-```js
-import fs from 'node:fs';
-import { printInstallation } from './hp-sim-3d/app/printInstallation.js';
-import { createHeadlessWorld } from './hp-sim-3d/app/headlessWorld.js';
-
-const original = fs.readFileSync('public/usd_scenes/hp4.usda', 'utf8');
-const raised = printInstallation('hp4.usda', original);
-for (const printContact of [false, { material: { friction: 0, bedFriction: 0 } }, true]) {
-  const pair = [original, raised].map(source =>
-    createHeadlessWorld(source, { lineLayeringEnabled: true, printContact }));
-  console.log(printContact, pair.map(({ world }) => world.getResource('printContact')?.tools.size ?? 0));
-  // Replay the same command prefix in each world here.
-  for (const { world } of pair) world.getResource('cableSolverBackend')?.dispose();
-}
-```
-
-The [headless loader](../../hp-sim-3d/app/headlessWorld.js) uses the supplied scene, so apply the lift explicitly once. The snippet checks setup only. For replay, use matching CAN and firmware config. Pass the job's bead metadata in `printContact.bead` for both contact cases when available. Keep the 2 ms command clock fixed. Compare contact off, frictionless contact and the interactive settings. Check for any other bed probes and record the enabled tools. Repeat the worst window with four physics substeps and browser Wasm. Preserve the lead-in or restore all winding, motor, material and contact state.
+The [headless loader](../../hp-sim-3d/app/headlessWorld.js) uses the supplied scene directly. For replay, use matching CAN and firmware config. Pass the job's bead metadata in `printContact.bead` for both contact cases when available. Keep the 2 ms command clock fixed. Compare contact off, frictionless contact and the interactive settings. Check for any other bed probes and record the enabled tools. Repeat the worst window with four physics substeps and browser Wasm. Preserve the lead-in or restore all winding, motor, material and contact state.
 
 - With contact off, subtract the lift from carriage trajectories. Compare orientations, tensions, payout and missed steps. Apply the pose formula to the original trace. Report any residual beyond solver repeatability.
 - With contact on, report the remaining tip displacement after that same prediction. Track tilt separately from yaw. Report lateral and vertical tip error against the commanded path, bed and bead loads, contact duration, settling after reversals, slack duration per strand and missed steps. Keep travel separate from extrusion. Report peak, 95th percentile, time of the worst sample, solver failures and runtime.

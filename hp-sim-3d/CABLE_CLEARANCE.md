@@ -31,14 +31,15 @@ The simulator currently probes plastic with the tip only. Four High Anchors
 routes its lines above the carriage, so a uniform change across scenes
 would be inappropriate.
 
-## Homepage and interactive printing
+## Authored scene clearance
 
-The [print installation](app/printInstallation.js) translates the entire
-machine upward before the scene is baked and extends the nozzle downward
-by the same distance. The tip homes at Z = 0. At a level pose the endpoints
-move together, preserving relative cable geometry, payout and force directions.
+Each catalogue scene in [`public/usd_scenes/`](../public/usd_scenes/) is
+authored with its anchors and carriage lifted above the bed and its
+`Extruder/Tip` offset lowered by the same distance. The tip still homes at
+Z = 0. At a level pose the endpoints move together, preserving relative cable
+geometry, payout and force directions across both browser and headless runs.
 
-| Machine | Lift in mm |
+| Machine | Lift over historical coordinates (mm) |
 | --- | ---: |
 | HP4, HP4 worn bearings, COPacabana | 150 |
 | HP5 pulley reduced | 110 |
@@ -71,15 +72,11 @@ retains the original mass and inertia.
 - [Tool mechanics](../physics/work_packages/tool-mechanics.md) measures the cost of the longer lever arm, including tilt, contact and possible changes to mass and stiffness.
 - [Print clearance](../physics/work_packages/print-clearance.md) checks moving spans against the bed and earlier layers, then compares candidate lifts with the tracking results.
 
-## Historical runs
+## Calibration and historical runs
 
-Use `?installation=original` for the authored installation in the web UI.
-Headless runs, externally driven sessions, uploaded USDA files and PlaneA
-tracker replays keep their original coordinates. Flight recordings include
-the source for the active installation. The public USDA files, measured
-encoder observations and anchor coordinates used by Autocal remain intact.
-
-Replay old datasets against their original geometry. Compare fit residuals,
-held-out closure and print errors with fresh sweeps before using an old fit
-on a physically modified machine. Keep installation provenance outside
+Browser, headless, externally driven and Autocal runs all use the same
+coordinates authored in [`public/usd_scenes/`](../public/usd_scenes/). Because
+anchors and carriage attachments are shifted together along world Z, relative
+anchor-to-attachment vectors and nominal cable lengths at home are unchanged.
+Keep installation provenance outside
 [Autocal observation inputs](../physics/autocal_observation.md).

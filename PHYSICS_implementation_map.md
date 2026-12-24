@@ -447,7 +447,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 - Roll affects strand sharing through G7. [A8](#a8) needs a current-scene bound on slack incidence and anchor error. During printing, rotation also displaces the tip directly and moves the cable endpoints. See [A24](#a24) and [A25](#a25).
 
 **E3 Effector inertia.**
-- The simulator uses rigid-body mass and inertia. The [raised print installation](hp-sim-3d/app/printInstallation.js) retains those values while extending the local tip offset. Added weight, balance, inertia and possible tool bending remain unbounded ([A24](#a24)).
+- The simulator uses rigid-body mass and inertia. The [raised scene installations](hp-sim-3d/CABLE_CLEARANCE.md) retain those values while extending the local tip offset. Added weight, balance, inertia and possible tool bending remain unbounded ([A24](#a24)).
 - Klipper's `flex_pretension_accel` is a ramp limit, not a force model.
 - Left out under [EX4](#ex4). It covers the static transforms and autocal's fitting models; collection settling and the transient estimator are dynamic and stay in scope.
 
