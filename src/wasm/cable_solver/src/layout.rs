@@ -175,7 +175,38 @@ pub mod entity {
     /// the end of the last step, which the next step starts from. NaN: the
     /// chopper's command (a new world, torque mode, closed loop, no windings).
     pub const WINDING_CURRENT: usize = 165;
-    pub const LEN: usize = 167;
+    /// A closed-loop motor's servo drive (M2): a field-oriented BLDC drive
+    /// with cascaded position, velocity and current loops, as an ODrive.
+    /// Motor-side quantities, geared to the spool by `SERVO_GEAR_RATIO`
+    /// (motor turns per spool turn). The torque constant (N·m/A); the
+    /// current limit (A); the phase resistance (Ω) and inductance (H) and
+    /// pole pairs; the bus voltage (V); the current loop's bandwidth (rad/s);
+    /// the velocity limit (rad/s); the position gain (1/s), velocity gain
+    /// (N·m·s/rad) and velocity integrator gain (N·m/rad). NaN torque
+    /// constant: the built-in servo tuned from the motor (`servo`).
+    pub const SERVO_TORQUE_CONSTANT: usize = 167;
+    pub const SERVO_GEAR_RATIO: usize = 168;
+    pub const SERVO_CURRENT_LIMIT: usize = 169;
+    pub const SERVO_PHASE_RESISTANCE: usize = 170;
+    pub const SERVO_PHASE_INDUCTANCE: usize = 171;
+    pub const SERVO_POLE_PAIRS: usize = 172;
+    pub const SERVO_BUS_VOLTAGE: usize = 173;
+    pub const SERVO_CURRENT_BANDWIDTH: usize = 174;
+    pub const SERVO_VELOCITY_LIMIT: usize = 175;
+    pub const SERVO_POS_GAIN: usize = 176;
+    pub const SERVO_VEL_GAIN: usize = 177;
+    pub const SERVO_VEL_INTEGRATOR_GAIN: usize = 178;
+    /// State: the servo motor's torque (N·m at the motor) at the end of the
+    /// last step, which lags its command through the current loop.
+    pub const SERVO_TORQUE: usize = 179;
+    /// Per step: the least and most mean drive torque (N·m at the spool) a
+    /// closed-loop motor can make this step. Nonzero `SERVO_PRESCRIBED`: a
+    /// perfect servo moves the rotor to its target, and the cable solve
+    /// cannot turn it.
+    pub const SERVO_DRIVE_MIN: usize = 180;
+    pub const SERVO_DRIVE_MAX: usize = 181;
+    pub const SERVO_PRESCRIBED: usize = 182;
+    pub const LEN: usize = 183;
 }
 
 /// Bits of `entity::COMPONENTS`: which host components an entity has.
@@ -227,7 +258,13 @@ pub mod options {
     pub const DEFAULT_PLANE_NORMAL: usize = 16;
     /// Nozzle/bed friction override (NaN uses the tool coefficient).
     pub const BED_FRICTION: usize = 19;
-    pub const LEN: usize = 20;
+    /// Closed-loop servos are this many times faster and stronger than
+    /// their drive's parameters: gains, bandwidths and limits scaled
+    /// (the integrator gain by its square). +∞: perfect tracking, the rotor
+    /// follows its target exactly and a torque command is met exactly.
+    /// NaN: 1.
+    pub const SERVO_SPEEDUP: usize = 20;
+    pub const LEN: usize = 21;
 }
 
 /// The header of a path record. `LEN` header slots are followed by

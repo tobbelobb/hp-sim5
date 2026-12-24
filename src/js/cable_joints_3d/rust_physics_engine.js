@@ -3,14 +3,20 @@ import { bedSize, LINE_FRICTION, LINE_RADIUS } from './print_bed.js';
 import { isPrint, printOn, printRelief, restorePrint, savePrint } from './print_relief.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent, SwivelPulleyComponent } from './cable_joints_core.js';
 import { SpoolStateComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
-import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { SERVO_KEYS, StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 
 // See engine.rs. Only scene preparation crosses this boundary; live numeric
 // components are views of persistent Rust records, including interactive edits.
 // See `Row` in lib.rs (built in engine.rs) for how the per-unit-length cable
 // properties become per-row XPBD compliance and damping.
 // Packed record layouts (entity, path header, link, segment): src/wasm/cable_solver/src/layout.rs.
-const E = 167, H = 9, L = 5, J = 16;
+// How many times faster and stronger closed-loop servos are than their drive
+// (`servoSpeedup` resource, ≥ 1); Infinity, the default: perfect tracking.
+export function closedLoopServoSpeedup(resources) {
+  const s = resources?.closedLoopServoSpeedup;
+  return typeof s === 'number' && s >= 1 ? s : Infinity;
+}
+const E = 183, H = 9, L = 5, J = 16;
 export const ENTITY_LEN = E;
 export const CONTACT_LAYOUT = Object.freeze({
   CONTACT_FRICTION: 61,
@@ -278,6 +284,7 @@ export class RustPhysicsEngine {
         m?.stictionSpeed ?? NaN, m?.coggingTorque ?? NaN, m?.coggingFreq ?? NaN], 107);
       a.set([m?.driveCurrent ?? NaN, m?.phaseResistance ?? NaN, m?.phaseInductance ?? NaN, m?.supplyVoltage ?? NaN,
         m?.coreLossResistance ?? NaN, m?.windingCurrentA ?? NaN, m?.windingCurrentB ?? NaN], 160);
+      a.set([...SERVO_KEYS.map(key => m?.[key] ?? NaN), m?.servoTorque ?? 0], 167);
       putV(a, 121, c.encoder?.axis); a[124] = c.mass?.mass ?? 0;
       a[125] = m?.missedSteps ?? 0; a[126] = m?.currentMissedSteps ?? 0; a[127] = m?.missedStepEncoderOffset ?? NaN;
       a[130] = m?.servoIntegralTorque ?? 0; a[134] = m?.driveTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
@@ -372,8 +379,9 @@ export class RustPhysicsEngine {
         this.bind(c.motor, 'servoEngaged', o + 136, null, Boolean, Number);
         this.bind(c.motor, 'driveTorque', o + 134);
         ['driveCurrent', 'phaseResistance', 'phaseInductance', 'supplyVoltage', 'coreLossResistance',
-          'windingCurrentA', 'windingCurrentB'].forEach((key, j) => this.bind(c.motor, key, o + 160 + j,
+          'windingCurrentA', 'windingCurrentB', ...SERVO_KEYS].forEach((key, j) => this.bind(c.motor, key, o + 160 + j,
           null, x => Number.isNaN(x) ? undefined : x, x => x ?? NaN));
+        this.bind(c.motor, 'servoTorque', o + 179);
       }
     }
   }
@@ -481,6 +489,7 @@ export class RustPhysicsEngine {
     data[13] = Number.isFinite(res.openLoopStepperHoldingTorqueScale) ? res.openLoopStepperHoldingTorqueScale : 1;
     data[14] = typeof res.closedLoopMotorsEnabled === 'boolean' ? +res.closedLoopMotorsEnabled : 0;
     data[15] = res.dt ?? -1;
+    data[20] = closedLoopServoSpeedup(res);
     const dpn = res.defaultPlaneNormal;
     if (dpn) { data[16] = dpn.x; data[17] = dpn.y; data[18] = dpn.z; } else { data[16] = 0; data[17] = 0; data[18] = 1; }
     this.applyCableSpoolParams(world);

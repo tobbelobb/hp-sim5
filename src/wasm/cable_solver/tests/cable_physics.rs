@@ -375,7 +375,8 @@ fn replay_prepared_world() {
     let options = read(1).unwrap();
     let paths: Vec<Vec<f64>> = (2..).map_while(read).collect();
     let mut w = PhysicsWorld::new(entities, paths);
-    w.options.copy_from_slice(&options);
+    let n = options.len().min(w.options.len());
+    w.options[..n].copy_from_slice(&options[..n]);
     let steps: usize = std::env::var("HP_SIM5_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(2000);
     let start = std::time::Instant::now();
     for _ in 0..steps {

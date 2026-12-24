@@ -12,6 +12,7 @@ import { setImmediate } from 'node:timers/promises';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSnapshot.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
+import { normalizeServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
 import { EncoderComponent, VelocityComponent, AngularVelocityComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -163,7 +164,7 @@ async function main() {
     solver: { type: 'string', default: 'native' }, 'native-addon': { type: 'string' },
     machine: { type: 'string', default: 'hp4' }, scene: { type: 'string' },
     commands: { type: 'string' }, events: { type: 'string' }, output: { type: 'string' },
-    layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false },
+    layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false }, 'servo-speedup': { type: 'string', default: 'perfect' },
     steps: { type: 'string' }, repeats: { type: 'string', default: '3' },
     warmup: { type: 'string', default: '5000' }, 'checkpoint-every': { type: 'string', default: '1000' },
     systems: { type: 'boolean', default: false }, 'heap-sampling': { type: 'boolean', default: false },
@@ -195,7 +196,7 @@ async function main() {
   const nativeArtifact = native?.artifact ?? null;
   const wasmBytes = args.solver === 'wasm' ? fs.readFileSync(path.join(root, 'public/wasm/cable_solver.wasm')) : null;
   const wasmModule = wasmBytes ? await WebAssembly.compile(wasmBytes) : null;
-  const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'],
+  const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'], closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup'] === 'perfect' ? 'perfect' : Number(args['servo-speedup'])),
     profiling: { enabled: args.systems, logEverySteps: 0, slowStepMs: Infinity } };
   // Only artifacts from before the unified solver read this; see legacy_solver_iterations.mjs.
   const legacySolverIterations = parseLegacySolverIterations(args['legacy-solver-iterations']);

@@ -12,6 +12,8 @@
 //   layered     rope lies in layers on the spools, and the firmware is configured for that
 //   weightKg    the mover weight that the firmware is told
 //   motor       overrides for the simulated motors, for example their friction
+//   servoSpeedup  closed-loop servo tracking: 1 for the scene's ODrive servos, a factor ≥ 1 for faster
+//               and stronger ones, or "perfect" (the default). See hp-sim-3d/app/servo-tracking.js
 //   files       RRF only: extra files for /sys, by name
 //   config      extra lines at the end of the firmware's configuration
 //   gcode       the job, "G28" by default
@@ -24,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { sampleForceObservation } from '../hp-sim-3d/app/forceObservation.js';
 import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { normalizeServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { displacedScene, spoolSettings } from '../hp-sim-3d/app/scene/moverStart.mjs';
 import { SimulatedDrives, serveDriveLink } from '../integrations/shared/driveLink.mjs';
 
@@ -82,6 +85,7 @@ export async function simulateHoming(options) {
   const scene = options.scene ? fs.readFileSync(options.scene, 'utf8')
     : displacedScene(original, { ...options.start, layered: options.layered });
   const sim = createHeadlessWorld(scene, { printContact: true, closedLoopMotorsEnabled: true,
+    closedLoopServoSpeedup: normalizeServoSpeedup(options.servoSpeedup ?? 'perfect'),
     physicsSubsteps: PHYSICS_SUBSTEPS, lineLayeringEnabled: options.layered, baked: true });
   for (const id of axes.flatMap(axis => sim.remote.axisToEntity[axis])) {
     Object.assign(sim.world.getComponent(id, StepperMotorComponent), options.motor);
