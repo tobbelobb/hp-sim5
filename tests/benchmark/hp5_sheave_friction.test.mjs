@@ -32,8 +32,15 @@ function run(physicsSubsteps, rise) {
     const z = () => world.getComponent(body, PositionComponent).pos.z;
     const lines = world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent).jointEntities);
     const tensions = () => lines.map(joints => joints.map(j => world.getComponent(j, CableJointComponent).constraintForceMagnitude));
+    // One Frame sets all five torques in the same step. The remote takes one command per step, so
+    // five separate commands left B, C, D and I holding position as open-loop steppers for the first
+    // 1-4 steps. That kick decided how the wheel bands stuck: at one substep the drops alternated
+    // about Delta by 0.13-0.16 Delta in one step, and the 1300-step rise read a mean drop of
+    // 0.969-0.972 Delta (by the parity of the settle's length), or 0.960-0.964 Delta with stepper
+    // windings. Started in torque mode, every variant reads 0.999-1.001 Delta with any stepper model.
     const step = (count, [low, high]) => {
-      remote.commands = ['A', 'B', 'C', 'D', 'I'].map(axis => ({ type: 'SetTorqueMode', axis, torqueNm: axis === 'I' ? high : low }));
+      remote.commands = [{ type: 'Frame', commands: ['A', 'B', 'C', 'D', 'I'].map(axis =>
+        ({ type: 'SetTorqueMode', axis, torqueNm: axis === 'I' ? high : low })) }];
       for (let i = 0; i < count; i++) world.update(dt);
     };
     // Per line: the drop at each lossy wheel and the effector pull over -s*Delta*sum(n_k), with s = +1 for
@@ -63,7 +70,7 @@ function run(physicsSubsteps, rise) {
     const z0 = z();
     step(250, HOLD);
     const held = { moved: z() - z0, lines: sample() };
-    // Descend at 145-165 mm/s (33-35 mm/s at one substep), well before the effector's equilibrium
+    // Descend at 144-162 mm/s (31-35 mm/s at one substep), well before the effector's equilibrium
     // near z = 0.03 m: the lower spools reel in, the top spools pay out.
     const descend = travel(250, DESCEND, 50);
     return { settled, rise: rising, held, descend };
@@ -78,8 +85,8 @@ function report(label, { speed, lines }) {
     + `drops/Delta ${drops.map(d => d.toFixed(3)).join(' ')}, (F - U T0)/(Delta sum n) ${pull.toFixed(3)}`);
 }
 
-// s = +1 for the line reeling in. Tolerance on the mean drop/(s*Delta) and the mean effector pull,
-// and on the drop in any single step.
+// s = +1 for the line reeling in. Tolerance on the mean drop/(s*Delta) and the mean effector pull
+// (worst 0.0024), and on the drop in any single step (worst 0.013 at 4 substeps, 0.005 at one).
 function checkTravel({ speed, lines, samples }, sTop, tolerance, stepTolerance) {
   assert(Math.abs(speed) > 1e-3, `the effector must travel, ${speed} m/s`);
   for (const { drops, pull, top } of lines) {
@@ -119,17 +126,14 @@ function checkStart({ settled, rise, descend }) {
   assert(descend.speed < -0.02 && descend.speed > -0.2, `descent at ${descend.speed} m/s`);
 }
 
-// At one substep the drops can alternate about Delta from step to step. Which starts lead there
-// changes with any change to the preceding motion, so one step says little. The mean stays exact.
-const STEP_TOLERANCE = { 4: 0.03, 1: 0.2 };
 for (const substeps of [4, 1]) {
   for (const rise of RISES) {
     test(`T1 HP5r, ${substeps} substep(s), rise ${rise}: every lossy wheel drops Delta while the effector rises and descends`, () => {
       show(substeps, rise);
       const result = at(substeps, rise);
       checkStart(result);
-      checkTravel(result.rise, 1, 0.03, STEP_TOLERANCE[substeps]);
-      checkTravel(result.descend, -1, 0.03, STEP_TOLERANCE[substeps]);
+      checkTravel(result.rise, 1, 0.01, 0.03);
+      checkTravel(result.descend, -1, 0.01, 0.03);
     });
   }
 }
@@ -140,7 +144,7 @@ test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effec
 
 // At one substep the slower rise stops the effector at z 0.13-0.14 m, where the hold torques
 // exceed what the bands hold at 4 substeps too (0.24 mm of creep from z 0.138 m).
-// It should hold still there too. Until it does, 0.06-0.76 mm in 0.5 s must not get worse.
+// It should hold still there too. Until it does, 0.06-0.75 mm in 0.5 s must not get worse.
 test('T1 HP5r, 1 substep: held, the effector creeps less than 1 mm', () => {
   for (const rise of RISES) {
     const { moved } = at(1, rise).held;
