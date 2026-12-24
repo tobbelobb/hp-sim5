@@ -84,12 +84,15 @@ def main():
     header = 't,x,y,z,' + ','.join(f'f{i}' for i in range(8)) + ',target_x,target_y,target_z'
     np.savetxt(ROOT / 'tests/fixtures/reference_data/darus4614_planeA_cycle.csv',
                np.column_stack([sample, cycle, force, command[::2] - P0_TAR]), delimiter=',', header=header, comments='', fmt='%.7f')
-    # Reference path only. Sample at 50 Hz for display, in home-relative mm.
+    # Reference path only. Sample at 50 Hz for display, in scene coordinates (mm),
+    # matching copacabana.usda's 150 mm Payload home height.
+    overlay = cycle.copy()
+    overlay[:, 2] += 0.15
     with (ROOT / 'public/gcode/copacabana_planeA_tracker.gcode').open('w') as f:
         print('; FARO measured trajectory, first PlaneA cycle, STD 13.9 kg\nG21\nG90', file=f)
-        x, y, z = cycle[0] * 1000
+        x, y, z = overlay[0] * 1000
         print(f'G92 X{x:.3f} Y{y:.3f} Z{z:.3f}', file=f)
-        for x, y, z in cycle * 1000:
+        for x, y, z in overlay * 1000:
             print(f'G1 X{x:.3f} Y{y:.3f} Z{z:.3f}', file=f)
 
 

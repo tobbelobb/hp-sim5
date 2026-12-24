@@ -25,8 +25,10 @@ def test_all_pivots_parallel_lines_and_reeving_match_firmware(name, reduced):
         match = re.search(rf'\b{axis}([-\d.]+:[-\d.]+:[-\d.]+)', rrf)
         np.testing.assert_allclose(list(map(float, match[1].split(':'))), target)
     corners = ['CornerSW', 'CornerSE', 'CornerNE', 'CornerNW']
-    expected = np.array([[-.25,-.25,.1],[.25,-.25,.1],[.25,.25,.1],[-.25,.25,.1]])
+    corner_z = 0.21 if reduced else 0.15
+    expected = np.array([[-.25, -.25, corner_z], [.25, -.25, corner_z], [.25, .25, corner_z], [-.25, .25, corner_z]])
     np.testing.assert_allclose([pos(c) for c in corners], expected)
+    np.testing.assert_allclose(pos('Extruder/Tip'), [0., 0., -corner_z])
     members = prim('Effector').GetRelationship('rigidBody:members').GetTargets()
     assert len(members) == (44 if reduced else 4)
     assert list(prim('Effector').GetAttribute('rigidBody:renderPolyline').Get()) == [f'<{base}{c}>' for c in corners]

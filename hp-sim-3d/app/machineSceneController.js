@@ -4,7 +4,6 @@ import { bakeCableSceneUsdaSource } from '../../src/js/usd/cable_scene_baker.js'
 import { buildScenePlan, setupScene } from './setupScene.js';
 import { PRESET_COLORS } from './machineColors.js';
 import { resolveColorTheme } from '../../src/js/cable_joints_3d/color_themes.js';
-import { printInstallation } from './printInstallation.js';
 import { machineForScene } from '../../machines/catalog.js';
 
 async function fetchUsdaText(url) {
@@ -99,7 +98,6 @@ export function createMachineSceneController({
   dom,
   catalog,
   defaultSourceKey,
-  printInstallationEnabled = false,
   sceneQueue,
   featureFlags,
   quality,
@@ -142,23 +140,12 @@ export function createMachineSceneController({
     if (!entry.sourcePromise) {
       entry.sourcePromise = fetchUsdaText(entry.url)
         .then((text) => {
-          entry.originalSourceText = text;
-          entry.sourceText = printInstallationEnabled ? printInstallation(sourceKey, text) : text;
+          entry.sourceText = text;
           return entry.sourceText;
         })
         .finally(() => { entry.sourcePromise = null; });
     }
     return entry.sourcePromise;
-  }
-
-  // Tracker coordinates are absolute in the original installation.
-  function setReferenceReplay(active) {
-    for (const machine of state.machines) {
-      const entry = catalog.get(machine.sourceKey);
-      if (entry?.originalSourceText) {
-        machine.sourceText = active ? entry.originalSourceText : entry.sourceText;
-      }
-    }
   }
 
   function createColorChip(color) {
@@ -486,7 +473,6 @@ export function createMachineSceneController({
     removeMachine: removeMachineById,
     removeAllMachines,
     getMachines,
-    setReferenceReplay,
     getActiveSourceKeys,
     getMachineDisplayName,
     getSimDtSec: () => state.simDtSec,

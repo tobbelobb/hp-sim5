@@ -199,7 +199,6 @@ export function createCommandJobController({
     setPrintActive(false);
     stopAndClearWorkers();
     resetJobTracking();
-    machines.setReferenceReplay?.(false);
     runtime.reset({ autoPause: true });
     setKinematicMotorMode(world, false);
     runtime.setTimeScale(1.0);
@@ -237,7 +236,6 @@ export function createCommandJobController({
       worker.postMessage({ type: 'set_speed_scale', value: state.currentTimeScale });
     }
     if (runtime.getGameControls()) {
-      machines.setReferenceReplay?.(Boolean(jobDescriptor?.referenceReplay));
       runtime.reset({ autoPause: false, keepFollow: true });
       view?.reapplyViewState?.({ clearExtrusions: true });
     }

@@ -25,7 +25,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (-0.1, -0.35, 0.1)
+            double3 xformOp:translate = (-0.1, -0.35, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Circle "CornerSE" (
@@ -37,7 +37,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (0.4, -0.35, 0.1)
+            double3 xformOp:translate = (0.4, -0.35, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Circle "CornerNE" (
@@ -49,7 +49,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (0.4, 0.15, 0.1)
+            double3 xformOp:translate = (0.4, 0.15, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Circle "CornerNW" (
@@ -61,7 +61,7 @@ def Xform "World"
             float physics:mass = 0.02025
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.01
-            double3 xformOp:translate = (-0.1, 0.15, 0.1)
+            double3 xformOp:translate = (-0.1, 0.15, 0.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Circle "SpoolA" (
@@ -97,21 +97,21 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, -2.5, -0.18)
+            double3 xformOp:translate = (0, -2.5, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Xform "AnchorAL"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, -2.15, -0.18)
+            double3 xformOp:translate = (-0.25, -2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def Xform "AnchorAR"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, -2.15, -0.18)
+            double3 xformOp:translate = (0.25, -2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointAL_0"
@@ -211,21 +211,21 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.5, -1.5308084989341916e-16, -0.18)
+            double3 xformOp:translate = (2.5, -1.5308084989341916e-16, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Xform "AnchorBL"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (2.15, -0.2500000000000001, -0.18)
+            double3 xformOp:translate = (2.15, -0.2500000000000001, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def Xform "AnchorBR"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (2.15, 0.24999999999999986, -0.18)
+            double3 xformOp:translate = (2.15, 0.24999999999999986, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointBL_0"
@@ -325,21 +325,21 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (3.061616997868383e-16, 2.5, -0.18)
+            double3 xformOp:translate = (3.061616997868383e-16, 2.5, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Xform "AnchorCL"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.2500000000000003, 2.15, -0.18)
+            double3 xformOp:translate = (0.2500000000000003, 2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def Xform "AnchorCR"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.24999999999999975, 2.15, -0.18)
+            double3 xformOp:translate = (-0.24999999999999975, 2.15, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointCL_0"
@@ -439,21 +439,21 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.5, 4.592425496802574e-16, -0.18)
+            double3 xformOp:translate = (-2.5, 4.592425496802574e-16, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Xform "AnchorDL"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-2.15, 0.2500000000000004, -0.18)
+            double3 xformOp:translate = (-2.15, 0.2500000000000004, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def Xform "AnchorDR"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-2.15, -0.2499999999999996, -0.18)
+            double3 xformOp:translate = (-2.15, -0.2499999999999996, -0.13)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointDL_0"
@@ -553,14 +553,14 @@ def Xform "World"
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, 0, 2)
+            double3 xformOp:translate = (0, 0, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
         }
         def Xform "AnchorI0"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, -0.25, 2)
+            double3 xformOp:translate = (-0.25, -0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointI0_0"
@@ -599,7 +599,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, -0.25, 2)
+            double3 xformOp:translate = (0.25, -0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointI1_0"
@@ -638,7 +638,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (0.25, 0.25, 2)
+            double3 xformOp:translate = (0.25, 0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointI2_0"
@@ -677,7 +677,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Anchor"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
-            double3 xformOp:translate = (-0.25, 0.25, 2)
+            double3 xformOp:translate = (-0.25, 0.25, 2.05)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
         def CableJoint "JointI3_0"
@@ -727,7 +727,7 @@ def Xform "World"
             }
             def Xform "Tip"
             {
-                double3 xformOp:translate = (0, 0, -0.1)
+                double3 xformOp:translate = (0, 0, -0.15)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
         }

@@ -283,10 +283,10 @@ def test_machine_parses_base_defaults_from_scene_and_config():
     assert defaults["gravity"] == pytest.approx(9.82, rel=1e-6)
     assert defaults["base_mass"] == pytest.approx(0.081, abs=1e-6)
     assert defaults["corner_count"] == 4
-    assert defaults["base_tool"] == pytest.approx(0.1, abs=1e-9)
-    assert defaults["base_rail"] == pytest.approx(-0.18, abs=1e-9)
+    assert defaults["base_tool"] == pytest.approx(0.21, abs=1e-9)
+    assert defaults["base_rail"] == pytest.approx(-0.07, abs=1e-9)
     assert defaults["base_reach"] == pytest.approx(1.9, abs=1e-9)
-    assert defaults["base_crown"] == pytest.approx(2.0, abs=1e-9)
+    assert defaults["base_crown"] == pytest.approx(2.11, abs=1e-9)
     assert defaults["lateral_guy_wires"] == ["429.1"] * 4
     assert defaults["i_preload"] == "10.0"
 

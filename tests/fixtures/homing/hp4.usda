@@ -23,7 +23,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, -2.54, -0.18)
+            double3 xformOp:translate = (0, -2.54, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             float3 physics:angularVelocity = (0, 0, 0)
@@ -53,28 +53,28 @@ def Xform "World"
         def Xform "AnchorAL_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.18)
+            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorAL_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.2395)
+            double3 xformOp:translate = (-0.346410161513775, -2.14, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
         def Xform "AnchorAR_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (0.346410161513775, -2.14, -0.18)
+            double3 xformOp:translate = (0.346410161513775, -2.14, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorAR_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (0.346410161513775, -2.14, -0.2395)
+            double3 xformOp:translate = (0.346410161513775, -2.14, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -85,7 +85,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.286410162, -0.01, 0.09275)
+            double3 xformOp:translate = (-0.286410162, -0.01, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -99,7 +99,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.286410162, -0.03, 0.1)
+            double3 xformOp:translate = (-0.286410162, -0.03, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -113,7 +113,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.286410162, -0.01, 0.04775)
+            double3 xformOp:translate = (-0.286410162, -0.01, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -127,7 +127,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.286410162, -0.03, 0.0405)
+            double3 xformOp:translate = (-0.286410162, -0.03, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -140,7 +140,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (-0.286410162, 0.01, 0.1)
+            double3 xformOp:translate = (-0.286410162, 0.01, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0142
             vector3f physics:velocity = (0, 0, 0)
@@ -153,7 +153,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.406410162, -0.01, 0.09275)
+            double3 xformOp:translate = (0.406410162, -0.01, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -167,7 +167,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.406410162, -0.03, 0.1)
+            double3 xformOp:translate = (0.406410162, -0.03, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -181,7 +181,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.406410162, -0.01, 0.04775)
+            double3 xformOp:translate = (0.406410162, -0.01, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -195,7 +195,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.406410162, -0.03, 0.0405)
+            double3 xformOp:translate = (0.406410162, -0.03, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -208,7 +208,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (0.406410162, 0.01, 0.1)
+            double3 xformOp:translate = (0.406410162, 0.01, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0142
             vector3f physics:velocity = (0, 0, 0)
@@ -223,7 +223,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (2.1997, 1.27, -0.18)
+            double3 xformOp:translate = (2.1997, 1.27, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             float3 physics:angularVelocity = (0, 0, 0)
@@ -253,28 +253,28 @@ def Xform "World"
         def Xform "AnchorBL_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (2.026499444855586, 0.77, -0.18)
+            double3 xformOp:translate = (2.026499444855586, 0.77, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorBL_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (2.026499444855586, 0.77, -0.2395)
+            double3 xformOp:translate = (2.026499444855586, 0.77, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
         def Xform "AnchorBR_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (1.680089283341812, 1.37, -0.18)
+            double3 xformOp:translate = (1.680089283341812, 1.37, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorBR_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (1.680089283341812, 1.37, -0.2395)
+            double3 xformOp:translate = (1.680089283341812, 1.37, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -285,7 +285,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.42373067, 0.02, 0.09275)
+            double3 xformOp:translate = (0.42373067, 0.02, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -299,7 +299,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.441051178, 0.03, 0.1)
+            double3 xformOp:translate = (0.441051178, 0.03, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -313,7 +313,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.42373067, 0.02, 0.04775)
+            double3 xformOp:translate = (0.42373067, 0.02, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -327,7 +327,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.441051178, 0.03, 0.0405)
+            double3 xformOp:translate = (0.441051178, 0.03, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -341,7 +341,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.077320508, 0.62, 0.09275)
+            double3 xformOp:translate = (0.077320508, 0.62, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -355,7 +355,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.094641016, 0.63, 0.1)
+            double3 xformOp:translate = (0.094641016, 0.63, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -369,7 +369,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.077320508, 0.62, 0.04775)
+            double3 xformOp:translate = (0.077320508, 0.62, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 120)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -383,7 +383,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.094641016, 0.63, 0.0405)
+            double3 xformOp:translate = (0.094641016, 0.63, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -396,7 +396,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.005
-            double3 xformOp:translate = (0.06, 0.61, 0.1)
+            double3 xformOp:translate = (0.06, 0.61, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0142
             vector3f physics:velocity = (0, 0, 0)
@@ -411,7 +411,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (-2.1997, 1.27, -0.18)
+            double3 xformOp:translate = (-2.1997, 1.27, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             float3 physics:angularVelocity = (0, 0, 0)
@@ -441,28 +441,28 @@ def Xform "World"
         def Xform "AnchorCL_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-1.68009, 1.37, -0.18)
+            double3 xformOp:translate = (-1.68009, 1.37, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorCL_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-1.68009, 1.37, -0.2395)
+            double3 xformOp:translate = (-1.68009, 1.37, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
         def Xform "AnchorCR_top"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-2.0265, 0.77, -0.18)
+            double3 xformOp:translate = (-2.0265, 0.77, -0.03)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/PinholeMaterial>
         }
         def Xform "AnchorCR_bottom"
         {
             token[] ecs:tags = ["Anchor"]
-            double3 xformOp:translate = (-2.0265, 0.77, -0.2395)
+            double3 xformOp:translate = (-2.0265, 0.77, -0.0895)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
         }
@@ -473,7 +473,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.042679492, 0.62, 0.09275)
+            double3 xformOp:translate = (0.042679492, 0.62, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -487,7 +487,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.025358984, 0.63, 0.1)
+            double3 xformOp:translate = (0.025358984, 0.63, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -501,7 +501,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.042679492, 0.62, 0.04775)
+            double3 xformOp:translate = (0.042679492, 0.62, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -515,7 +515,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (0.025358984, 0.63, 0.0405)
+            double3 xformOp:translate = (0.025358984, 0.63, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -529,7 +529,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.30373067, 0.02, 0.09275)
+            double3 xformOp:translate = (-0.30373067, 0.02, 0.24275)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -543,7 +543,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.321051178, 0.03, 0.1)
+            double3 xformOp:translate = (-0.321051178, 0.03, 0.25)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -557,7 +557,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.30373067, 0.02, 0.04775)
+            double3 xformOp:translate = (-0.30373067, 0.02, 0.19775)
             double3 xformOp:rotateXYZ = (0, 90, 240)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -571,7 +571,7 @@ def Xform "World"
         )
         {
             token[] ecs:tags = ["Pinhole"]
-            double3 xformOp:translate = (-0.321051178, 0.03, 0.0405)
+            double3 xformOp:translate = (-0.321051178, 0.03, 0.1905)
             uniform token[] xformOpOrder = ["xformOp:translate"]
             float physics:mass = 0.0002
             vector3f physics:velocity = (0, 0, 0)
@@ -587,7 +587,7 @@ def Xform "World"
             custom bool cable:linkable = 1
             double radius = 0.03
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0, 0, 2.0065)
+            double3 xformOp:translate = (0, 0, 2.1565)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             float3 physics:angularVelocity = (0, 0, 0)
@@ -621,7 +621,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.34791016, -0.197401924, 2)
+            double3 xformOp:translate = (-0.34791016, -0.197401924, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -636,7 +636,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 2)
+            double3 xformOp:translate = (-0.34491016151, -0.20259807621, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -651,7 +651,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.28791016, 0.012598076, 0.1)
+            double3 xformOp:translate = (-0.28791016, 0.012598076, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -667,7 +667,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.284910162, 0.007401924, 0.1)
+            double3 xformOp:translate = (-0.284910162, 0.007401924, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 300)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -682,7 +682,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.001
-            double3 xformOp:translate = (-0.342280996389177, -0.194151923788647, 2)
+            double3 xformOp:translate = (-0.342280996389177, -0.194151923788647, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             vector3f physics:velocity = (0, 0, 0)
@@ -695,7 +695,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.34491016151, -0.20259807621, 2)
+            double3 xformOp:translate = (0.34491016151, -0.20259807621, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -710,7 +710,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.34791016151, -0.19740192379, 2)
+            double3 xformOp:translate = (0.34791016151, -0.19740192379, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -725,7 +725,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.404910162, 0.007401924, 0.1)
+            double3 xformOp:translate = (0.404910162, 0.007401924, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -741,7 +741,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.407910162, 0.012598076, 0.1)
+            double3 xformOp:translate = (0.407910162, 0.012598076, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 60)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -756,7 +756,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.001
-            double3 xformOp:translate = (0.339280996389177, -0.199348076211353, 2)
+            double3 xformOp:translate = (0.339280996389177, -0.199348076211353, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             vector3f physics:velocity = (0, 0, 0)
@@ -769,7 +769,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.003, 0.4, 2)
+            double3 xformOp:translate = (0.003, 0.4, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -784,7 +784,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (-0.003, 0.4, 2)
+            double3 xformOp:translate = (-0.003, 0.4, 2.15)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = -1
@@ -799,7 +799,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.063, 0.61, 0.1)
+            double3 xformOp:translate = (0.063, 0.61, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -815,7 +815,7 @@ def Xform "World"
             token[] ecs:tags = ["Wheel"]
             double radius = 0.0065
             double height = 0.004
-            double3 xformOp:translate = (0.057, 0.61, 0.1)
+            double3 xformOp:translate = (0.057, 0.61, 0.25)
             double3 xformOp:rotateXYZ = (0, 90, 180)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
             float physics:mass = 0.002
@@ -830,7 +830,7 @@ def Xform "World"
         {
             token[] ecs:tags = ["Attachment"]
             double radius = 0.001
-            double3 xformOp:translate = (0.003, 0.3935, 2)
+            double3 xformOp:translate = (0.003, 0.3935, 2.15)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             float physics:mass = -1
             vector3f physics:velocity = (0, 0, 0)
@@ -851,7 +851,7 @@ def Xform "World"
             }
             def Xform "Tip"
             {
-                double3 xformOp:translate = (0, 0, -0.1)
+                double3 xformOp:translate = (0, 0, -0.25)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
         }
@@ -893,14 +893,14 @@ def Xform "World"
             custom rel physics:body1 = </World/HangprinterScene/WheelAL_bottom>
             custom point3d localPos0 = (0, 0.0075, 0)
             custom point3d localPos1 = (0, 0.0075, 0)
-            custom double restLength = 0.045
+            custom double restLength = 0.044999999999999984
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointAL_wheel_to_pinhole"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelAL_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeAL_bottom>
-            custom point3d localPos0 = (0.007499411369131931, -0.00009396337868967583, -1.3010426069826053e-18)
+            custom point3d localPos0 = (0.007499411369131931, -0.0000939633786896741, -1.3010426069826053e-18)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 0.019907599051618458
             custom token restLengthSource = "derived"
@@ -947,14 +947,14 @@ def Xform "World"
             custom rel physics:body1 = </World/HangprinterScene/WheelAR_bottom>
             custom point3d localPos0 = (0, 0.0075, 0)
             custom point3d localPos1 = (0, 0.0075, 0)
-            custom double restLength = 0.045
+            custom double restLength = 0.044999999999999984
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointAR_wheel_to_pinhole"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelAR_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeAR_bottom>
-            custom point3d localPos0 = (0.007499411369131931, -0.00009396337868967583, -1.3010426069826053e-18)
+            custom point3d localPos0 = (0.007499411369131931, -0.0000939633786896741, -1.3010426069826053e-18)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 0.019907599051618458
             custom token restLengthSource = "derived"
@@ -1000,15 +1000,15 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelBL_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelBL_bottom>
             custom point3d localPos0 = (-2.168404344971009e-19, 0.00749999999999998, -1.2793585635328952e-17)
-            custom point3d localPos1 = (-1.3877787807814457e-17, 0.0074999999999999815, -1.5612511283791264e-17)
-            custom double restLength = 0.044999999999999984
+            custom point3d localPos1 = (-2.7538735181131813e-17, 0.007499999999999981, -1.5612511283791264e-17)
+            custom double restLength = 0.04499999999999996
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointBL_wheel_to_pinhole"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelBL_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeBL_bottom>
-            custom point3d localPos0 = (0.007499411369128054, -0.00009396337899904381, -5.637851296924623e-18)
+            custom point3d localPos0 = (0.007499411369128047, -0.00009396337899904381, -5.204170427930421e-18)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 0.019907598985765818
             custom token restLengthSource = "derived"
@@ -1054,17 +1054,17 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelBR_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelBR_bottom>
             custom point3d localPos0 = (0, 0.007500000000000019, -2.6020852139652106e-17)
-            custom point3d localPos1 = (-1.4094628242311558e-17, 0.007500000000000018, -2.5804011705155006e-17)
-            custom double restLength = 0.044999999999999984
+            custom point3d localPos1 = (-2.7755575615628914e-17, 0.007500000000000018, -2.5804011705155006e-17)
+            custom double restLength = 0.04499999999999996
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointBR_wheel_to_pinhole"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelBR_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeBR_bottom>
-            custom point3d localPos0 = (0.007499411369128054, -0.00009396337899906983, 3.903127820947816e-17)
+            custom point3d localPos0 = (0.007499411369128046, -0.00009396337899905726, 4.640385298237959e-17)
             custom point3d localPos1 = (0, 0, 0)
-            custom double restLength = 0.019907598985765784
+            custom double restLength = 0.019907598985765794
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointBR_pinhole_to_anchor"
@@ -1099,7 +1099,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/PinholeCL_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelCL_top>
             custom point3d localPos0 = (0, 0, 0)
-            custom point3d localPos1 = (-0.007499411369128061, -0.00009396337899905726, -4.640385298237959e-17)
+            custom point3d localPos1 = (-0.007499411369128047, -0.00009396337899905726, -4.640385298237959e-17)
             custom double restLength = 0.019907598985765794
             custom token restLengthSource = "derived"
         }
@@ -1108,7 +1108,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelCL_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelCL_bottom>
             custom point3d localPos0 = (4.336808689942018e-19, 0.007500000000000013, 2.5587171270657905e-17)
-            custom point3d localPos1 = (1.3660947373317356e-17, 0.007500000000000014, 2.5804011705155006e-17)
+            custom point3d localPos1 = (2.7755575615628914e-17, 0.007500000000000014, 2.5370330836160804e-17)
             custom double restLength = 0.04500000000000001
             custom token restLengthSource = "derived"
         }
@@ -1116,7 +1116,7 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelCL_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeCL_bottom>
-            custom point3d localPos0 = (0.007499411369128053, -0.00009396337899906333, -4.5536491244391186e-17)
+            custom point3d localPos0 = (0.007499411369128046, -0.00009396337899906355, -4.5102810375396984e-17)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 0.01990759898576579
             custom token restLengthSource = "derived"
@@ -1153,8 +1153,8 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/PinholeCR_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelCR_top>
             custom point3d localPos0 = (0, 0, 0)
-            custom point3d localPos1 = (-0.007499411369128061, -0.00009396337899904555, 2.6020852139652106e-18)
-            custom double restLength = 0.019907598985765818
+            custom point3d localPos1 = (-0.007499411369128047, -0.00009396337899904576, 2.6020852139652106e-18)
+            custom double restLength = 0.019907598985765815
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointCR_wheel_to_wheel"
@@ -1162,7 +1162,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelCR_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelCR_bottom>
             custom point3d localPos0 = (8.673617379884035e-19, 0.007499999999999981, 1.1492543028346347e-17)
-            custom point3d localPos1 = (1.474514954580286e-17, 0.0074999999999999815, 1.1492543028346347e-17)
+            custom point3d localPos1 = (2.8406096919120216e-17, 0.007499999999999981, 1.1709383462843448e-17)
             custom double restLength = 0.04500000000000001
             custom token restLengthSource = "derived"
         }
@@ -1170,7 +1170,7 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelCR_bottom>
             custom rel physics:body1 = </World/HangprinterScene/PinholeCR_bottom>
-            custom point3d localPos0 = (0.007499411369128054, -0.00009396337899904164, 5.637851296924623e-18)
+            custom point3d localPos0 = (0.007499411369128046, -0.00009396337899904164, 5.204170427930421e-18)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 0.019907598985765818
             custom token restLengthSource = "derived"
@@ -1198,7 +1198,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelD0_left_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD0_left_bottom>
             custom point3d localPos0 = (0.0006174815048889386, -0.007474537884787261, -9.324138683375338e-18)
-            custom point3d localPos1 = (0.0006174815048884254, -0.00747453788478722, 2.970713952610282e-17)
+            custom point3d localPos1 = (0.0006174815048885232, -0.007474537884787219, 2.992397996059992e-17)
             custom double restLength = 1.9125114378742933
             custom token restLengthSource = "derived"
         }
@@ -1206,7 +1206,7 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD0_left_bottom>
             custom rel physics:body1 = </World/HangprinterScene/WheelD0_right_top>
-            custom point3d localPos0 = (-0.0006174815095830453, 0.00747453788439947, -4.553649124439119e-18)
+            custom point3d localPos0 = (-0.0006174815095830735, 0.007474537884399471, -4.553649124439119e-18)
             custom point3d localPos1 = (-0.0006174815095825186, 0.007474537884399477, -1.3444106938820255e-17)
             custom double restLength = 1.9129972253242102
             custom token restLengthSource = "derived"
@@ -1215,16 +1215,16 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD0_right_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD0_right_bottom>
-            custom point3d localPos0 = (0.0006174815036412698, -0.0074745378848903345, -3.686287386450715e-18)
-            custom point3d localPos1 = (0.0006174815036407567, -0.007474537884890347, 1.6696713456276768e-17)
-            custom double restLength = 1.9125114378819799
+            custom point3d localPos0 = (0.0006174815036410477, -0.0074745378848903345, -3.469446951953614e-18)
+            custom point3d localPos1 = (0.0006174815036408545, -0.007474537884890346, 1.6696713456276768e-17)
+            custom double restLength = 1.91251143788198
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointD0_4"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD0_right_bottom>
             custom rel physics:body1 = </World/HangprinterScene/AttachD0>
-            custom point3d localPos0 = (-0.0006214896721313395, 0.007474205682708617, -1.1058862159352145e-17)
+            custom point3d localPos0 = (-0.0006214896721313259, 0.007474205682708617, -1.1058862159352145e-17)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 1.9315070275039325
             custom token restLengthSource = "derived"
@@ -1242,16 +1242,16 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD1_left_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD1_left_bottom>
-            custom point3d localPos0 = (0.00020928087828875341, -0.0074970795323233965, -1.452830911130576e-17)
-            custom point3d localPos1 = (0.0002092808782881983, -0.007497079532323409, -3.469446951953614e-17)
-            custom double restLength = 1.9125114379127246
+            custom point3d localPos0 = (0.0002092808782889759, -0.007497079532323396, -1.474514954580286e-17)
+            custom point3d localPos1 = (0.00020928087828828135, -0.007497079532323409, -3.469446951953614e-17)
+            custom double restLength = 1.9125114379127244
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointD1_2"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD1_left_bottom>
             custom rel physics:body1 = </World/HangprinterScene/WheelD1_right_top>
-            custom point3d localPos0 = (-0.00020928087829411046, 0.007497079532323261, 2.6020852139652106e-18)
+            custom point3d localPos0 = (-0.000209280878294138, 0.007497079532323261, 2.168404344971009e-18)
             custom point3d localPos1 = (-0.0002092808782934157, 0.007497079532323252, 9.84455572616838e-17)
             custom double restLength = 1.9118560657448682
             custom token restLengthSource = "derived"
@@ -1261,7 +1261,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelD1_right_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD1_right_bottom>
             custom point3d localPos0 = (0.00020928087746074952, -0.007497079532346525, 5.854691731421724e-18)
-            custom point3d localPos1 = (0.00020928087746019462, -0.007497079532346546, -3.0357660829594124e-17)
+            custom point3d localPos1 = (0.0002092808774602781, -0.0074970795323465456, -3.0140820395097023e-17)
             custom double restLength = 1.912511437866607
             custom token restLengthSource = "derived"
         }
@@ -1269,7 +1269,7 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD1_right_bottom>
             custom rel physics:body1 = </World/HangprinterScene/AttachD1>
-            custom point3d localPos0 = (-0.00021323550742809085, 0.007496968095061635, -6.938893903907228e-18)
+            custom point3d localPos0 = (-0.00021323550742807762, 0.007496968095061635, -6.938893903907228e-18)
             custom point3d localPos1 = (0, 0, 0)
             custom double restLength = 1.933001537848215
             custom token restLengthSource = "derived"
@@ -1288,7 +1288,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelD2_left_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD2_left_bottom>
             custom point3d localPos0 = (-0.0008239300527232984, -0.007454605238925771, 1.0842021724855044e-19)
-            custom point3d localPos1 = (-0.0008239300527233678, -0.007454605238925716, 1.0299920638612292e-18)
+            custom point3d localPos1 = (-0.0008239300527232984, -0.007454605238925716, 1.0299920638612292e-18)
             custom double restLength = 1.9125114378742938
             custom token restLengthSource = "derived"
         }
@@ -1296,9 +1296,9 @@ def Xform "World"
         {
             custom rel physics:body0 = </World/HangprinterScene/WheelD2_left_bottom>
             custom rel physics:body1 = </World/HangprinterScene/WheelD2_right_top>
-            custom point3d localPos0 = (0.0008239300527233678, 0.007454605238925716, -1.0299920638612292e-18)
+            custom point3d localPos0 = (0.0008239300527233817, 0.007454605238925716, -1.0299920638612292e-18)
             custom point3d localPos1 = (0.0008239300527232984, 0.007454605238925716, 1.5720931501039814e-18)
-            custom double restLength = 1.9127090735394134
+            custom double restLength = 1.9127090735394132
             custom token restLengthSource = "derived"
         }
         def CableJoint "JointD2_3"
@@ -1306,7 +1306,7 @@ def Xform "World"
             custom rel physics:body0 = </World/HangprinterScene/WheelD2_right_top>
             custom rel physics:body1 = </World/HangprinterScene/WheelD2_right_bottom>
             custom point3d localPos0 = (-0.0008239300527232984, -0.007454605238925771, 1.0842021724855044e-19)
-            custom point3d localPos1 = (-0.0008239300527233678, -0.007454605238925716, 1.0299920638612292e-18)
+            custom point3d localPos1 = (-0.0008239300527232984, -0.007454605238925716, 1.0299920638612292e-18)
             custom double restLength = 1.9125114378742938
             custom token restLengthSource = "derived"
         }
@@ -1326,7 +1326,7 @@ def Xform "World"
             custom bool[] cablePath:clockwise = [1, 1, 1, 1, 1, 1, 1]
             custom rel cablePath:joints = [</World/HangprinterScene/JointAL_0>, </World/HangprinterScene/JointAL_anchor_to_pinhole>, </World/HangprinterScene/JointAL_pinhole_to_wheel>, </World/HangprinterScene/JointAL_wheel_to_wheel>, </World/HangprinterScene/JointAL_wheel_to_pinhole>, </World/HangprinterScene/JointAL_pinhole_to_anchor>]
             custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "pinhole", "rolling", "rolling", "pinhole", "attachment"]
-            custom double[] cablePath:stored = [1.5323562823235448, 0, 0, 0.01187493828793947, 0.011874938287939472, 0, 0]
+            custom double[] cablePath:stored = [1.5323562823235448, 0, 0, 0.01187493828793947, 0.01187493828793947, 0, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1340,7 +1340,7 @@ def Xform "World"
             custom bool[] cablePath:clockwise = [1, 1, 1, 1, 1, 1, 1]
             custom rel cablePath:joints = [</World/HangprinterScene/JointAR_0>, </World/HangprinterScene/JointAR_anchor_to_pinhole>, </World/HangprinterScene/JointAR_pinhole_to_wheel>, </World/HangprinterScene/JointAR_wheel_to_wheel>, </World/HangprinterScene/JointAR_wheel_to_pinhole>, </World/HangprinterScene/JointAR_pinhole_to_anchor>]
             custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "pinhole", "rolling", "rolling", "pinhole", "attachment"]
-            custom double[] cablePath:stored = [1.5323562822687433, 0, 0, 0.01187493828793947, 0.011874938287939472, 0, 0]
+            custom double[] cablePath:stored = [1.5323562822687433, 0, 0, 0.01187493828793947, 0.01187493828793947, 0, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1354,7 +1354,7 @@ def Xform "World"
             custom bool[] cablePath:clockwise = [1, 1, 1, 1, 1, 1, 1]
             custom rel cablePath:joints = [</World/HangprinterScene/JointBL_0>, </World/HangprinterScene/JointBL_anchor_to_pinhole>, </World/HangprinterScene/JointBL_pinhole_to_wheel>, </World/HangprinterScene/JointBL_wheel_to_wheel>, </World/HangprinterScene/JointBL_wheel_to_pinhole>, </World/HangprinterScene/JointBL_pinhole_to_anchor>]
             custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "pinhole", "rolling", "rolling", "pinhole", "attachment"]
-            custom double[] cablePath:stored = [2.2922321588528884, 0, 0, 0.011874938288248864, 0.011874938288248874, 0, 0]
+            custom double[] cablePath:stored = [2.2922321588528884, 0, 0, 0.011874938288248864, 0.011874938288248888, 0, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1382,7 +1382,7 @@ def Xform "World"
             custom bool[] cablePath:clockwise = [1, 1, 1, 1, 1, 1, 1]
             custom rel cablePath:joints = [</World/HangprinterScene/JointCL_0>, </World/HangprinterScene/JointCL_anchor_to_pinhole>, </World/HangprinterScene/JointCL_pinhole_to_wheel>, </World/HangprinterScene/JointCL_wheel_to_wheel>, </World/HangprinterScene/JointCL_wheel_to_pinhole>, </World/HangprinterScene/JointCL_pinhole_to_anchor>]
             custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "pinhole", "rolling", "rolling", "pinhole", "attachment"]
-            custom double[] cablePath:stored = [2.0509596496938864, 0, 0, 0.011874938288248878, 0.011874938288248869, 0, 0]
+            custom double[] cablePath:stored = [2.0509596496938864, 0, 0, 0.011874938288248878, 0.011874938288248857, 0, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1396,7 +1396,7 @@ def Xform "World"
             custom bool[] cablePath:clockwise = [1, 1, 1, 1, 1, 1, 1]
             custom rel cablePath:joints = [</World/HangprinterScene/JointCR_0>, </World/HangprinterScene/JointCR_anchor_to_pinhole>, </World/HangprinterScene/JointCR_pinhole_to_wheel>, </World/HangprinterScene/JointCR_wheel_to_wheel>, </World/HangprinterScene/JointCR_wheel_to_pinhole>, </World/HangprinterScene/JointCR_pinhole_to_anchor>]
             custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "pinhole", "rolling", "rolling", "pinhole", "attachment"]
-            custom double[] cablePath:stored = [2.050959666844228, 0, 0, 0.011874938288248867, 0.011874938288248848, 0, 0]
+            custom double[] cablePath:stored = [2.050959666844228, 0, 0, 0.011874938288248867, 0.011874938288248834, 0, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1411,7 +1411,7 @@ def Xform "World"
             custom rel cablePath:joints = [</World/HangprinterScene/JointD0_0>, </World/HangprinterScene/JointD0_1>, </World/HangprinterScene/JointD0_2>, </World/HangprinterScene/JointD0_3>, </World/HangprinterScene/JointD0_4>]
             custom token[] cablePath:linkTypes = ["hybrid", "rolling", "rolling", "rolling", "rolling", "attachment"]
             custom token[] cablePath:storedMode = ["manual", "manual", "manual", "manual", "manual", "manual"]
-            custom double[] cablePath:stored = [1.9304881345380607, 0.012417904079293227, 0.023561944906634054, 0.023561944895961955, 0.023565966813574153, 0]
+            custom double[] cablePath:stored = [1.9304881345380607, 0.012417904079293227, 0.023561944906633984, 0.023561944895961737, 0.023565966813574046, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1425,7 +1425,7 @@ def Xform "World"
             custom rel cablePath:joints = [</World/HangprinterScene/JointD1_0>, </World/HangprinterScene/JointD1_1>, </World/HangprinterScene/JointD1_2>, </World/HangprinterScene/JointD1_3>, </World/HangprinterScene/JointD1_4>]
             custom token[] cablePath:linkTypes = ["hybrid", "rolling", "rolling", "rolling", "rolling", "attachment"]
             custom token[] cablePath:storedMode = ["manual", "manual", "manual", "manual", "manual", "manual"]
-            custom double[] cablePath:stored = [1.9301347837530138, 0.012009030898247728, 0.023561944901929362, 0.023561944901090457, 0.023565901101717995, 0]
+            custom double[] cablePath:stored = [1.9301347837530138, 0.012009030898247949, 0.023561944901929307, 0.023561944901090457, 0.023565901101717898, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001
@@ -1439,7 +1439,7 @@ def Xform "World"
             custom rel cablePath:joints = [</World/HangprinterScene/JointD2_0>, </World/HangprinterScene/JointD2_1>, </World/HangprinterScene/JointD2_2>, </World/HangprinterScene/JointD2_3>, </World/HangprinterScene/JointD2_4>]
             custom token[] cablePath:linkTypes = ["hybrid", "rolling", "rolling", "rolling", "rolling", "attachment"]
             custom token[] cablePath:storedMode = ["manual", "manual", "manual", "manual", "manual", "manual"]
-            custom double[] cablePath:stored = [1.929240711070857, 0.010974126447716113, 0.023561944901923447, 0.02356194490192345, 0.02356602121749538, 0]
+            custom double[] cablePath:stored = [1.929240711070857, 0.010974126447716113, 0.023561944901923364, 0.02356194490192345, 0.02356602121749531, 0]
             custom double cablePath:stiffnessPerUnitLength = 20000
             custom double cablePath:dampingPerUnitLength = 5
             custom double cablePath:halfWidth = 0.001

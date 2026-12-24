@@ -2,19 +2,28 @@ import fs from 'node:fs';
 import { SCENES } from '../../../machines/catalog.js';
 import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
-import { printInstallation, RESTING_NOZZLE_GAP } from '../../../hp-sim-3d/app/printInstallation.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { AngularVelocityComponent, PositionComponent, RigidBodyComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 
+// Slideprinters rest on their spools or attachments with the nozzle 0.05 mm above the bed.
+const RESTING_NOZZLE_GAP = .00005;
+
 function home(source, lineLayeringEnabled) {
   const { world } = createHeadlessWorld(source, { lineLayeringEnabled, printContact: true });
-  const components = Type => world.query([Type]).map(id => world.getComponent(id, Type));
-  const [tool] = components(ExtruderComponent);
-  return {
-    tool,
-    lengths: components(CablePathComponent).map(path => path.totalRestLength),
-    joints: components(CableJointComponent).map(j => [j.attachmentPointA_world, j.attachmentPointB_world]),
-  };
+  try {
+    const components = Type => world.query([Type]).map(id => world.getComponent(id, Type));
+    const [tool] = components(ExtruderComponent);
+    return {
+      tipZ: tool.tipPos.z,
+      lengths: components(CablePathComponent).map(path => path.totalRestLength),
+      joints: components(CableJointComponent).map(j => [
+        j.attachmentPointA_world.clone(),
+        j.attachmentPointB_world.clone(),
+      ]),
+    };
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
+  }
 }
 
 // Bound the downward slope over the workshop bed for any level pose
@@ -33,25 +42,14 @@ function bedClearance([a, b]) {
   return high.z + fraction * (guide.z - high.z);
 }
 
-test.each(Object.keys(SCENES))('%s clears the bed while retaining cable geometry and tip home', path => {
+test.each(Object.keys(SCENES))('%s clears the bed while homing the nozzle', path => {
   const source = fs.readFileSync(path, 'utf8');
-  const raised = printInstallation(path.split('/').pop(), source);
   for (const layered of [false, true]) {
-    const before = home(source, layered);
-    const after = home(raised, layered);
-    const lift = after.tool.coldEndPos.z - before.tool.coldEndPos.z;
-    expect(after.tool.tipPos.z).toBeCloseTo(path.includes('slideprinter') ? RESTING_NOZZLE_GAP : 0, 10);
-    expect(after.lengths.length).toBeGreaterThan(0);
-    expect(after.lengths).toHaveLength(before.lengths.length);
-    after.lengths.forEach((value, i) => expect(value).toBeCloseTo(before.lengths[i], 10));
-    expect(after.joints).toHaveLength(before.joints.length);
-    after.joints.forEach((ends, i) => ends.forEach((point, j) => {
-      const original = before.joints[i][j];
-      expect(point.x).toBeCloseTo(original.x, 10);
-      expect(point.y).toBeCloseTo(original.y, 10);
-      expect(point.z).toBeCloseTo(original.z + lift, 10);
-    }));
-    const clearance = Math.min(...after.joints.map(bedClearance));
+    const { tipZ, lengths, joints } = home(source, layered);
+    expect(tipZ).toBeCloseTo(path.includes('slideprinter') ? RESTING_NOZZLE_GAP : 0, 10);
+    expect(lengths.length).toBeGreaterThan(0);
+    expect(joints.length).toBeGreaterThan(0);
+    const clearance = Math.min(...joints.map(bedClearance));
     expect(Number.isFinite(clearance)).toBe(true);
     // Level Slideprinter lines clear the bed by the height of their carriage supports.
     expect(clearance).toBeGreaterThan(.01 - 1e-9);
@@ -61,7 +59,7 @@ test.each(Object.keys(SCENES))('%s clears the bed while retaining cable geometry
 const SLIDEPRINTERS = Object.keys(SCENES).filter(path => path.includes('slideprinter'));
 
 test.each(SLIDEPRINTERS)('%s rests on its corners with the nozzle at the bed', path => {
-  const scene = printInstallation(path.split('/').pop(), fs.readFileSync(path, 'utf8'));
+  const scene = fs.readFileSync(path, 'utf8');
   const { world, dt } = createHeadlessWorld(scene, { printContact: true });
   try {
     const contact = world.getResource('printContact');
