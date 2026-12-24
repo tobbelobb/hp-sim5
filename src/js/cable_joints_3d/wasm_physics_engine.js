@@ -1,4 +1,4 @@
-import { RustPhysicsEngine } from './rust_physics_engine.js';
+import { RustPhysicsEngine, ENTITY_LEN } from './rust_physics_engine.js';
 import { NativePhysicsEngine } from './native_physics_engine.js';
 export { RustPhysicsSystem } from './rust_physics_engine.js';
 
@@ -14,18 +14,18 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
   physicsEngine = 'rust-wasm';
   constructor(module) {
     const exports = new WebAssembly.Instance(module, {}).exports;
-    if (exports.abi_version() !== 5) throw new Error('Unsupported Rust physics Wasm ABI (expected 5)');
+    if (exports.abi_version() !== 6) throw new Error('Unsupported Rust physics Wasm ABI (expected 6)');
     let handle = 0, buffer;
     super({
       create(bodies, paths, count) {
         const ptr = exports.alloc_buffer(bodies.length + paths.length);
         const memory = new Float64Array(exports.memory.buffer);
         memory.set(bodies, ptr / 8); memory.set(paths, ptr / 8 + bodies.length);
-        handle = exports.engine_create(ptr, bodies.length / 160, ptr + bodies.byteLength, count);
+        handle = exports.engine_create(ptr, bodies.length / ENTITY_LEN, ptr + bodies.byteLength, count);
         exports.free_buffer(ptr, bodies.length + paths.length);
         buffer = exports.memory.buffer;
       },
-      entities: () => new Float64Array(exports.memory.buffer, exports.engine_entities(handle), exports.engine_entity_count(handle) * 160),
+      entities: () => new Float64Array(exports.memory.buffer, exports.engine_entities(handle), exports.engine_entity_count(handle) * ENTITY_LEN),
       options: () => new Float64Array(exports.memory.buffer, exports.engine_options(handle), exports.engine_options_len()),
       path: index => new Float64Array(exports.memory.buffer, exports.engine_path(handle, index), exports.engine_path_len(handle, index)),
       setCableSpoolParams(index, kr, strainedMode, initTension) {

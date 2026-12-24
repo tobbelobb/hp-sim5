@@ -483,7 +483,7 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
         let (dt, inputs) = &rec.steps[0];
         let angle_before = a.entities[0][ent::ENCODER_ANGLE];
         for w in [&mut a, &mut b] {
-            recording::apply(w, inputs);
+            recording::apply(w, &rec, inputs);
             w.step(*dt).unwrap();
         }
         let mut max_angle = 0.0_f64;

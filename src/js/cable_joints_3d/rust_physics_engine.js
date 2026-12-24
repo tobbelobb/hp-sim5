@@ -10,7 +10,8 @@ import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_steppe
 // See `Row` in lib.rs (built in engine.rs) for how the per-unit-length cable
 // properties become per-row XPBD compliance and damping.
 // Packed record layouts (entity, path header, link, segment): src/wasm/cable_solver/src/layout.rs.
-const E = 160, H = 9, L = 5, J = 16;
+const E = 164, H = 9, L = 5, J = 16;
+export const ENTITY_LEN = E;
 export const CONTACT_LAYOUT = Object.freeze({
   CONTACT_FRICTION: 61,
   NOZZLE_ACTIVE: 148,
@@ -275,6 +276,7 @@ export class RustPhysicsEngine {
         m?.numPolePairs ?? 50, m?.dampingCoeff ?? 0, m?.maxSpeedRad ?? 600, +Boolean(m?.closedLoop),
         m?.targetTorque ?? 0, m?.windageCoeff ?? NaN, m?.coulombFriction ?? NaN, m?.stictionTorque ?? NaN,
         m?.stictionSpeed ?? NaN, m?.coggingTorque ?? NaN, m?.coggingFreq ?? NaN], 107);
+      a.set([m?.driveCurrent ?? NaN, m?.phaseResistance ?? NaN, m?.phaseInductance ?? NaN, m?.supplyVoltage ?? NaN], 160);
       putV(a, 121, c.encoder?.axis); a[124] = c.mass?.mass ?? 0;
       a[125] = m?.missedSteps ?? 0; a[126] = m?.currentMissedSteps ?? 0; a[127] = m?.missedStepEncoderOffset ?? NaN;
       a[130] = m?.servoIntegralTorque ?? 0; a[134] = m?.driveTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
@@ -368,6 +370,8 @@ export class RustPhysicsEngine {
         this.bind(c.motor, 'servoIntegralTorque', o + 130); this.bind(c.motor, 'servoError', o + 132);
         this.bind(c.motor, 'servoEngaged', o + 136, null, Boolean, Number);
         this.bind(c.motor, 'driveTorque', o + 134);
+        ['driveCurrent', 'phaseResistance', 'phaseInductance', 'supplyVoltage'].forEach((key, j) => this.bind(c.motor, key, o + 160 + j,
+          null, x => Number.isNaN(x) ? undefined : x, x => x ?? NaN));
       }
     }
   }

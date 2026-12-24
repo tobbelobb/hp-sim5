@@ -79,7 +79,7 @@ Add a phenomenon here and a row in the map together.
 - E4 Bed and deposited-bead contact with Coulomb sliding friction (nozzle tip and rigid-frame probes; simulator-only, illustrative unvalidated parameters)
 
 ## Motor and drive
-- M1 Open-loop stepper: detent torque, missed steps
+- M1 Open-loop stepper: detent torque, pull-out torque falling with speed (winding resistance and inductance, back-EMF, driver supply voltage), missed steps
 - M2 Closed-loop servo: current limit, position loop
 - M3 Torque-mode electromechanics: torque constant, speed droop, back-EMF damping
 - M4 Motor Coulomb friction and stiction (Stribeck)
