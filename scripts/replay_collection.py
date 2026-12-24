@@ -32,11 +32,29 @@ def recorded_layering(events):
     return True
 
 
+# Before service_settings were traced, a native world ran open-loop motors and every
+# world's servos the scene's drives (speed-up 1; NaN in the engine read as 1).
+UNTRACED_SERVICE_SETTINGS = {'closedLoopMotorsEnabled': False, 'closedLoopServoSpeedup': 1}
+
+
+def recorded_service_settings(events):
+    """The motors the recorded world started with (NativeSession and autocal_headless.mjs trace them)."""
+    with events.open() as trace:
+        for line in trace:
+            event = json.loads(line)
+            if event['step'] != 0:
+                break
+            if event['type'] == 'service_settings':
+                return {**UNTRACED_SERVICE_SETTINGS,
+                        **{key: event[key] for key in UNTRACED_SERVICE_SETTINGS if key in event}}
+    return dict(UNTRACED_SERVICE_SETTINGS)
+
+
 async def replay(args):
     args.output.mkdir(parents=True, exist_ok=False)
     layering = recorded_layering(args.events)
     session = NativeSession(ROOT, args.output, args.scene, backend=args.backend, record=not args.no_record,
-                            layering=layering)
+                            layering=layering, simulation_settings=recorded_service_settings(args.events))
     result = {'kind': 'frozen_collection_replay', 'backend': args.backend, 'record': not args.no_record,
               'scene_sha256': hashlib.sha256(session.frozen_scene.encode()).hexdigest(),
               'events_sha256': hashlib.sha256(args.events.read_bytes()).hexdigest(),
@@ -67,9 +85,11 @@ async def replay(args):
                     if settings:
                         session.js_physics.request(settings=settings)
                 await session.handle(payload)
-            elif event['type'] == 'service_settings' and 'closedLoopServoSpeedup' in event:
-                # The servo tracking the headless service started with.
-                session.js_physics.request(settings={'closedLoopServoSpeedup': event['closedLoopServoSpeedup']})
+            elif event['type'] == 'service_settings':
+                # The motors the recorded world (re)started with.
+                settings = {key: event[key] for key in UNTRACED_SERVICE_SETTINGS if key in event}
+                if settings:
+                    session.js_physics.request(settings=settings)
             elif event['type'] == 'encoder_response' and event['axes']:
                 angles = session.encoder_angles(event['axes'])
                 error = max(abs(first - second) for first, second in zip(angles, event['angles_deg']))

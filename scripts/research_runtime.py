@@ -111,9 +111,13 @@ class Runtime:
             rrf_hash = hashlib.sha256(binary.read_bytes()).hexdigest()
             candidate = NativeSession(ROOT, directory, backend=configuration.backend,
                 record=os.environ.get('HP_SIM5_RECORD', '1') != '0',
-                frozen_scene=(directory / 'scene.usda').read_text(), layering=configuration.layering)
+                frozen_scene=(directory / 'scene.usda').read_text(), layering=configuration.layering,
+                simulation_settings=configuration.simulation_settings())
             candidate_state = candidate.status()
             metadata['geometry'] = {key: candidate_state[key] for key in ('layering_flags', 'cable_half_widths_m')}
+            # The motors this world runs, as its physics worker applied them.
+            metadata['simulation_settings'] = candidate_state['simulation_settings']
+            metadata['effective_settings']['servo_speedup'] = candidate_state['simulation_settings']['closedLoopServoSpeedup']
             async with self.browser_lock:
                 await self.close_session()
                 retired = True
@@ -251,6 +255,7 @@ class Runtime:
                     'start_step': self.session.step, 'dt_s': self.session.dt,
                     'events_start_byte': self.session.events.tell(),
                     'clock': self.session.status()['clock'], 'artifacts': artifacts,
+                    'simulation_settings': self.session.status()['simulation_settings'],
                     'scene_sha256': hashlib.sha256(self.session.frozen_scene.encode()).hexdigest(),
                     'rrf_sha256': self.rrf_hash, 'firmware_config_sha256': self.config_hash,
                     'python_source_sha256': self.python_source_hash, 'bridge_source_sha256': self.bridge_source_hash,

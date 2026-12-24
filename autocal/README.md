@@ -25,6 +25,12 @@ last. The same collector and acceptance checks run on hardware and in
 simulation. On simulation builds, `--collector-args --line-layering` selects
 a catalogued layered configuration where one exists.
 
+Simulated closed-loop motors run the scenes' ODrive servo drives, like every
+collection world. `--servo-speedup perfect` selects perfect tracking, and
+`--servo-speedup S` selects an ODrive sped up S ≥ 1 times. See
+[Servo Tracking](../hp-sim-3d/README.md). The headless manifest's `settings`
+record the servos that ran.
+
 For `--machine-type slideprinter --headless-sim`, Autocal uses the
 [table-supported calibration scene](../public/usd_scenes/calibration/slideprinter.usda)
 with the stock Slideprinter RRF configuration. The browser demo scene uses

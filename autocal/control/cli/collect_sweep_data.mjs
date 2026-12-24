@@ -18,6 +18,7 @@ import {
   waitForRrfSimulator,
 } from '../primitives/encoder_utils.mjs';
 import { normalizeMachineType } from '../primitives/machine_type.mjs';
+import { collectionServoSpeedup, reportedServoSpeedup } from '../../../hp-sim-3d/app/servo-tracking.js';
 import {
   DEFAULT_KLIPPY_CONFIG_PATH,
   DEFAULT_KLIPPY_SOCKET_PATH,
@@ -190,6 +191,16 @@ async function ensureKlippySimulator({
   });
 }
 
+// The simulator's motors for a collection: closed loop on the scenes' ODrive
+// drives unless --open-loop-motors or --servo-speedup say otherwise, the same
+// default as every collection world (servo-tracking.js COLLECTION_SERVO_SPEEDUP).
+export function simulatorMotorSettings(args) {
+  return {
+    closedLoopMotorsEnabled: !args.openLoopMotors,
+    closedLoopServoSpeedup: reportedServoSpeedup(collectionServoSpeedup(args.servoSpeedup)),
+  };
+}
+
 export function parseBridgeArgs(argv) {
   const envServer = process.env.RRF_SERVER_URL;
   const args = {
@@ -221,6 +232,7 @@ export function parseBridgeArgs(argv) {
     machineType: null,
     openLoopMotors: false,
     physicsSubsteps: null,
+    servoSpeedup: null,
     sweepRange: null,
     sweepPoints: null,
     maxSweeps: null,
@@ -336,6 +348,9 @@ export function parseBridgeArgs(argv) {
       }
     } else if (arg === '--open-loop-motors') {
       args.openLoopMotors = true;
+    } else if (arg === '--servo-speedup') {
+      args.servoSpeedup = argv[++i] ?? '';
+      collectionServoSpeedup(args.servoSpeedup);
     } else if (arg === '--machineType' || arg === '--machine-type') {
       args.machineType = argv[++i] || null;
     } else if (arg === '--sweepRange') {
@@ -492,6 +507,8 @@ Options:
   --trace                    Tell hp-sim to plot a trace of its movements (default: on)
   --physics-substeps <count> Physics integrations per firmware tick, 1–16 (default: simulator setting from machine catalogue)
   --open-loop-motors         Use open-loop simulator motors (default: closed-loop)
+  --servo-speedup <s>        Closed-loop servo tracking: odrive (the scenes' ODrive drives, the default for
+                             collections), perfect, or a speed-up s >= 1 of the ODrive
   --line-layering             Enable simulator line layering (also automatic for nonzero M666 Q)
   --no-trace                 Disable hp-sim trace plotting
   --output-file <path>       Output JSON path (default: sweep_data_<machine>_<timestamp>.json)
@@ -679,7 +696,7 @@ async function collect(argv, session) {
       }
       if (args.sim) {
         await sendHpSimSettings(bridgeCtx, {
-          closedLoopMotorsEnabled: !args.openLoopMotors,
+          ...simulatorMotorSettings(args),
           ...(args.physicsSubsteps !== null ? { physicsSubsteps: args.physicsSubsteps } : {}),
           lineLayeringEnabled: Boolean(args.lineLayering || (Number.isFinite(Number(args.forceBuildupFactor)) && Number(args.forceBuildupFactor) !== 0)),
           ...(!args.headlessUrl ? { machineType } : {}),

@@ -55,6 +55,7 @@ def test_retired_legacy_research_overrides_are_rejected(options):
     {'collection': {'force_max_n': 9.2}},
     {'collection': {'force_low_n': .1, 'force_mid_n': .2, 'force_max_n': 11}},
     {'collection': {'sensor_collection_force_n': float('inf')}},
+    {'collection': {'servo_speedup': .5}}, {'collection': {'servo_speedup': 'fast'}},
     {'recording_mode': 'debug'}, {'recording_mode': None}, {'recording_mode': True},
 ])
 def test_autocal_rejects_unbounded_or_untyped_settings(args):
@@ -72,6 +73,15 @@ def test_autocal_command_runs_one_production_cli_with_explicit_configuration(tmp
     assert '--spool-inner-iters' not in argv
     cfg = settings({'machine': 'hp3', 'collection': {'force_low_n': .01, 'force_mid_n': .23, 'force_max_n': 9.2}})
     assert '--no-auto-tune-force' in command(ROOT, tmp_path, cfg)
+
+
+@pytest.mark.parametrize('servo', ['perfect', 'odrive', 31.6])
+def test_autocal_servo_speedup_reaches_the_collector(tmp_path, servo):
+    # Omitted, the collector sends the collection default, the scenes' ODrive drives.
+    assert '--servo-speedup' not in command(ROOT, tmp_path, settings({'machine': 'hp3'}))
+    argv = command(ROOT, tmp_path, settings({'machine': 'hp3', 'collection': {'servo_speedup': servo}}))
+    collector = argv[argv.index('--collector-args') + 1:]
+    assert collector[collector.index('--servo-speedup') + 1] == str(servo)
 
 
 @pytest.mark.parametrize('mode', ['none', 'events', 'sampled', 'full'])

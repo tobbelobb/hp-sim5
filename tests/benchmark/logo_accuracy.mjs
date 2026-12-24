@@ -44,7 +44,7 @@ const { world, remote, dt } = createHeadlessWorld(scene, {
   cableSolverBackend: args.solver === 'wasm'
     ? new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(new URL('public/wasm/cable_solver.wasm', root)))) : undefined,
   lineLayeringEnabled: machine.line_layering, closedLoopMotorsEnabled: !args['open-loop'],
-  closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup'] === 'perfect' ? 'perfect' : Number(args['servo-speedup'])),
+  closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup']),
   physicsSubsteps: args.substeps === undefined ? undefined : Number(args.substeps),
 });
 try {
