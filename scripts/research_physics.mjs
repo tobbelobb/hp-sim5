@@ -15,6 +15,7 @@ import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_moto
 import { ExtruderComponent, estimateEffectorRotation } from '../hp-sim-3d/app/hangprinter_extruder.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
 import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
+import { setClosedLoopServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 
 // Keep stdout strictly a request/reply protocol, including scene-load warnings.
 console.log = console.warn = (...args) => console.error(...args);
@@ -87,6 +88,9 @@ for await (const line of readline.createInterface({input: process.stdin})) {
       throw new Error('Worker advances are bounded to 50 fixed steps');
     }
     if (request.settings?.physicsSubsteps !== undefined) setPhysicsSubsteps(world, request.settings.physicsSubsteps);
+    if (request.settings?.closedLoopServoSpeedup !== undefined) {
+      setClosedLoopServoSpeedup(world, request.settings.closedLoopServoSpeedup);
+    }
     if (typeof request.settings?.closedLoopMotorsEnabled === 'boolean') {
       setClosedLoopMotorFeatureFlags(world, request.settings.closedLoopMotorsEnabled);
     }

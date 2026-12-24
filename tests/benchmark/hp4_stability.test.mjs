@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { PositionComponent, AngularVelocityComponent, RigidBodyComponent } from '../../src/js/cable_joints_3d/ecs.js';
-import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 
 preparePhysicsArtifacts('native');
@@ -18,12 +17,14 @@ const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import
 const saved = JSON.parse(fs.readFileSync(new URL('../fixtures/hp4_loaded_stability.json', import.meta.url)),
   (key, value) => ['NaN', 'Infinity', '-Infinity'].includes(value) ? Number(value) : value);
 
-function settle(substeps, holdingTorque) {
+// The closed-loop motors are the scene's ODrive servo drives as configured
+// (speedup 1), whose finite gains and current lag take part in the rocking.
+function settle(substeps, closedLoopServoSpeedup = 1) {
   assert.equal(saved.formatVersion, 1);
   assert.equal(createHash('sha256').update(scene).digest('hex'), saved.sceneSha256,
     'Regenerate the loaded checkpoint when the HP4 scene changes');
   const { world, remote, dt } = createHeadlessWorld(scene, {
-    lineLayeringEnabled: false, closedLoopMotorsEnabled: true, physicsSubsteps: substeps,
+    lineLayeringEnabled: false, closedLoopMotorsEnabled: true, physicsSubsteps: substeps, closedLoopServoSpeedup,
   });
   assert.equal(dt, .002);
   assert.equal(world.getResource('physicsSubsteps'), substeps);
@@ -33,11 +34,6 @@ function settle(substeps, holdingTorque) {
   backend.regions.forEach((region, index) => region.data.set(saved.regions[index]));
   // Slot 5 of each saved path record held a historical iteration count; the
   // current solver ignores it.
-  if (holdingTorque !== undefined) {
-    for (const motor of world.query([StepperMotorComponent])) {
-      world.getComponent(motor, StepperMotorComponent).holdingTorque = holdingTorque;
-    }
-  }
   const body = world.query([RigidBodyComponent])[0];
   assert(world.getComponent(body, AngularVelocityComponent).omega.length() > 1, 'start with real rocking');
   let minZ = Infinity, maxZ = -Infinity, maxOmega = 0;
@@ -60,9 +56,9 @@ for (const substeps of [1, 2, 4]) {
   test(`HP4 loaded recording state settles at production firmware cadence: ${substeps} substeps`,
     () => settle(substeps));
 }
-// The servo is tuned from the motor's holding torque. Its current limit must
-// not turn a stronger or weaker motor into a limit cycle at the 2 ms step.
-for (const holdingTorque of [0.5, 4]) {
-  test(`HP4 loaded recording state settles with ${holdingTorque} Nm closed-loop motors at 1 substep`,
-    () => settle(1, holdingTorque));
+// A faster drive (higher gains and bandwidth, more current) or a perfect one
+// must not turn the loaded machine into a limit cycle at the 2 ms step.
+for (const speedup of [1000, Infinity]) {
+  test(`HP4 loaded recording state settles with ${speedup === Infinity ? 'perfect' : `${speedup}× ODrive`} servos at 1 substep`,
+    () => settle(1, speedup));
 }

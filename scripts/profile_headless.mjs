@@ -12,7 +12,7 @@ import { setImmediate } from 'node:timers/promises';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSnapshot.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
-import { normalizeServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
+import { normalizeServoSpeedup, setClosedLoopServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
 import { EncoderComponent, VelocityComponent, AngularVelocityComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -86,8 +86,11 @@ export function loadWorkload(source, events = false, { lineLayeringEnabled = tru
     if (payload?.type === 'command' || Array.isArray(payload?.commands)) {
       const commands = payload.type === 'command' ? [payload.command] : payload.commands;
       boundaries.push({ step: event.step, commands });
+    } else if (event.type === 'service_settings' && event.closedLoopServoSpeedup !== undefined) {
+      boundaries.push({ step: event.step, servoSpeedup: event.closedLoopServoSpeedup });
     } else if (payload?.type === 'simulation_settings') {
-      const { lineLayeringEnabled: layering, closedLoopMotorsEnabled, physicsSubsteps } = payload;
+      const { lineLayeringEnabled: layering, closedLoopMotorsEnabled, physicsSubsteps, closedLoopServoSpeedup } = payload;
+      if (closedLoopServoSpeedup !== undefined) boundaries.push({ step: event.step, servoSpeedup: closedLoopServoSpeedup });
       if (typeof layering === 'boolean' && layering !== lineLayeringEnabled) {
         throw new Error('Select the recorded layering via --layering and split traces containing layering changes');
       }
@@ -133,6 +136,7 @@ export function runTrajectory(instance, workload, steps, checkpointEvery = 1000,
       for (const command of boundary.commands ?? []) remote.addCommand(command);
       if (boundary.closedLoop !== undefined) setClosedLoopMotorFeatureFlags(world, boundary.closedLoop);
       if (boundary.physicsSubsteps !== undefined) setPhysicsSubsteps(world, boundary.physicsSubsteps);
+      if (boundary.servoSpeedup !== undefined) setClosedLoopServoSpeedup(world, boundary.servoSpeedup);
       if (observations && boundary.encoderRead) {
         const started = performance.now();
         const { axes, expected } = boundary.encoderRead;

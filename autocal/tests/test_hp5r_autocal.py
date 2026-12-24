@@ -54,8 +54,11 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
                      buildup_factor=0, keep_sim_alive=False)
 
     with HeadlessSimulation(args, []) as service:
+        # Perfect servos: this round trip checks the encoders and torque
+        # commands, not the drives' tracking (autocal's default is the ODrive).
         service.request('payload', payload={'type': 'simulation_settings',
-                                          'closedLoopMotorsEnabled': True})
+                                          'closedLoopMotorsEnabled': True,
+                                          'closedLoopServoSpeedup': 'perfect'})
 
         def send(line):
             return service.request('gcode', line=line)['result']['reply']
@@ -93,7 +96,10 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
 
     assert service.manifest['rrf_binary'] == str(archived_rrf)
     assert service.manifest['rrf_sha256'] == hashlib.sha256(archived_rrf.read_bytes()).hexdigest()
-    assert -25 < moved[3] - initial[3] < -15
+    # RRF commands 10 mm of line as 38.25° of D's spool, which a perfect servo
+    # turns. (The servo modelled on the holding torque stalled near 21°
+    # against the other lines; the ODrive drive reaches 35.4°.)
+    assert -39 < moved[3] - initial[3] < -37.5
     angles = np.asarray(windows)
     assert angles.shape == (4, 20, 5) and np.isfinite(angles).all()
     base, first, continued, restored = angles[:, :, 3].mean(axis=1)

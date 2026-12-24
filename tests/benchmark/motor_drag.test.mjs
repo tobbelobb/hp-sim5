@@ -17,10 +17,12 @@ preparePhysicsArtifacts('native', 'wasm');
 
 // Grab the effector with the app's hand cord, drag it, let go. Open-loop
 // steppers skip whole electrical cycles and stay there; closed-loop servos
-// yield while overpowered and return to their targets.
+// yield while overpowered and return to their targets. The servos are the
+// scenes' ODrive drives as configured: perfect servos never yield.
 function drag(scene, closed, pull, strength = 1, cableSolverBackend) {
   const source = fs.readFileSync(new URL(`../../public/usd_scenes/${scene}.usda`, import.meta.url), 'utf8');
-  const { world, dt } = createHeadlessWorld(source, { closedLoopMotorsEnabled: closed, requireRrfTimestep: false, cableSolverBackend });
+  const { world, dt } = createHeadlessWorld(source, { closedLoopMotorsEnabled: closed, closedLoopServoSpeedup: 1,
+    requireRrfTimestep: false, cableSolverBackend });
   try {
     setMotorStrength(world, strength);
     const body = world.query([RigidBodyComponent])[0];
