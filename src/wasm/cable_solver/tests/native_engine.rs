@@ -16,6 +16,7 @@ fn entity(id: f64, x: f64) -> Entity {
     e[ent::PHYSICAL_MASS] = f64::NAN;
     e[ent::WINDAGE..=ent::COGGING_PERIODS].fill(f64::NAN);
     e[ent::MISSED_STEP_ENCODER_OFFSET] = f64::NAN;
+    e[ent::WINDING_CURRENT..ent::WINDING_CURRENT + 2].fill(f64::NAN);
     e[ent::ECS_ID] = id;
     e
 }

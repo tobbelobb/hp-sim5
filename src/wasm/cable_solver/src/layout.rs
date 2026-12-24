@@ -168,7 +168,14 @@ pub mod entity {
     pub const PHASE_RESISTANCE: usize = 161;
     pub const PHASE_INDUCTANCE: usize = 162;
     pub const SUPPLY_VOLTAGE: usize = 163;
-    pub const LEN: usize = 164;
+    /// An open-loop stepper's iron losses (M1): a core-loss resistance (Ω)
+    /// across each winding's induced voltage. NaN: none.
+    pub const CORE_LOSS_RESISTANCE: usize = 164;
+    /// State: an open-loop stepper's two phase (magnetizing) currents (A) at
+    /// the end of the last step, which the next step starts from. NaN: the
+    /// chopper's command (a new world, torque mode, closed loop, no windings).
+    pub const WINDING_CURRENT: usize = 165;
+    pub const LEN: usize = 167;
 }
 
 /// Bits of `entity::COMPONENTS`: which host components an entity has.

@@ -35,6 +35,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorAL_top"
@@ -222,6 +223,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorBL_top"
@@ -397,6 +399,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorCL_top"
@@ -560,6 +563,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
         def Circle "WheelD0_left_top" (
