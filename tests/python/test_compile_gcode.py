@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import machines
 from scripts import compile_gcode
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +66,21 @@ def test_compiles_gcode_from_anywhere_with_each_firmware(tmp_path, firmware, req
     output = gcode.with_suffix(compile_gcode.SUFFIX[firmware])
     assert output.stat().st_size > 0
     assert gcode.read_bytes() == before
+
+
+@pytest.mark.parametrize('heating', ['', 'M109 S210\n'])
+def test_rrf_keeps_extrusion_whether_or_not_the_job_heats_the_tool(tmp_path, firmware_simulator, heating):
+    # RRF skips cold extrusion with a rate-limited warning, so a job that
+    # leaves heating to the printer would otherwise compile to no filament.
+    job = tmp_path / 'job.gcode'
+    job.write_text(f'{heating}G28\nG90\nM83\nG1 X10 Y0 E2 F1200\nG1 X10 Y10 E2\n')
+    assert compile_gcode.main([str(job), '--machine', 'hp4']) == 0
+    schedule = tmp_path / 'schedule.json'
+    subprocess.run(['node', 'scripts/headless_commands.mjs', str(job.with_suffix('.can')), str(schedule),
+                    '0.002', str(ROOT / machines.machine('hp4')['rrf_config'])], cwd=ROOT, check=True)
+    extruded = sum(move.get('E', 0) for entry in json.loads(schedule.read_text())
+                   for move in entry.get('commands', [entry]))
+    assert extruded == pytest.approx(4.0, abs=0.01)
 
 
 def test_rrf_output_without_motor_commands_is_an_error(tmp_path, firmware_simulator):
