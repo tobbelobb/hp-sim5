@@ -42,6 +42,9 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
 
@@ -265,6 +268,9 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
 
@@ -460,6 +466,9 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
 
@@ -642,6 +651,9 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
             vector3f physics:velocity = (0, 0, 0)
         }
 

@@ -81,6 +81,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -182,6 +183,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -283,6 +285,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -384,6 +387,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -485,6 +489,7 @@ def Xform "World"
             custom double stepper:phaseResistance = 0.9
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
+            custom double stepper:coreLossResistance = 62
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
