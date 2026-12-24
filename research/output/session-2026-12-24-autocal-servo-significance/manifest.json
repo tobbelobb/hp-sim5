@@ -1,0 +1,906 @@
+{
+ "experiments": [
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-perfect-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-odrive-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-perfect-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-odrive-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-perfect-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-odrive-r1",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 1
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-perfect-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-odrive-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-perfect-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-odrive-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-perfect-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-odrive-r2",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 2",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 2
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-perfect-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-odrive-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-perfect-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-odrive-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-perfect-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-odrive-r3",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 3",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 3
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-perfect-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-odrive-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-perfect-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-odrive-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-perfect-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-odrive-r4",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 4",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 4
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-perfect-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3-odrive-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-perfect-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_5",
+   "experiment_id": "srvsig2-hp5-odrive-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-perfect-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "slideprinter",
+   "experiment_id": "srvsig2-slide-odrive-r5",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 5",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 5
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3imp2-perfect",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "perfect",
+    "HP_SIM5_AUTOCAL_SCENE": "public/usd_scenes/research-tmp/hp3-imperfect-seed2.usda"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "perfect"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "perfect",
+    "repeat": 1,
+    "imperfect_seed": 2,
+    "truth": "research/output/session-2026-12-24-autocal-servo-significance/inputs/hp3-imperfect-seed2/imperfection.json"
+   }
+  },
+  {
+   "kind": "autocal",
+   "machine": "hangprinter_3",
+   "experiment_id": "srvsig2-hp3imp2-odrive",
+   "args": [
+    "--patience",
+    "8"
+   ],
+   "recording_mode": "none",
+   "solver": "native",
+   "timeout_s": 5400,
+   "max_physics_steps": 4500000,
+   "threads": 1,
+   "env": {
+    "HP_SIM5_SERVO_SPEEDUP": "1",
+    "HP_SIM5_AUTOCAL_SCENE": "public/usd_scenes/research-tmp/hp3-imperfect-seed2.usda"
+   },
+   "tags": [
+    "autocal-servo-significance",
+    "pr284",
+    "odrive"
+   ],
+   "metadata": {
+    "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 1",
+    "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+    "setting": "odrive",
+    "repeat": 1,
+    "imperfect_seed": 2,
+    "truth": "research/output/session-2026-12-24-autocal-servo-significance/inputs/hp3-imperfect-seed2/imperfection.json"
+   }
+  }
+ ]
+}

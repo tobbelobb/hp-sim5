@@ -1,0 +1,3430 @@
+[
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-perfect-r1-ukv4idl1/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-perfect-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-perfect-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "b9642183544f3bd6afa4e27859ad9a79481b9bc40e38633796306b63deb379c4",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "1855ce2138cb9b992c0bd98ca24c4315035f4d6c935723cc4f5f4611202aee10",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "eced5c1b8530f70cf6e18ed01edee27b068ed5bc6f67db92974dea67a05ac721",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "62b01ec328c5b244e45e62c6fd20ffa8c3aa27139d52ab284cc7122aa4ec33aa",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:26.156626+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 3.213
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:47.975151+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 3.213
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-odrive-r1-7529e_ll/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-odrive-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-odrive-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "43f93a19c2627ef100ff8470e68cfef825b7b602254ebdf947030e62dbdaf110",
+          "size_bytes": 1688,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "8a08e386f35a31f3bbcbf0858c5b217809fcacdd6c2c3574af542d1a6315074f",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "5e06bcf99ac0c126252ab4796b0fb1e974e487dfe1e34fe3b2dc3fadbc233134",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "e6bca024e4c97314415454fd740d5708fe63b07ab7c106caac63f00f075068c2",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:25.905716+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 2.96
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:47.981266+00:00",
+      "total_bytes": 5913
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 2.96
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-perfect-r1-wpc2z_vy/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-perfect-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-perfect-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "c83ba89ac7cf167fb738643ef66e0c96c9644e1eff2ad52853bab2c31b4da61d",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "0d336ee0ed79197541d106572b8a6e49febc213531d421c7c9d3e1c939a619dd",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "f775a4c6fa0a0c8bd7db09f8e18ed2702abe140f537b2835b308a54c208a2b51",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "1c76a6e14acfc0803c84794ecc030551582cb2aa14e7dca08c4d07fb13dacd49",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:25.654924+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 2.709
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:47.987046+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 2.709
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-odrive-r1-2d10t7vy/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-odrive-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-odrive-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "a79e99f8c39b8b11e78d8d549452c5b568432155e9ab42e998f25bac343d1bf5",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "64858818493398d024e3806e964dfc8b99475f9d2c2cabffd0ed1828dcbb0897",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "955d0f7df91604a1a5c89a0d98b7f4a5b06d51786edc277f1460dd7d50c75b1c",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "e9430b8b8fcef24a0a70bd010ba97214389be2ec4d9bab09f219fc453c2c30e2",
+          "size_bytes": 860,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "e27789424756d0c696bb628ab6c451cf1a457909eaa9a51370863b344923331a",
+          "size_bytes": 830,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:25.403953+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 2.457
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:47.993381+00:00",
+      "total_bytes": 6379
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 2.457
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-perfect-r1-h2duwefs/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-perfect-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-perfect-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "0624e4c707d31c7a58c29e7e310764a8983a7342df76762ee6f100a681113b4c",
+          "size_bytes": 1695,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "5b5dfc7c3e1bd70290e811cd44f57a8d773e8e8393ae565829c7f45d3817b077",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "bff40c7ff0f070349af88ddd32e1625bc6eb75b08a336f541d0cba14db3bc6bf",
+          "size_bytes": 2372,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "373686292fefde0ea51393c8e1fb8eb751d93ea7566f7e684f5e2723a04ad7aa",
+          "size_bytes": 867,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:26.490818+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.071
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:47.999089+00:00",
+      "total_bytes": 5969
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.071
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-odrive-r1-361kjmha/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-odrive-r1",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-odrive-r1",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "aaa4e4c4be750439750d8172c5a91829c9ec889e61263af1b4cc5bcc85183f1e",
+          "size_bytes": 1692,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "9c26c2d15100b65f5548a5773295144cc5054795aabd6abc8df0cd5bd8d94117",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "73e2667efce52afc91b60714d2f84ed74ff1d648b2cda106d60c8081c63fcda3",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r1",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "3adcf30b708fe3e0e490d90354cec0a9be193827bef49f113508d41b0ed68d62",
+          "size_bytes": 864,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r1/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:26.734686+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.07
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.005323+00:00",
+      "total_bytes": 5952
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.07
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-perfect-r2-68yn_8xw/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-perfect-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-perfect-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "59be7464cfafa19d20f510086ac227b36c92ab3cff81963597dc19e5ee086551",
+          "size_bytes": 1690,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "8125f0b681a79b0d41cd3ebc65cc7f31c66e4659d07a6502439b02de742344ae",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "fde80d252550c46ce8cd73cc88424ebfecdef80d0b2af0b8d8dbeacd37748ab6",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "4dcdd0ddd59082b09ac0206f56adda97715f4b80247a8c03c785520a0f3a4bb7",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:26.985381+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.07
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.011139+00:00",
+      "total_bytes": 5928
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.07
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-odrive-r2-n5h9b3cm/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-odrive-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-odrive-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "452fb5781cc9f9cc9219a109feacd447ad134f76bc3d48285cbeafb9819a1a98",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "411bdad040d868e5f8591efb7d1744fd8604ba597a3c2cd725849cb2d85bf780",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "56052d256910754134bbec28e21874fec9affb9501d3d795c5317e0faa2e71d2",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "6acb6fbfb3aa5a5e2574dca98c9df5cb4732f35ce3d5b8c48cc04f4fbdbf996f",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:27.187527+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.021
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.016804+00:00",
+      "total_bytes": 5914
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.021
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-perfect-r2-c298cozf/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-perfect-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-perfect-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "a287b9e825ee1e7ebf31bcad4c246bbbba4016c64f03a52ea71046394f30b260",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "95457b17ab4167e199d7099f6bde42dc2ad02777f057a8bcad62067f3e33c12b",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "fcefca4fff12e2b763ac4384a9ba1c92e0299f209cc8e3eaeda5652f60fa001e",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "24205b66a5054690bdc190bcc7eba693b984023988e59d57984e2f8c1e6d3fc5",
+          "size_bytes": 834,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:27.517477+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.021
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.022289+00:00",
+      "total_bytes": 5930
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.021
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-odrive-r2-yhmdwciz/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-odrive-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-odrive-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "e48eae62cf7658c79fba8b110ec6fed23be5e025a3169bd330de2b6fcd54768c",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "008400d8693a765a465f08fded92546b3b0701e7a4ff7fdf549e70a3c5e74124",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "f0d803528aa29ef3dcd0be65742d49a6ef5132f12051aa98c41f343b52f5d12a",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "10f96d8c7b5ef78a9353637b8f2e2425f90211ae1f96adb5b2f491c4008d2f54",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:27.764529+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.021
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.027532+00:00",
+      "total_bytes": 5914
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.021
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-perfect-r2-lo13w_bt/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-perfect-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-perfect-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "e3b4d8321c89ce6f45992b5984a3ce6729635ffc86bfe7c71bcc79c78489b4db",
+          "size_bytes": 1694,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "cbd57d6874aaeaade6221259eb13c67fe6e705a74d94835c266240c111d8cc88",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "c8ada24a4c8b41ae8ea69f4eb9948264f0e4166fae440219196ffd7ae62df7e6",
+          "size_bytes": 2372,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "5fa0361a6921c1f9748df483b1f10c3e5347f1520a40aa573f5805d1233eafaa",
+          "size_bytes": 866,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:28.014885+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.02
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.032824+00:00",
+      "total_bytes": 5967
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.02
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-odrive-r2-_fypebl3/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-odrive-r2",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-odrive-r2",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "4bdb8b48ab6d43b6d94b00bd0f8a3c8b93b6d6d85d5ee182891caf69e1ca5c33",
+          "size_bytes": 1693,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "e37716f85c6c4fc7560c91a01c9d7dff0177402f65dd4436ce8746d744bdac86",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "a9702da3c2b5f4bd69c5125c72753e00435845178375b9321341eeb156f5676b",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r2",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "cafdcae5108a466589c3af7adb2513c8a1fd327767c185ea845d1c6f5256e931",
+          "size_bytes": 864,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r2/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:28.318090+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 2,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 2",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.121
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.038012+00:00",
+      "total_bytes": 5953
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.121
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-perfect-r3-eje7tj4p/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-perfect-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-perfect-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "bb4825ff7d66ab3ed2745f486afef53310a04508cd0b143f4482fc8ef943c3b3",
+          "size_bytes": 1690,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "1c16437cbb254968673da3a7d68a6d2658a201d70fb448ad6faaa32adc9f9273",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "94b2e6ec06617c5a428112c03b880ab14c4797bad38ec7c7ee9f87abf8ea5524",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "f2da3c4f5e070b933838115e9f0c66796b7110101bc6b872ba7dd9e30b09c80f",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:28.644415+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.12
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.043068+00:00",
+      "total_bytes": 5928
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.12
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-odrive-r3-7lpkggff/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-odrive-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-odrive-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "f8eaee2477f6063bef134a530ca332acefa4f2d4da77be54f1ce92a893146d44",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "3066323a8211f396c082d6b474ff87ed0d3e571483c6c8545d87108c7912f572",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "a3ec5bd20e8b79006d392316d223bc1785905f6db8e7cccdcca91049e4dfe11b",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "d8d7c1e98bca6826f4de03fcd90c4db130662fccc9d8e989881b8fc675638ba3",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:28.894916+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.121
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.053159+00:00",
+      "total_bytes": 5914
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.121
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-perfect-r3-c3xsvmo2/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-perfect-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-perfect-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "43d041f6559b1f70f24d15c667b60f4e2eec4e614e58a9645abf67c241ac7d24",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "dbe29f48465c145c9317ea0952acbd19e19b9472134b61e1ba123d23de1df272",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "445f88420bc7790e66a6dd7e3dc7d7d6d7781c5df7183510ee4a598d895c3486",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "b9fa773b4d6190bfd3e4346aba6c63fc2edb9ae4267c086272fbfd7614108ce3",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:29.145397+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.121
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.058882+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.121
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-odrive-r3-r27p7ukc/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-odrive-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-odrive-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "3510a99d6505e67f6483016aa85d81c0e22a601b1d9e883ca01ff009a653d9a1",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "91871ff9b3adfff0efd19f3d210db260be52d2ccf2513f21edb1ae42c28f4d80",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "b9322313cc98cce064eccb7f4f6aafb2ce7792bd16bcc0626b46efd3246678a8",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "0c7cfa99ba119fa9cf91c3d0f388c41288d848deaf0b29d7f8e77c3467d81278",
+          "size_bytes": 832,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:29.404636+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.072
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.064082+00:00",
+      "total_bytes": 5915
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.072
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-perfect-r3-zbcxvk4v/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-perfect-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-perfect-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "d7c2dc203fc1af665173252eda118cb6d2b5846562d652ef5d631641bf5206a7",
+          "size_bytes": 1694,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "93de645697837ea9bf884adceb288e62bcc1d353d2d3a97f6d1e170aeda4b3fd",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "7b9f249248088cc62f9f0c230020d692303fa697df0a887d8e73aa47517a08de",
+          "size_bytes": 2372,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "cf669b49f78e8f438592f3288fb6eddf1ba683c0b3a80fc9cde7faf45a6d068b",
+          "size_bytes": 866,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:29.725297+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.07
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.076448+00:00",
+      "total_bytes": 5967
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.07
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-odrive-r3-ndp9lhoj/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-odrive-r3",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-odrive-r3",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "fe05168d480b1cc533c1d6412ee78ea95b435565417d9475f1ca4c5298b6831f",
+          "size_bytes": 1693,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "8988767763f88740955c30e41a0b9c8e65fd290211b062485db26017ce16d46c",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "442d73f23122ee0e6ae0becb314171d458cabc05696d0e2ecda9e5cf3824d609",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r3",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "2eba1d57c4bd6c9354892b11de462f7dea576e3861add30035bdfba1a6657a8a",
+          "size_bytes": 864,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r3/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:30.025709+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 3,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 3",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.121
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.081198+00:00",
+      "total_bytes": 5953
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.121
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-perfect-r4-jp75dmjy/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-perfect-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-perfect-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "d3ec966052c3391154abd8a60d4884c076daff29de33cc3ec2f907ba12f644cb",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "42de25d659f376997d53a651b33778697f093e34f1a118e70cb51db50c91e463",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "217a8e5602757617b22531e8a70183fccce0bcb7000b26e5feb693ab921df174",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "e034552c1c9e62959f302db64e85918114f15e98096e3a218bda8726e26771ce",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:30.323344+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.171
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.091450+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.171
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-odrive-r4-et8it25f/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-odrive-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-odrive-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "8711e9534895b398bb0af78b6f9106ce0d72ac154f938d8adad909b76b6a1545",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "408ab209ff9530b097b6c0e0b0a6b3d5a4b3a85640b03e8b735a11e8dc3f380a",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "925060b064ef9ae367fce44a90b126472c0ef01e90b93ec5e73db8b8a8116478",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "49dba8e032c84145b43053a88c843c9e3cb920491b522c484d2147fbb36c9e3d",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:30.582142+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.171
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.096662+00:00",
+      "total_bytes": 5914
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.171
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-perfect-r4-q6jbjrgh/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-perfect-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-perfect-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "63285484272ca395ad0432ce9759d9ac0966ec42577558f3498e9b50eaf20515",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "e72dd64742a6944cc550f59aaaee18b4f44e1b652f44b90e7421afbfae49563d",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "9925792ce4492e052882b53b59c0dcca865c9d15da6f6c181afd8b5dbb64e8d6",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "32eef0db0caa8a2137ea94315ec1d4c6bf504420f1f8733b88c1d498a48fde24",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:30.908727+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.174
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.101991+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.174
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-odrive-r4-i_exhqzw/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-odrive-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-odrive-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "4f496985824abdb55fe00c9cbf28bcd6ec86c3d60086f1191decd173ae7a23be",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "9a7a4a182d6086fbbc3612456846f434a0571811bf7e94b0f628b68e0d18a8c3",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "7f9fb40728d0e3c394a39c17cd54562bb24719e5c86f49c6d0e27dfb14a4f77b",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "6c7a439e70e512951cd5cf98d270c796cc36bbd6700928db0b7393130a6abd9f",
+          "size_bytes": 832,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:31.366567+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.328
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.107620+00:00",
+      "total_bytes": 5915
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.328
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-perfect-r4-9huet_ko/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-perfect-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-perfect-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "1a00f799b8ccd8039687c5fc3b664deb907a24c238d0308e54bdd167598287f0",
+          "size_bytes": 1695,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "f7c53d05506cfd92ed3626e56f306490ab56e9947f12d7b7e1b40b4679862147",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "d55954f2d4d964a31cc7919485cd8eeb252a95ef207ada1047c4835139261ede",
+          "size_bytes": 2372,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "485046a2b26ce77130d7e92a3e6979bad9d8a4b290ef9b1a2ef82cc9463dff17",
+          "size_bytes": 866,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:31.613728+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.278
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.113667+00:00",
+      "total_bytes": 5968
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.278
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-odrive-r4-wocqrbsb/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-odrive-r4",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-odrive-r4",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "2127eb74b2efea1b14ea04d1f9f534f8c7c27d40292f8b2254cd216d1f42e42d",
+          "size_bytes": 1693,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "6595783319661da5f8d693d93f4edd18d0b143b2d8394fe910aba348805c4ce1",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "d605bfccd27b3bf91e40c57b32da9961fa6e89d2d05b356fe6a304dc4920ae47",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r4",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "484ef34849e8652719e2c461dbd818bad93be528b83b5580ec4f4725b92b7f93",
+          "size_bytes": 865,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r4/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:31.817975+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 4,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 4",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.223
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.119048+00:00",
+      "total_bytes": 5954
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.223
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-perfect-r5-gd0s120g/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-perfect-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-perfect-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "f9403678700fee99235671fdcc98090d3e408233203185f481856609606dc1f0",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "e9c071726dcbd4bd4dd1a6abc795d385345bd606da26b40f70d039875a5574e4",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "bf569fb740ddef13931239f59c7049f1cebc0fee2c1811c462b87775f12595c0",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-perfect-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "475a003f3734ceb67919b52283f975ecaa43e25785c8f7ac30707368eeeb4b73",
+          "size_bytes": 834,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-perfect-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:32.064762+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.149
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.124377+00:00",
+      "total_bytes": 5930
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.149
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3-odrive-r5-8ja26oo7/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3-odrive-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3-odrive-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "cfaa12727e644f3964008e4824bc4bc1c862ce16fc9e007c241e7b611de8c7ad",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "92496dfcaaa43b6ffc16fd30434b753accca00bef95ffca6f831e664d36a616e",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "9cb2663762f6e25e0919107027b3285ff80842c7fd5ad323677dc981ee1cf4cd",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3-odrive-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "9b105b7f6dd5e01f537a210992154c6b32bb6e92ffd144ac4e54d0fdd763afe5",
+          "size_bytes": 832,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3-odrive-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:32.450024+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp3.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.072
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.130485+00:00",
+      "total_bytes": 5915
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.072
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-perfect-r5-phef14r8/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-perfect-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-perfect-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "72917f54dafa2eaba7ba7878c0ce90f5896d4932da9d70708cc50c76fd2665a3",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "0e36af39e50bf60c2753603e356078fa6d4160435ce34547d13997ff00f41274",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "9e3ac37780af0bd825f356056ef14a589d1c37f1a72583f89f43dde09c132d83",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-perfect-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "db9362517c938e7f2cf394525ced7530c5935a1aaa4482d3951aaeb39ab372d5",
+          "size_bytes": 833,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-perfect-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:32.694439+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 perfect repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.071
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.135929+00:00",
+      "total_bytes": 5929
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.071
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp5-odrive-r5-d5e11f5p/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp5-odrive-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp5-odrive-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "e9badab5350ad6798f4ee02ecd2009f455b4a027e9d98107155ecf813d973ca2",
+          "size_bytes": 1689,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "1c847c13cfc71b9f810867f9c78c8e5436d715e7c870a9733c3249b278604744",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "a705ea906f7323ada20e90de9fdab98254bfac33da1b5975dbbde58545698c1a",
+          "size_bytes": 2369,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp5-odrive-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "e445237b01f1b409d13e19b73f86491ae29dd8f5388d1a79a65f0202a35b7bda",
+          "size_bytes": 831,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp5-odrive-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:32.948470+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "hangprinter_5",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/hp5.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_5 odrive repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.121
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.143858+00:00",
+      "total_bytes": 5914
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.121
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-perfect-r5-gt3e9941/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-perfect-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-perfect-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "1d406f67f9e0830201765d9c2f88cd3267eaf3aca25c01f2b1d1142b73084411",
+          "size_bytes": 1695,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "c8ee4a4a2943aa3214bd0114ca9dca68a5aaf7188ad7f6793cbc899c2d2328fb",
+          "size_bytes": 641,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "5fc71143c45c327571776627bde696d1b0e6a3cbceac3954b01f63721b18e2a2",
+          "size_bytes": 2372,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-perfect-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "58aeec3c233cae8d5b5db5cf50357759e0fe61a911f1b12fe8fba154b1ab99f7",
+          "size_bytes": 867,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-perfect-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:33.245612+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter perfect repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "wall_s": 1.173
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.167129+00:00",
+      "total_bytes": 5969
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.173
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-slide-odrive-r5-rukwimwt/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-slide-odrive-r5",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-slide-odrive-r5",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "8c91842f1f70a4e6320ee9d67b596dd8215238845ae35aec93179614817743a6",
+          "size_bytes": 1693,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "068767cd4d3272c307d0de0e41d7758ba2c15faaef2ae4f58925b8c4108042c6",
+          "size_bytes": 631,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "3c549ba7d59fa1eb971957765b8f671d0dd720e7699128f640c0623be9c0db8c",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-slide-odrive-r5",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "c6c0f8ee462b15464bf4491f7e908ebdf6c8882b00f93d93abf4ff8a29e58a95",
+          "size_bytes": 865,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-slide-odrive-r5/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:33.680219+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "kind": "autocal",
+        "machine": "slideprinter",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 5,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/calibration/slideprinter.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: slideprinter odrive repeat 5",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "wall_s": 1.221
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.185047+00:00",
+      "total_bytes": 5954
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.221
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3imp2-perfect-jcj6_m4k/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3imp2-perfect",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3imp2-perfect",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "a3dcbdb831c6b36a102d9b01cbece02188751a02322173c0d83b88c2e43029ff",
+          "size_bytes": 1693,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "8d4b383a194053c64147bb25855d33c12e5972c3ae4b9d17a9a2ccfd7f6ef4b6",
+          "size_bytes": 878,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "abd225f314bdec85d480e4fc352b032d4531d1d86e5f29dc577c0e48e7cdde44",
+          "size_bytes": 2371,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-perfect",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "39d34aabb2c2b3639f9d454f107e856c7ae004db74e98b9f1dad21fd04981c71",
+          "size_bytes": 864,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-perfect/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:33.921595+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "imperfect_seed": 2,
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/research-tmp/hp3-imperfect-seed2.usda",
+        "setting": "perfect",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 perfect repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "perfect"
+        ],
+        "total_steps": null,
+        "truth": "research/output/session-2026-12-24-autocal-servo-significance/inputs/hp3-imperfect-seed2/imperfection.json",
+        "wall_s": 1.221
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.195436+00:00",
+      "total_bytes": 6200
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.221
+  },
+  {
+    "artifact_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive",
+    "backend": "colab-cpu-8c",
+    "error": "pass_fds=(lock.fileno(),))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '('/usr/local/bin/cmake', '--build', PosixPath('/content/hp_sim5_work/RRF/build'), '--target', 'rrf_simulator', '--parallel', '2')' returned non-zero exit status 2.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 1042, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/content/hp_sim5_work/autocal/autocal.py\", line 994, in main\n    headless = stack.enter_context(context)\n  File \"/usr/lib/python3.13/contextlib.py\", line 530, in enter_context\n    result = _enter(cm)\n  File \"/content/hp_sim5_work/autocal/headless_sim.py\", line 173, in __enter__\n    raise RuntimeError(f\"Headless simulator build failed; see {log.name}\") from error\nRuntimeError: Headless simulator build failed; see /content/hp_sim5_scratch/srvsig-hp3imp2-odrive-byllka00/sweeps.headless/build.log",
+    "exit_code": 1,
+    "experiment_id": "srvsig-hp3imp2-odrive",
+    "kind": "autocal",
+    "manifest": {
+      "experiment_id": "srvsig-hp3imp2-odrive",
+      "file_count": 6,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "result.json",
+          "remote_id": null,
+          "sha256": "a0d7fec9a26f95881a337015707a50ab26defed333b0ae339366afda5af2d25f",
+          "size_bytes": 1691,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/result.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "spec.json",
+          "remote_id": null,
+          "sha256": "a977dc352832794d18ba2f1b6a5c63797f30d0af3422c25d7e3d082621496c20",
+          "size_bytes": 868,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "stderr.log",
+          "remote_id": null,
+          "sha256": "685b13cf4c803faff5ba4535ed44348762f476ed6bf3204c9fba86fbabf2f2f6",
+          "size_bytes": 2370,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "stdout.log",
+          "remote_id": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/stdout.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "sweeps.headless/build.log",
+          "remote_id": null,
+          "sha256": "a2c15451bd9160935a8033905993f40be86c2b002505370ef5a35f2a710622f4",
+          "size_bytes": 394,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/sweeps.headless/build.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "srvsig-hp3imp2-odrive",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": null,
+          "sha256": "3865619f99983ba9a918d8c45d33be2a31647b892f5cfd9598bb4b34058e7fa4",
+          "size_bytes": 863,
+          "uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output/experiments/srvsig-hp3imp2-odrive/sweeps.headless/manifest.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-24T10:57:34.181755+00:00",
+        "git_dirty": true,
+        "git_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "imperfect_seed": 2,
+        "kind": "autocal",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "normal_completion": false
+        },
+        "recording_mode": "none",
+        "repeat": 1,
+        "revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+        "scene": "/content/hp_sim5_work/public/usd_scenes/research-tmp/hp3-imperfect-seed2.usda",
+        "setting": "odrive",
+        "simulated_s": null,
+        "solver": "native",
+        "status": "failed",
+        "summary": "PR284 d4d1b0e0 servo significance: hangprinter_3 odrive repeat 1",
+        "tags": [
+          "autocal-servo-significance",
+          "pr284",
+          "odrive"
+        ],
+        "total_steps": null,
+        "truth": "research/output/session-2026-12-24-autocal-servo-significance/inputs/hp3-imperfect-seed2/imperfection.json",
+        "wall_s": 1.224
+      },
+      "schema_version": 1,
+      "store_uri": "local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output",
+      "stored_at": "2026-12-24T10:57:48.206197+00:00",
+      "total_bytes": 6186
+    },
+    "metrics": {
+      "normal_completion": false
+    },
+    "scratch_dir": null,
+    "simulated_s": null,
+    "status": "failed",
+    "total_steps": null,
+    "wall_s": 1.224
+  }
+]

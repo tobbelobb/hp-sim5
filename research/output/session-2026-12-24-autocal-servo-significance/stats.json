@@ -1,0 +1,148 @@
+[
+ {
+  "machine": "hangprinter_3",
+  "perfect": {
+   "passed": 0,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 0,
+    "mean": null,
+    "sd": null,
+    "min": null,
+    "max": null
+   },
+   "accuracy_all": {
+    "n": 0,
+    "mean": null,
+    "sd": null,
+    "min": null,
+    "max": null
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "odrive": {
+   "passed": 5,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 5,
+    "mean": 0.6900000000000546,
+    "sd": 0.0,
+    "min": 0.6900000000000546,
+    "max": 0.6900000000000546
+   },
+   "accuracy_all": {
+    "n": 5,
+    "mean": 0.6900000000000546,
+    "sd": 0.0,
+    "min": 0.6900000000000546,
+    "max": 0.6900000000000546
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "fisher_exact_pass_p_two_sided": 0.007936507936507938
+ },
+ {
+  "machine": "hangprinter_5",
+  "perfect": {
+   "passed": 5,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 5,
+    "mean": 1.7999999999999545,
+    "sd": 0.0,
+    "min": 1.7999999999999545,
+    "max": 1.7999999999999545
+   },
+   "accuracy_all": {
+    "n": 5,
+    "mean": 1.7999999999999545,
+    "sd": 0.0,
+    "min": 1.7999999999999545,
+    "max": 1.7999999999999545
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "odrive": {
+   "passed": 5,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 5,
+    "mean": 0.33999999999991815,
+    "sd": 0.0,
+    "min": 0.33999999999991815,
+    "max": 0.33999999999991815
+   },
+   "accuracy_all": {
+    "n": 5,
+    "mean": 0.33999999999991815,
+    "sd": 0.0,
+    "min": 0.33999999999991815,
+    "max": 0.33999999999991815
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "fisher_exact_pass_p_two_sided": 1.0,
+  "accuracy_all_runs": {
+   "perfect_minus_odrive_mm": 1.4600000000000364,
+   "run_to_run_sd_pooled_mm": 0.0,
+   "effect_size_d": Infinity,
+   "welch_t_p": null,
+   "mann_whitney_p": 0.003976751709788651
+  }
+ },
+ {
+  "machine": "slideprinter",
+  "perfect": {
+   "passed": 5,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 5,
+    "mean": 0.9800000000000182,
+    "sd": 0.0,
+    "min": 0.9800000000000182,
+    "max": 0.9800000000000182
+   },
+   "accuracy_all": {
+    "n": 5,
+    "mean": 0.9800000000000182,
+    "sd": 0.0,
+    "min": 0.9800000000000182,
+    "max": 0.9800000000000182
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "odrive": {
+   "passed": 5,
+   "runs": 5,
+   "accuracy_passing": {
+    "n": 5,
+    "mean": 0.2999999999999545,
+    "sd": 0.0,
+    "min": 0.2999999999999545,
+    "max": 0.2999999999999545
+   },
+   "accuracy_all": {
+    "n": 5,
+    "mean": 0.2999999999999545,
+    "sd": 0.0,
+    "min": 0.2999999999999545,
+    "max": 0.2999999999999545
+   },
+   "distinct_final_m669": 1,
+   "distinct_measurements": 1
+  },
+  "fisher_exact_pass_p_two_sided": 1.0,
+  "accuracy_all_runs": {
+   "perfect_minus_odrive_mm": 0.6800000000000637,
+   "run_to_run_sd_pooled_mm": 0.0,
+   "effect_size_d": Infinity,
+   "welch_t_p": null,
+   "mann_whitney_p": 0.003976751709788651
+  }
+ }
+]

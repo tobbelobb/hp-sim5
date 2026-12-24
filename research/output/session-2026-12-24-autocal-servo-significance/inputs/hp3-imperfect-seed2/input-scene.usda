@@ -1,0 +1,636 @@
+#usda 1.0
+(
+    doc = "A USD scene for Hangprinter v3"
+    defaultPrim = "HangprinterScene"
+    metersPerUnit = 1
+    startTimeCode = 0
+    timeCodesPerSecond = 500
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def Xform "HangprinterScene" {
+        custom string machine:catalog = "hp3"
+
+        def Circle "SpoolA" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (0.0, -2.5, -0.19430327194504102)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1.0
+            float3 physics:angularVelocity = (0, 0, 0)
+            # Typical intertia range for Nema 17 stepper motors are ca 3e-5 to 8e-5.
+            matrix3d physics:inertiaTensor = ((5e-5, 0, 0), (0, 5e-5, 0), (0, 0, 5e-5))
+            custom double stepper:holdingTorque = 1.0
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+        }
+
+        def Xform "AnchorAL" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-0.346410161513775, -2.1, -0.19430327194504102)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Xform "AnchorAR" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (0.346410161513775, -2.1, -0.19430327194504102)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Circle "AttachAL" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (-0.346410161513775, -0.2, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+
+        def Circle "AttachAR" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (0.346410161513775, -0.2, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+
+        def Circle "SpoolB" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (2.165063509461097, 1.25, -0.1920905313951526)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1.0
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((5e-5, 0, 0), (0, 5e-5, 0), (0, 0, 5e-5))
+            custom double stepper:holdingTorque = 1.0
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+        }
+
+        def Xform "AnchorBL" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (1.991858428704209, 0.75, -0.1920905313951526)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Xform "AnchorBR" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (1.645448267190434, 1.35, -0.1920905313951526)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Circle "AttachBR" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (0.0, 0.4, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+
+        def Circle "SpoolC" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (-2.165063509461097, 1.25, -0.16114645556434318)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1.0
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((5e-5, 0, 0), (0, 5e-5, 0), (0, 0, 5e-5))
+            custom double stepper:holdingTorque = 1.0
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+        }
+
+        def Xform "AnchorCL" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-1.645448267190433, 1.35, -0.16114645556434318)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Xform "AnchorCR" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-1.991858428704209, 0.75, -0.16114645556434318)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Circle "SpoolD" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (-0.0037163709901994863, -0.0027036896474373485, 2.0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1.0
+            float3 physics:angularVelocity = (0, 0, 0)
+            # Typical intertia range for Nema 17 stepper motors are ca 3e-5 to 8e-5.
+            matrix3d physics:inertiaTensor = ((5e-5, 0, 0), (0, 5e-5, 0), (0, 0, 5e-5))
+            custom double stepper:holdingTorque = 1.0
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
+            # Iron losses: Sato (Oriental Motor), Power Transmission Engineering, April 2009, field iron loss of a 60 mm, 1.2 N·m
+            # hybrid stepper, 7.84e-4·N^1.44 W, scaled to this frame's iron volume (0.82): 62 ohm across each winding.
+            custom double stepper:coreLossResistance = 62
+            # Closed loop: Hangprinter v4's ODrive servo (tobbelobb/hangprinter firmware/ODrive/odrive-config-AB.json,
+            # ODrive v0.5.5): 8.27/330 N·m/A, 20 A, 0.0378 ohm, 23.3 uH, 7 pole pairs, 24 V bus, 1000 rad/s current loop,
+            # 58 turn/s, pos_gain 47, vel_gain 0.09 N·m/(turn/s), vel_integrator_gain 0.2 N·m/turn. Its 255:20 gear on
+            # HP4's 75.5 mm spool (firmware/RepRapFirmware/Duet3/config.g) is 5.066:1 at this 30 mm spool, for the same
+            # line force and speed.
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 2.33e-5
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
+            vector3f physics:velocity = (0.0, 0.0, 0.0)
+        }
+
+        def Xform "AnchorD0" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-0.3501265325039745, -0.20270368964743735, 2.0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Xform "AnchorD1" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (0.3426937905235755, -0.20270368964743735, 2.0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+        def Xform "AnchorD2" ()
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-0.0037163709901994863, 0.3972963103525627, 2.0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+
+
+        def Xform "Extruder" ()
+        {
+            token[] ecs:tags = ["Extruder"]
+            # Local extruder frame:
+            # - origin = average(machine:centerSources)
+            # - child xformOp:translate values are local offsets in that frame
+            double3 xformOp:translate = (0.0, 0.0, 0.0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel machine:centerSources = [
+                </World/HangprinterScene/AttachAL>,
+                </World/HangprinterScene/AttachAR>,
+                </World/HangprinterScene/AttachBR>
+            ]
+            rel machine:rigidBody = </World/HangprinterScene/Effector>
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+
+            def Xform "ColdEnd" ()
+            {
+                double3 xformOp:translate = (0.0, 0.0, 0.0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Xform "Tip" ()
+            {
+                double3 xformOp:translate = (0.0, 0.0, -0.1)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+        }
+
+        # Group the three attachment points into a rigid cluster for simulation
+        def RigidBody "Effector"
+        {
+            rel rigidBody:members = [
+                </World/HangprinterScene/AttachAL>,
+                </World/HangprinterScene/AttachAR>,
+                </World/HangprinterScene/AttachBR>,
+            ]
+        }
+
+        def CableJoint "JointAL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolA>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorAL>
+        }
+
+        def CableJoint "JointAL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorAL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+        }
+
+        def CableJoint "JointAR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolA>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorAR>
+        }
+
+        def CableJoint "JointAR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorAR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+        }
+
+        def CableJoint "JointBL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolB>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorBL>
+        }
+
+        def CableJoint "JointBL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorBL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+        }
+
+        def CableJoint "JointBR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolB>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorBR>
+        }
+
+        def CableJoint "JointBR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorBR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+        }
+
+        def CableJoint "JointCL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolC>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorCL>
+        }
+
+        def CableJoint "JointCL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorCL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+        }
+
+        def CableJoint "JointCR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolC>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorCR>
+        }
+
+        def CableJoint "JointCR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorCR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+        }
+
+        def Xform "CablePathAL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointAL_0>, </World/HangprinterScene/JointAL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0 ,0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def CableJoint "JointD0_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD0>
+        }
+
+        def CableJoint "JointD1_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD1>
+        }
+
+        def CableJoint "JointD2_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD2>
+        }
+
+        def CableJoint "JointD0_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD0>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+        }
+
+        def CableJoint "JointD1_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD1>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+        }
+
+        def CableJoint "JointD2_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD2>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+        }
+
+        def Xform "CablePathAR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointAR_0>, </World/HangprinterScene/JointAR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathBL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointBL_0>, </World/HangprinterScene/JointBL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathBR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointBR_0>, </World/HangprinterScene/JointBR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathCL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointCL_0>, </World/HangprinterScene/JointCL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathCR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointCR_0>, </World/HangprinterScene/JointCR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathD0" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD0_0>, </World/HangprinterScene/JointD0_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathD1" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD1_0>, </World/HangprinterScene/JointD1_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        def Xform "CablePathD2" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD2_0>, </World/HangprinterScene/JointD2_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.0, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 21828.4842145
+            custom double cablePath:dampingPerUnitLength = 5.0
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "deriveMissing"
+        }
+
+        custom color3f machine:tintColor = (0.1, 0.1, 1.0)
+        custom color3f machine:extrusionColor = (1.0, 1.0, 0.5)
+    }
+
+    def PhysicsScene "PhysicsScene"
+    {
+        vector3f physics:gravityDirection = (0, 0, -1)
+        float physics:gravityMagnitude = 9.82
+        def Material "SpoolMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            def Shader "Shader"
+            {
+                color3f inputs:diffuseColor = (0.5, 0.0, 0.5)
+            }
+            float physics:staticFriction = 0.2
+            float physics:dynamicFriction = 0.2
+            float physics:restitution = 0.5
+        }
+
+        def Material "PinholeMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            float physics:staticFriction = 0.005
+            float physics:dynamicFriction = 0.005
+            float physics:restitution = 0.025
+        }
+
+        def Material "AnchorMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+             def Shader "Shader"
+             {
+                 color3f inputs:diffuseColor = (0.6, 0.6, 0.6)
+             }
+        }
+    }
+}
