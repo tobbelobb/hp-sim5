@@ -305073,7 +305073,7 @@
     "HP3": "The Hangprinter version 3 test machine used in simulator benchmarks.",
     "HP5r": "A Hangprinter version 5 test machine with reeved ropes, used in archived simulator runs."
   },
-  "revision": "cb44447cdcbb2565a80da4089ccc27254b890231",
+  "revision": "cbde4809b6cb9fdd92d0b8eb7059d6164e4af924",
   "progress": [
     {
       "id": "iso9283",
