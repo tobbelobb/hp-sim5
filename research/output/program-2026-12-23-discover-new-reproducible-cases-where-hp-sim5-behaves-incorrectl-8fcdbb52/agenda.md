@@ -36,14 +36,14 @@ Negative results: swivel-pulley wrap (autocal, firmware, Rust engine), spool win
 - `hp5_sheave_friction` was ill-conditioned because of how it started. The spools entered torque mode one per step. Fixed in #281 (97f7890d); tolerances tightened to 1% and 3%.
 - [Autocal servo significance](../session-2026-12-24-autocal-servo-significance/report.md): the headless benchmark is deterministic (SD 0 over 5 repeats). Perfect servos are reproducibly worse than the ODrive on HP3, HP5 and slideprinter.
 
-## Open items (scope capped by the maintainer on 2026-12-24; not being worked on)
+## Open items (scope capped by the maintainer on 2026-12-24; filed as GitHub issues #285–#289)
 
-- Why Autocal does worse on perfect servos.
-- Homing on layered presets: occasional NO_FIT failures and 0.8–2 mm remaining error from stepped layers.
-- Gap A26 above 10 rev/s. The closed-loop mid-band behaviour has not been compared with hardware.
+- Why Autocal does worse on perfect servos: #285.
+- Homing on layered presets: occasional NO_FIT failures and 0.8–3.3 mm remaining error from stepped layers: #287.
+- Gap A26 above 10 rev/s. The closed-loop mid-band behaviour has not been compared with hardware: #288.
 - #281 fails Fast tests on its own: the HP4 checkpoint was regenerated in #283 (bca2ce18). Merge the #281/#283/#284 stack together.
-- `test_autocal_benchmark.py` passes only a fixed list of environment variables to the benchmark, so `HP_SIM5_SERVO_SPEEDUP` has no effect there.
-- #7 (skycam tension).
+- `test_autocal_benchmark.py` passes only a fixed list of environment variables to the benchmark, so `HP_SIM5_SERVO_SPEEDUP` has no effect there: #286.
+- #7 (skycam tension): #289.
 
 ## Next decision
 
