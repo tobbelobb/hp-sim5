@@ -9,6 +9,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 061af61807ba6222c05a | 2026-12-24T14:24 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 f3af4102c6891998f0f9 | 2026-12-24T14:23 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 122cc761651411d6ce8b | 2026-12-24T14:23 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 bcae8d5bffbdbc2ca0e8 | 2026-12-23T10:48 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 fb6ddcb24b8bd10ba3e7 | 2026-12-23T10:29 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -201,6 +202,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 e7a90e129e55ac128171 | 2026-12-24T14:24 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 3c24fb0a2cc713c4ea4c | 2026-12-24T14:23 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 ed5a87b3e55b2e7b6be8 | 2026-12-24T14:23 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 02351edfa267b3fe2b2c | 2026-12-23T10:48 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 ecf67f9c186798e2083c | 2026-12-23T10:29 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -393,6 +395,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 36f15cd6eb39d350daef | 2026-12-24T14:24 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 c37803c4d9bca81f6c1e | 2026-12-24T14:23 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 d3292bec6cb9724974c1 | 2026-12-24T14:23 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 ea51d18823b57ef14131 | 2026-12-23T10:48 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 2893debae111232109c1 | 2026-12-23T10:29 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -584,6 +587,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 ad45902f3151b8dfec82 | 2026-12-24T14:24 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 66f737e9619e15dc7f5b | 2026-12-24T14:23 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 4b2cc5c5f35f88d2e4e1 | 2026-12-24T14:23 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 88c16dddc7d0fafa608a | 2026-12-23T10:48 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 e91ccab391daeb180e68 | 2026-12-23T10:29 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -776,6 +780,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 a67967b5a95266736de6 | 2026-12-24T14:24 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 aed61f453680d55e95c8 | 2026-12-24T14:23 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 466b4ee8170ec1312eab | 2026-12-24T14:23 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 8fd64a54453b13d3302a | 2026-12-23T10:48 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 4523997081e8cab8d3d7 | 2026-12-23T10:29 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -890,6 +895,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 f674871cacea05f11186 | 2026-12-24T14:24 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 68a4234901aa0727c116 | 2026-12-24T14:23 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 1c26c56110b1b6f67e13 | 2026-12-24T14:23 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 8e1096d4d8aefa57a596 | 2026-12-23T10:48 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 f6207e4da53b701e1918 | 2026-12-23T10:29 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
@@ -1003,6 +1009,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | c256099b60 | v2 e51b167151564d74a0e4 | 2026-12-24T14:24 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
+| f035dfe210 | v2 fc3d63b47bbc8f5cc081 | 2026-12-24T14:23 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target |
 | a6facde361 | v2 15c32fb91e11690fd318 | 2026-12-24T14:23 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root |
 | ac74dae6cc | v2 97b534242ad511c09f02 | 2026-12-23T10:48 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #274 from tobbelobb/t3/line-bed-short-rule |
 | a2f0691a2d | v2 b060b90fbda70fba673d | 2026-12-23T10:29 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
