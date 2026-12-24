@@ -1,0 +1,4 @@
+RESULT wide_xy_moves tangent_m=2.227216e-16 wrap_m=6.800116e-16 length_m=1.332268e-15 material_m=1.518785e-13
+RESULT circle_axis_full_turn tangent_m=4.445904e-16 wrap_m=1.013079e-15 length_m=1.110223e-15 material_m=1.332268e-15
+RESULT near_axis_pass tangent_m=4.446718e-16 wrap_m=2.324529e-16 length_m=4.440892e-16 material_m=2.220446e-15
+RESULT behind_entry tangent_m=2.225860e-16 wrap_m=3.330669e-16 length_m=6.661338e-16 material_m=2.220446e-15

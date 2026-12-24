@@ -1,0 +1,10 @@
+G-code filament: 7.142 mm; path length 142.832 mm
+reference from arc file : 4 segments, E 4.000 mm, length 114.868 mm, max distance true path -> reference 7.654 mm
+reference from polyline : 132 segments, E 7.142 mm, length 142.826 mm, max distance 0.000 mm
+quality of a perfect print vs arc-file reference : score 13.84, progress 178.5 %, within 0.5 mm 17.2 %, contour max 27.229 mm
+quality of a perfect print vs polyline reference : score 100.00, progress 100.0 %, within 0.5 mm 100.0 %, contour max 0.000 mm
+FAIL: arcs are missing from the reference path
+G3 arc    sum |steps| per CAN address: {40: 358, 41: 769, 42: 494, 43: 15, 44: 192}
+polyline  sum |steps| per CAN address: {40: 358, 41: 769, 42: 494, 43: 15, 44: 192}
+chord     sum |steps| per CAN address: {40: 358, 41: 769, 42: 408, 43: 15, 44: 192}
+RRF follows the arc

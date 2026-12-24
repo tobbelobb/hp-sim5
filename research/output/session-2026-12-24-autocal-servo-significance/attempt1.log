@@ -1,0 +1,22 @@
+[hp_sim5_sim] No artifact store specified for Colab run; persisting artifacts to local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output
+Batch complete
+Runs: 32
+Successful: 0
+Failed: 32
+Wall time: 57.83 s
+
+Failed runs:
+  srvsig-hp3-perfect-r1 (failed)
+  srvsig-hp3-odrive-r1 (failed)
+  srvsig-hp5-perfect-r1 (failed)
+  srvsig-hp5-odrive-r1 (failed)
+  srvsig-slide-perfect-r1 (failed)
+  srvsig-slide-odrive-r1 (failed)
+  srvsig-hp3-perfect-r2 (failed)
+  srvsig-hp3-odrive-r2 (failed)
+  srvsig-hp5-perfect-r2 (failed)
+  srvsig-hp5-odrive-r2 (failed)
+  … and 22 more
+
+Full results: research/output/session-2026-12-24-autocal-servo-significance/batch-results.json
+EXIT 1

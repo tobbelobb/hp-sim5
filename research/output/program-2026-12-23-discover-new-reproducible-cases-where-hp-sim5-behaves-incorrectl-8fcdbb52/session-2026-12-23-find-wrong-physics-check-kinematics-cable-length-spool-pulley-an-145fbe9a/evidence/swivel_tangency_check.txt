@@ -1,0 +1,3 @@
+worst: {'tan': np.float64(1.4432899320127035e-15), 'len': np.float64(1.1368683772161603e-13), 'grad': np.float64(1.1374791326607984e-08), 'onwheel': np.float64(1.7763568394002505e-14)} bad_wrap: 0
+PASS
+exit=0

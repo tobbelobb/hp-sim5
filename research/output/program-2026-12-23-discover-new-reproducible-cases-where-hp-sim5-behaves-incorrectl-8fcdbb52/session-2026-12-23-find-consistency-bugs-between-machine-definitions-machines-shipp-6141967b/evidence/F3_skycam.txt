@@ -1,0 +1,11 @@
+shipped (I3, flex on)          target (300, 0, 0): steps {'A': -1963, 'B': -1963, 'C': 2385, 'D': 2385} -> error [-0.047, 0, 0.331] mm
+shipped (I3, flex on)          target (0, -300, 300): steps {'A': -6086, 'B': -1361, 'C': -1361, 'D': -6086} -> error [0, 0.046, 0.305] mm
+shipped (I3, flex on)          target (0, 0, 600): steps {'A': -7642, 'B': -7642, 'C': -7642, 'D': -7642} -> error [0, 0, 0.365] mm
+flex off (M666 F0 in job)      target (300, 0, 0): steps {'A': -1958, 'B': -1958, 'C': 2389, 'D': 2389} -> error [-0.089, 0, -0.008] mm
+flex off (M666 F0 in job)      target (0, -300, 300): steps {'A': -6082, 'B': -1357, 'C': -1357, 'D': -6082} -> error [0, 0.019, -0.006] mm
+flex off (M666 F0 in job)      target (0, 0, 600): steps {'A': -7638, 'B': -7638, 'C': -7638, 'D': -7638} -> error [0, 0, 0.026] mm
+realizable min force (I0.3)    target (300, 0, 0): steps {'A': -1959, 'B': -1959, 'C': 2389, 'D': 2389} -> error [-0.023, 0, 0.036] mm
+realizable min force (I0.3)    target (0, -300, 300): steps {'A': -6083, 'B': -1357, 'C': -1357, 'D': -6083} -> error [0, -0.041, 0.04] mm
+realizable min force (I0.3)    target (0, 0, 600): steps {'A': -7638, 'B': -7638, 'C': -7638, 'D': -7638} -> error [0, 0, 0.026] mm
+{'shipped (I3, flex on)': 0.365, 'flex off (M666 F0 in job)': 0.089, 'realizable min force (I0.3)': 0.041}
+FAIL: shipped skycam flex compensation misplaces the mover

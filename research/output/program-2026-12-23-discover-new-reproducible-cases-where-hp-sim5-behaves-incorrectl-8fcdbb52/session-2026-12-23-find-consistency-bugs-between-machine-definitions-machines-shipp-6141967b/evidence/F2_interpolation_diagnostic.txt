@@ -1,0 +1,10 @@
+{"DIV":1,"frame_dt_s":0.002,"final_rel_mm":[0,0,-204.033]}
+{"DIV":2,"frame_dt_s":0.001,"final_rel_mm":[0,0,400.019]}
+{"DIV":4,"frame_dt_s":0.0005,"final_rel_mm":[0,0,400.019]}
+{"DIV":1,"frame_dt_s":0.002,"final_rel_mm":[0,0,8.025]}
+{"DIV":4,"frame_dt_s":0.0005,"final_rel_mm":[0,0,46.426]}
+MOTOR_STRENGTH=1 {"scene":"public/usd_scenes/hp4.usda","missed_steps":{"0":0,"15":0,"29":0,"42":641},"layering":false,"steps":717,"home_mm":[0,0,90.297],"final_rel_mm":[0,0,-204.033],"samples":[]}
+MOTOR_STRENGTH=4 {"scene":"public/usd_scenes/hp4.usda","missed_steps":{"0":0,"15":0,"29":0,"42":0},"layering":false,"steps":717,"home_mm":[0,0,90.297],"final_rel_mm":[0,0,400.019],"samples":[]}
+SUBSTEPS=1 {"scene":"public/usd_scenes/hp4.usda","missed_steps":{"0":0,"15":0,"29":0,"42":641},"layering":false,"steps":717,"home_mm":[0,0,90.297],"final_rel_mm":[0,0,-204.033],"samples":[]}
+SUBSTEPS=2 {"scene":"public/usd_scenes/hp4.usda","missed_steps":{"0":0,"15":0,"29":0,"42":643},"layering":false,"steps":717,"home_mm":[0,0,90.297],"final_rel_mm":[0,0,-204.033],"samples":[]}
+SUBSTEPS=4 {"scene":"public/usd_scenes/hp4.usda","missed_steps":{"0":0,"15":0,"29":0,"42":644},"layering":false,"steps":717,"home_mm":[0,0,90.297],"final_rel_mm":[0,0,-203.09],"samples":[]}

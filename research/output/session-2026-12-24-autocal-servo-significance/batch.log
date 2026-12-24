@@ -1,0 +1,20 @@
+[hp_sim5_sim] No artifact store specified for Colab run; persisting artifacts to local:///home/torbjorn/.t3/worktrees/hp-sim5/t3-7733abb6-6129aab7675f665e/output
+Batch complete
+Runs: 32
+Successful: 26
+Failed: 6
+Maximum absolute anchor coordinate error per run (26/26 successful runs scored)
+Median across runs: 1.8 mm
+Maximum across runs: 137.3 mm
+Wall time: 573.08 s
+
+Failed runs:
+  srvsig2-hp3-perfect-r1 (failed)
+  srvsig2-hp3-perfect-r2 (failed)
+  srvsig2-hp3-perfect-r3 (failed)
+  srvsig2-hp3-perfect-r4 (failed)
+  srvsig2-hp3-perfect-r5 (failed)
+  srvsig2-hp3imp2-perfect (failed)
+
+Full results: research/output/session-2026-12-24-autocal-servo-significance/batch-results.json
+EXIT 1

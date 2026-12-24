@@ -1,0 +1,9 @@
+{
+  "investigation_id": "session-2026-12-24-autocal-servo-significance",
+  "date": "2026-12-24",
+  "source_revision": "d4d1b0e088e76f4eadbdb68c2e15cbaaf38a3582",
+  "machine": ["hangprinter_3", "hangprinter_5", "slideprinter"],
+  "evidence_type": "simulation",
+  "status": "reproduced",
+  "notes": "32 Colab runs (run IDs srvsig2-*), 5 repeats per machine and setting plus one perturbed hangprinter_3 (imperfect_machine seed 2). The cause was not investigated, by maintainer scope cap."
+}

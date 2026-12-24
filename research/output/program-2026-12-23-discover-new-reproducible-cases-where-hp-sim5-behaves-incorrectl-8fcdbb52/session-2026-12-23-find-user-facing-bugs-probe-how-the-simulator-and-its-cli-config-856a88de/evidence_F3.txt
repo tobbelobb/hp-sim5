@@ -1,0 +1,4 @@
+job (no M82/M83): G28 | G90 | G92 E0 | G1 X10 Y0 E1.0 F1200 | G1 X20 Y0 E2.0 | G1 X30 Y0 E3.0 | G1 X40 Y0 E4.0 | G1 X50 Y0 E5.0 | G1 X60 Y ...
+RRF (config_hp4.g line 4 sets M83) extrudes 55.000 mm (relative reading of E1..E10 = 55 mm; absolute = 10 mm)
+reference path / quality reference: 10 segments carrying 10.000 mm
+FAIL: reference and firmware disagree by 5.50x

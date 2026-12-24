@@ -1,0 +1,4 @@
+1c1
+< 	const float before = (start - c->origin_length[i]) / c->mm_per_turn[i];
+---
+> 	const float x0 = start - c->origin_length[i], disc = c->mm_per_turn[i] * c->mm_per_turn[i] + 4.0f * c->mm_per_turn2[i] * x0; const float before = 2.0f * x0 / (c->mm_per_turn[i] + sqrtf(disc > 0.0f ? disc : 0.0f)); /* PROBE: exact root */

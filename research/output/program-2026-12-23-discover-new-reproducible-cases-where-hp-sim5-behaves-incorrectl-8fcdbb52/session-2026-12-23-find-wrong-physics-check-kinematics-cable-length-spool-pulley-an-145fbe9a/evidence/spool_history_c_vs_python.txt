@@ -1,0 +1,1 @@
+worst |C - Python| mm: {'libspool.so': 6.821210263296962e-12, 'libspool_rrf.so': 0.31640074763663506, 'libspool_d64.so': 0.31640088287304025, 'libspool_f256.so': 1.648964939704456e-06}

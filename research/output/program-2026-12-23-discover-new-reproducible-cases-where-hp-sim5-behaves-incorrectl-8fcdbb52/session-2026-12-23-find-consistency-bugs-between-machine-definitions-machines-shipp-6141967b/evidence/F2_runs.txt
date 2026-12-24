@@ -1,0 +1,30 @@
+hp4: RRF M203 Z18000 mm/min (300 mm/s), Klipper max_velocity 300 mm/s; scene public/usd_scenes/hp4.usda, layering False
+G1 Z400 F16200 (270 mm/s): final Z +400.020 mm (error +0.0 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 0}
+G1 Z400 F18000 (300 mm/s): final Z -204.033 mm (error -604.0 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 641}
+FAIL: a move at the firmware config speed limit loses steps in the shipped scene
+exit=1
+
+hp4: RRF M203 Z18000 mm/min (300 mm/s), Klipper max_velocity 300 mm/s; scene public/usd_scenes/hp4.usda, layering False
+G1 Z400 F16200 (270 mm/s): final Z +400.020 mm (error +0.0 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 0}
+G1 Z400 F18000 (300 mm/s): final Z -201.206 mm (error -601.2 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 638}
+FAIL: a move at the firmware config speed limit loses steps in the shipped scene
+exit=1
+
+hp5_pulley_reduced: RRF M203 Z18000 mm/min (300 mm/s), Klipper max_velocity 300 mm/s; scene public/usd_scenes/hp5_pulley_reduced.usda, layering False
+G1 Z400 F16200 (270 mm/s): final Z +400.004 mm (error +0.0 mm); missed steps per spool entity {'4': 0, '17': 0, '30': 0, '43': 0, '56': 0}
+G1 Z400 F18000 (300 mm/s): final Z -204.048 mm (error -604.0 mm); missed steps per spool entity {'4': 0, '17': 0, '30': 0, '43': 0, '56': 641}
+FAIL: a move at the firmware config speed limit loses steps in the shipped scene
+exit=1
+
+hp4_w_line_layers: RRF M203 Z18000 mm/min (300 mm/s), Klipper max_velocity 300 mm/s; scene public/usd_scenes/hp4.usda, layering True
+G1 Z400 F16200 (270 mm/s): final Z +400.050 mm (error +0.1 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 0}
+G1 Z400 F18000 (300 mm/s): final Z +400.050 mm (error +0.1 mm); missed steps per spool entity {'0': 0, '15': 0, '29': 0, '42': 0}
+PASS
+exit=0
+
+hp3: RRF M203 Z18000 mm/min (300 mm/s), Klipper max_velocity 300 mm/s; scene public/usd_scenes/hp3.usda, layering False
+G1 Z400 F16200 (270 mm/s): final Z +400.021 mm (error +0.0 mm); missed steps per spool entity {'0': 0, '5': 0, '9': 0, '12': 0}
+G1 Z400 F18000 (300 mm/s): final Z +400.021 mm (error +0.0 mm); missed steps per spool entity {'0': 0, '5': 0, '9': 0, '12': 0}
+PASS
+exit=0
+
