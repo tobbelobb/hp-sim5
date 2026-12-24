@@ -329,7 +329,7 @@
       "id": "stepper-pull-out",
       "kind": "solver regression and datasheet comparison",
       "path": "src/wasm/cable_solver/tests/stepper_speed.rs",
-      "scope": "Pull-out torque of the windings model against classical theory and the SY57STH56-2804A datasheet curve (30 V AC, half step), and step loss lifting a load above and below the pull-out speed. The model overstates the datasheet's torque at speed (A26)."
+      "scope": "Pull-out torque of the windings model against classical theory and the SY57STH56-2804A datasheet curve (30 V AC, half step), steady and on a free rotor; iron losses against Sato's measured field iron loss (Power Transmission Engineering, April 2009); the deadbeat chopper against switching fast-decay, TMC5160 spreadCycle, mixed- and slow-decay choppers; step loss lifting a load above and below the pull-out speed, and mid-band loss of synchronism below the steady pull-out torque. Above 10 rev/s the model keeps more torque than the datasheet (A26)."
     }
   ],
   "metrics": [

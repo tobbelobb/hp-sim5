@@ -36,6 +36,7 @@ pub fn base(id: usize, p: [f64; 3]) -> Entity {
     e[ent::PHYSICAL_MASS] = f64::NAN;
     e[ent::WINDAGE..=ent::COGGING_PERIODS].fill(f64::NAN);
     e[ent::MISSED_STEP_ENCODER_OFFSET] = f64::NAN;
+    e[ent::WINDING_CURRENT..ent::WINDING_CURRENT + 2].fill(f64::NAN);
     e[ent::ECS_ID] = id as f64;
     e[ent::CABLE_PLANE_NORMAL..ent::CABLE_PLANE_NORMAL + 3].copy_from_slice(&[0.0, 0.0, 1.0]);
     e[ent::PREV_ATTACHMENT_POSITION..ent::PREV_ATTACHMENT_POSITION + 3].copy_from_slice(&p);
