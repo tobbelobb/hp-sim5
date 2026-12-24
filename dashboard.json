@@ -971,11 +971,13 @@
       "open_gaps": [
         "A8",
         "A10",
-        "A23"
+        "A23",
+        "A26"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/solver.rs",
         "src/wasm/cable_solver/tests/native_engine.rs",
+        "src/wasm/cable_solver/tests/stepper_speed.rs",
         "src/wasm/cable_solver/tests/contact.rs",
         "src/wasm/cable_solver/tests/line_contact.rs",
         "src/wasm/cable_solver/tests/print_contact.rs",
@@ -992,10 +994,22 @@
         "hp4-slack-strands",
         "exceptions",
         "unified-cable-solver",
-        "strain-storage-tuning"
+        "strain-storage-tuning",
+        "stepper-pull-out"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [
+        {
+          "id": "stepper-speed-losses",
+          "title": "Check the stepper's torque above 10 rev/s against a measured curve",
+          "state": "open",
+          "gaps": [
+            "A26"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
+          ]
+        },
         {
           "id": "slack-strands",
           "title": "Bound slack-rope and effector-rotation errors in a current scene",
@@ -1086,7 +1100,7 @@
       },
       "summary": {
         "established": "The simulator models every effect here except thermal stretch. None of the open items has a bound yet.",
-        "remaining": "Bound slack ropes, guide friction, air drag and ambient thermal drift, then decide the proposed exceptions.",
+        "remaining": "Bound slack ropes, guide friction, air drag, ambient thermal drift and the stepper's losses at speed, then decide the proposed exceptions.",
         "evidence": "Physical evidence from literature; analytic reference partial; held-out validation missing."
       }
     },
@@ -1517,6 +1531,12 @@
       "title": "Cables may reach the bed or earlier layers during motion",
       "importance": 3,
       "why": "The level carriage check covers straight spans. Tilt, sag and deposited material can use up the remaining clearance."
+    },
+    {
+      "id": "A26",
+      "title": "Above 10 rev/s simulated steppers keep more torque than datasheets",
+      "importance": 3,
+      "why": "With iron losses and a checked chopper the model follows the datasheet to 7 rev/s, then falls more slowly. A real motor may lose steps at speeds where the simulated one does not."
     }
   ],
   "glossary": [
@@ -1853,6 +1873,12 @@
       "kind": "simulation with real firmware",
       "path": "research/output/session-2026-12-22-strain-storage-tuning/report.md",
       "scope": "Encoder G28 in RRF and Klipper on HP3, HP4 and HP5, prewind 0, 20 and 40 N, two start positions. Tuning on against off, reach of the known winding state, and commanded against true winding tension in one HP4 trace."
+    },
+    {
+      "id": "stepper-pull-out",
+      "kind": "solver regression and datasheet comparison",
+      "path": "src/wasm/cable_solver/tests/stepper_speed.rs",
+      "scope": "Pull-out torque of the windings model against classical theory and the SY57STH56-2804A datasheet curve (30 V AC, half step), steady and on a free rotor; iron losses against Sato's measured field iron loss (Power Transmission Engineering, April 2009); the deadbeat chopper against switching fast-decay, TMC5160 spreadCycle, mixed- and slow-decay choppers; step loss lifting a load above and below the pull-out speed, and mid-band loss of synchronism below the steady pull-out torque. Above 10 rev/s the model keeps more torque than the datasheet (A26)."
     }
   ],
   "metrics": [
@@ -292623,18 +292649,18 @@
     },
     {
       "id": "M1",
-      "name": "Open-loop stepper, missed steps",
+      "name": "Open-loop stepper, missed steps, pull-out torque falling with speed",
       "evidence": "—",
-      "sim": "● position mode",
+      "sim": "● position mode; ◐ windings, driver voltage and iron losses (ideal fast-decay chopper)",
       "flex": "⊘?",
       "fwd": "⊘?",
       "rrf": "⊘?",
       "klipper": "⊘?",
       "autocal": "≈ slip recovery",
       "tests": "T2",
-      "links": "[EX3](#ex3)?",
+      "links": "[EX3](#ex3)?, [A26](#a26)",
       "implementation": {
-        "sim": "implemented",
+        "sim": "mixed",
         "flex": "proposed-exception",
         "fwd": "proposed-exception",
         "rrf": "proposed-exception",
@@ -293559,6 +293585,12 @@
             ]
           },
           {
+            "milestone": "omissions/stepper-speed-losses",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
             "milestone": "omissions/guide-friction-windage",
             "paths": [
               "src/wasm/cable_solver/src/engine.rs"
@@ -294379,6 +294411,12 @@
             ]
           },
           {
+            "milestone": "omissions/stepper-speed-losses",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
             "milestone": "omissions/guide-friction-windage",
             "paths": [
               "src/wasm/cable_solver/src/engine.rs"
@@ -294537,6 +294575,12 @@
             ]
           },
           {
+            "milestone": "omissions/stepper-speed-losses",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
             "milestone": "omissions/guide-friction-windage",
             "paths": [
               "src/wasm/cable_solver/src/engine.rs"
@@ -294676,6 +294720,59 @@
         "importance": 0
       },
       {
+        "key": "omissions/stepper-speed-losses",
+        "package": "omissions",
+        "id": "stepper-speed-losses",
+        "title": "Check the stepper's torque above 10 rev/s against a measured curve",
+        "state": "open",
+        "status": "ready",
+        "gaps": [
+          "A26"
+        ],
+        "needs": [],
+        "touches": [
+          "src/wasm/cable_solver/src/engine.rs"
+        ],
+        "decision": false,
+        "step": 1,
+        "downstream": [],
+        "unblocks": [],
+        "own_gaps": [
+          "A26"
+        ],
+        "own_importance": 3,
+        "waiting": 0,
+        "later_gaps": [],
+        "importance_from": [],
+        "importance": 3,
+        "clashes": [
+          {
+            "milestone": "L1-L3-S3-S4/independent-limits",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
+            "milestone": "M4-M6/passive-torque-mode-friction",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
+            "milestone": "L6-L7/per-path-retention",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
+            "milestone": "omissions/guide-friction-windage",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          }
+        ]
+      },
+      {
         "key": "omissions/slack-strands",
         "package": "omissions",
         "id": "slack-strands",
@@ -294742,6 +294839,12 @@
           },
           {
             "milestone": "L6-L7/per-path-retention",
+            "paths": [
+              "src/wasm/cable_solver/src/engine.rs"
+            ]
+          },
+          {
+            "milestone": "omissions/stepper-speed-losses",
             "paths": [
               "src/wasm/cable_solver/src/engine.rs"
             ]
@@ -295289,6 +295392,7 @@
       "M8-X3/probe-settling",
       "L6-L7/per-path-retention",
       "L1-L3-S3-S4/spring-length",
+      "omissions/stepper-speed-losses",
       "omissions/guide-friction-windage",
       "omissions/thermal-drift",
       "omissions/ex3-decision",
@@ -295718,6 +295822,22 @@
         ]
       },
       {
+        "id": "A26",
+        "title": "Above 10 rev/s simulated steppers keep more torque than datasheets",
+        "importance": 3,
+        "why": "With iron losses and a checked chopper the model follows the datasheet to 7 rev/s, then falls more slowly. A real motor may lose steps at speeds where the simulated one does not.",
+        "anchor": "a26",
+        "closed": false,
+        "heading": "The stepper's torque falls with speed, but above 10 rev/s less than the datasheet's",
+        "milestones": [
+          "omissions/stepper-speed-losses"
+        ],
+        "done": 0,
+        "packages": [
+          "omissions"
+        ]
+      },
+      {
         "id": "A1",
         "title": "Calibration-only fit terms need bounds and approval",
         "importance": 2,
@@ -296014,7 +296134,7 @@
     "E2": "E2: Effector rotation",
     "E3": "E3: Effector inertia",
     "E4": "E4: Bed and deposited-bead contact with Coulomb sticking and sliding friction",
-    "M1": "M1: Open-loop stepper, missed steps",
+    "M1": "M1: Open-loop stepper, missed steps, pull-out torque falling with speed",
     "M2": "M2: Closed-loop servo",
     "M3": "M3: Torque-mode electromechanics",
     "M4": "M4: Motor Coulomb friction and stiction",
@@ -296029,7 +296149,7 @@
     "HP3": "The Hangprinter version 3 test machine used in simulator benchmarks.",
     "HP5r": "A Hangprinter version 5 test machine with reeved ropes, used in archived simulator runs."
   },
-  "revision": "ce97a75b2ad83e131ae2a432f0f3b4ff738fe622",
+  "revision": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
   "progress": [
     {
       "id": "iso9283",
@@ -321366,6 +321486,24 @@
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
                   "value": 46,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 46,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 46,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
+                  "value": 46,
+                  "status": "ok"
                 }
               ]
             },
@@ -321719,6 +321857,24 @@
                 {
                   "date": "2026-12-23T10:28:55+01:00",
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
+                  "value": 37,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 37,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 37,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
                   "value": 37,
                   "status": "ok"
                 }
@@ -322077,6 +322233,24 @@
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
                   "value": 18,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 18,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 18,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
+                  "value": 18,
+                  "status": "ok"
                 }
               ],
               "colour": 1
@@ -322431,6 +322605,24 @@
                 {
                   "date": "2026-12-23T10:28:55+01:00",
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
                   "value": 17,
                   "status": "ok"
                 }
@@ -322789,6 +322981,24 @@
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
                   "value": 19,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 19,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 19,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
+                  "value": 19,
+                  "status": "ok"
                 }
               ],
               "colour": 3
@@ -323143,6 +323353,24 @@
                 {
                   "date": "2026-12-23T10:28:55+01:00",
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 17,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
                   "value": 17,
                   "status": "ok"
                 }
@@ -323500,6 +323728,24 @@
                 {
                   "date": "2026-12-23T10:28:55+01:00",
                   "commit": "fb4be8425da5a8eb773c66793be673f00a279792",
+                  "value": 18,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:46+01:00",
+                  "commit": "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4",
+                  "value": 18,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:23:55+01:00",
+                  "commit": "f035dfe210182b46775dfd4b8fca86765d57be4f",
+                  "value": 18,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-24T14:24:54+01:00",
+                  "commit": "c256099b60c5e121fbf1f5fdd1a219234e4d060f",
                   "value": 18,
                   "status": "ok"
                 }
@@ -433489,6 +433735,7 @@
     "a41186c6b098cc2fa34fea0e8480742d6d88c368": "Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure",
     "a691c7f12e4d978a101393cb9c23a769eb4c73b4": "Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins",
     "a6d10e8324dd165562c26411a3f70634ae6c63f2": "Merge pull request #196 from tobbelobb/physics/unified-cable-solver",
+    "a6facde361f39ff3d0c05db4f6f740d7d8ed3dc4": "Merge pull request #282 from tobbelobb/t3/fix-homing-buildup-exact-root",
     "a6fe980096bf68868284ede9db18270ee7953396": "Merge pull request #181 from tobbelobb/physics/retire-workflow-stages",
     "a7269b36c7b84633846517899eba92ee89a06274": "Merge pull request #106 from tobbelobb/t3/fix-missing-spool-attributes",
     "a90c0161287cf8b38427366eca776d59d4c99491": "Merge pull request #236 from tobbelobb/fix/hangprinter-local-preview",
@@ -433519,6 +433766,7 @@
     "c0411bc9ab7c9b4dfef1d25d98d628123367c605": "Merge pull request #253 from tobbelobb/feat/motor-sound",
     "c067590e8a0bd337058f2268060233d42215ba4d": "Merge pull request #119 from tobbelobb/hp4-roll-slack-parallel-lines",
     "c2450975d7a3dcf1e6bd90d60afc1e7c3acc51f6": "Match firmware anchor workspaces and select gravity-side forward solutions",
+    "c256099b60c5e121fbf1f5fdd1a219234e4d060f": "Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors",
     "c41478444c30a5e48ef379c7f1751140fd967a24": "Merge pull request #186 from tobbelobb/dashboard/collapse-dependency-lists",
     "c433ef5674950d7874a9426ea6d36514d58c9548": "Merge pull request #166 from tobbelobb/physics/force-observation-contract",
     "c71ff0b7cfeac5586ab0bfd6dd2b76bdc42eef4d": "Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission",
@@ -433563,6 +433811,7 @@
     "ec9f9098469b95857290a2304470a094e25c1675": "Feature the HP5r telemetry film on the Hangprinter homepage",
     "ecf052eba17b575a28a9722e16a82c6ce28bb8b3": "Scope reserve evidence to measured samples, intervals and preload",
     "ef5e632713fb5ae48bb6d2c1d1d704682ac5ce90": "Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace",
+    "f035dfe210182b46775dfd4b8fca86765d57be4f": "Merge pull request #281 from tobbelobb/t3/interpolate-spool-motor-target",
     "f05da773f71d246ac7e1241c80cd09754979be29": "Merge pull request #123 from tobbelobb/feat/portable-sim-colab-drive",
     "f0efe6cc21bbaa5236c16223d990191a17d1c045": "Allow one motor step when checking that the drive reached a spool-reserve target",
     "f0f14274f1d280d47e85501c10e2200e7fac9653": "Merge pull request #115 from tobbelobb/t3/fix-reset-recording-generations",
