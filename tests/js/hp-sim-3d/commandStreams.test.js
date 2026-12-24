@@ -944,6 +944,15 @@ test('an upload without a matching reference drops the previous one, and a later
   expect(played()).toEqual(['benchy_v2.can', 'bracket.can', 'benchy.serial']);
 });
 
+test('a G-code reference is read as the upload\'s firmware runs it: RRF configs set M83, Klipper starts absolute', async () => {
+  const { commands, state, gcode, play } = setupReferenceUploads();
+  await commands.handleUpload(gcode('bracket.gcode', 'G1 X0 Y0\nG1 X10 E1\nG1 Y10 E2\n'));
+  await play({ name: 'bracket.can' });
+  expect(state.referenceOverlay.metadata).toMatchObject({ firmware: 'rrf', totals: { extrusion: 3 } });
+  await play({ name: 'bracket.serial' });
+  expect(state.referenceOverlay.metadata).toMatchObject({ firmware: 'klipper', totals: { extrusion: 2 } });
+});
+
 test('a failed reference load leaves no previous reference behind, and the upload still plays', async () => {
   const error = jest.spyOn(console, 'error').mockImplementation(() => {});
   const { commands, gcode, reference, play, played } = setupReferenceUploads();

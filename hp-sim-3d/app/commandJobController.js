@@ -439,7 +439,7 @@ export function createCommandJobController({
         format,
       },
       streams: [{ machineIds: null, rrfConfig: isRrfFormat(format) ? resolveActiveRrfConfigPath() : null }],
-      loadReference: () => loadReferenceForUpload(file),
+      loadReference: () => loadReferenceForUpload(file, isKlipperFormat(format) ? 'klipper' : 'rrf'),
       createWorkers: () => (isKlipperFormat(format)
         ? [workers.ensureKlipperMcuCommandPlayerWorker()]
         : workers.ensureRrfWorkers(1)),
@@ -508,15 +508,15 @@ export function createCommandJobController({
   }
 
   // Reference path for a firmware upload: uploaded G-code with a matching name first, then a
-  // preset. Remembered G-code files stay available for later uploads.
-  async function loadReferenceForUpload(file) {
+  // preset, read as the upload's firmware runs it. Remembered G-code files stay available for later uploads.
+  async function loadReferenceForUpload(file, firmware) {
     if (!uploadPresetConfig) {
       return;
     }
     const gcodeName = findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet);
     if (gcodeName) {
       console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
-      await inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true });
+      await inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true, firmware });
       return;
     }
     const matchedPresetKey = getPresetKeyForUploadFile(file);
@@ -524,7 +524,7 @@ export function createCommandJobController({
       const descriptor = PRESET_GCODE_MAP[matchedPresetKey];
       const label = descriptor?.label || matchedPresetKey;
       console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
-      await inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
+      await inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true, firmware });
     }
   }
 
