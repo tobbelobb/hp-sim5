@@ -77,6 +77,10 @@ def Xform "World"
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.03
             custom double stepper:dampingCoeff = 0.011
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -174,6 +178,10 @@ def Xform "World"
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.03
             custom double stepper:dampingCoeff = 0.011
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -271,6 +279,10 @@ def Xform "World"
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.03
             custom double stepper:dampingCoeff = 0.011
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -368,6 +380,10 @@ def Xform "World"
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.03
             custom double stepper:dampingCoeff = 0.011
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)
@@ -465,6 +481,10 @@ def Xform "World"
             vector3f physics:velocity = (0, 0, 0)
             double radius = 0.03
             custom double stepper:dampingCoeff = 0.011
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             custom double stepper:holdingTorque = 1
             custom int stepper:numPolePairs = 50
             quatf xformOp:orient = (1, 0, 0, 0)

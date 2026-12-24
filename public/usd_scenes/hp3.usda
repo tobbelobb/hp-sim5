@@ -31,6 +31,12 @@ def Xform "World"
             custom double stepper:holdingTorque = 1.0
             custom int stepper:numPolePairs = 50
             custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -93,6 +99,12 @@ def Xform "World"
             custom double stepper:holdingTorque = 1.0
             custom int stepper:numPolePairs = 50
             custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -142,6 +154,12 @@ def Xform "World"
             custom double stepper:holdingTorque = 1.0
             custom int stepper:numPolePairs = 50
             custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 
@@ -179,6 +197,12 @@ def Xform "World"
             custom double stepper:holdingTorque = 1.0
             custom int stepper:numPolePairs = 50
             custom double stepper:dampingCoeff = 0.011
+            # Windings and driver: a SOYO SY57STH56-2804A (1.26 N·m at 2.8 A, 0.9 ohm, 2.5 mH,
+            # https://www.pololu.com/file/0J674/SY57STH56-2804A.pdf) set to 2.22 A RMS for 1.0 N·m, on 24 V.
+            custom double stepper:driveCurrent = 2.222
+            custom double stepper:phaseResistance = 0.9
+            custom double stepper:phaseInductance = 0.0025
+            custom double stepper:supplyVoltage = 24
             vector3f physics:velocity = (0.0, 0.0, 0.0)
         }
 

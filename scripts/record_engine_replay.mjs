@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine } from '../src/js/cable_joints_3d/native_physics_engine.js';
+import { ENTITY_LEN } from '../src/js/cable_joints_3d/rust_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
 import { loadWorkload } from './profile_headless.mjs';
@@ -101,7 +102,8 @@ if (!initial) throw new Error('Never reached the recording start');
 const parts = [];
 const u32 = x => { const b = Buffer.alloc(4); b.writeUInt32LE(x); return b; };
 const f64s = arr => Buffer.from(new Float64Array(arr).buffer);
-parts.push(u32(0x31525048), u32(initial.length));
+// HPR2: the entity width follows the magic (HPR1 files have 160).
+parts.push(u32(0x32525048), u32(ENTITY_LEN), u32(initial.length));
 for (const r of initial) parts.push(u32(r.length));
 parts.push(u32(backend.pathIds.length));
 for (let p = 0; p < backend.pathIds.length; p++) parts.push(f64s(params.get(p) ?? [-1, -1, 0, 0]));

@@ -371,7 +371,7 @@ fn replay_prepared_world() {
         let bytes = std::fs::read(format!("{dir}/region{i}.bin")).ok()?;
         Some(bytes.as_chunks::<8>().0.iter().map(|b| f64::from_le_bytes(*b)).collect())
     };
-    let entities: Vec<Entity> = read(0).unwrap().as_chunks::<160>().0.to_vec();
+    let entities: Vec<Entity> = read(0).unwrap().as_chunks::<{ ent::LEN }>().0.to_vec();
     let options = read(1).unwrap();
     let paths: Vec<Vec<f64>> = (2..).map_while(read).collect();
     let mut w = PhysicsWorld::new(entities, paths);

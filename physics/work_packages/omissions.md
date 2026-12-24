@@ -2,7 +2,7 @@
 
 **Established:** The simulator models every effect here except thermal stretch. None of the open items has a bound yet.
 
-**Remaining:** Bound slack ropes, guide friction, air drag and ambient thermal drift, then decide the proposed exceptions.
+**Remaining:** Bound slack ropes, guide friction, air drag, ambient thermal drift and the stepper's losses at speed, then decide the proposed exceptions.
 
 This package covers effects that some layers leave out, mostly ones only the simulator models, plus the proposed exceptions that only need a bound or a recorded decision. Each item ends in one of three outcomes: model the effect, approve an exception with a stated bound, or remove the mechanism from the simulator. The [implementation map](../../PHYSICS_implementation_map.md) holds the details and closing criteria.
 
@@ -13,6 +13,8 @@ This package covers effects that some layers leave out, mostly ones only the sim
 **Guide friction and air drag** ([A10](../../PHYSICS_implementation_map.md#a10), B2, M5). Only the simulator models capstan friction at eyelets and rollers, and windage. Default scenes set eyelet friction to zero, and windage has no evidence. Bound each effect against the error budget, implement a validated model where needed, or retire the mechanism.
 
 **Bed and bead contact** ([A23](../../PHYSICS_implementation_map.md#a23), E4). Unilateral nozzle/frame–bed contact, lines bending over the bed edge and round printed parts, curing bead compliance and Coulomb sticking and sliding friction are simulator-only with illustrative, unvalidated parameters (`hot = 1000 N/m`, `solid = 50000 N/m`, `setTime = 3 s`, `μ = 0.2`, line on edge `0.45`) and stay outside Autocal.
+
+**Stepper torque at speed** ([A26](../../PHYSICS_implementation_map.md#a26), M1). The maintainer asked on 2026-12-23 for the simulated steppers to lose steps from speed alone, as real ones can. The open-loop stepper now has windings: phase resistance and inductance, back-EMF and a chopper limited by its supply voltage. Its pull-out torque falls with speed as classical theory predicts. The SY57STH56-2804A datasheet, whose windings the scenes use, shows a much faster fall: 75% of the low-speed torque at 10 rev/s against the model's 95%, and 11% at 16.75 rev/s against 87%. Iron losses and real chopper limits are the likely difference. A measured pull-out curve of the motor and driver Hangprinters use, at their supply voltage, or a loss model that reproduces the datasheet curve, closes this. Until then the model is an upper bound: a real motor may lose steps where the simulated one does not. At the configured 300 mm/s the HP4 and HP5r top motors need 15% and 17% of their model pull-out torque.
 
 **Ambient thermal drift** ([EX2](../../PHYSICS_implementation_map.md#ex2), L9). The cited evidence bounds heating during printing (≤ 9 K, negligible slip). It does not bound room temperature drift. A literature value of about −10 ppm/K for HMPE gives roughly −0.15 mm on 3 m per 5 K; it is not verified in the repository. Find a measured or literature bound and compare it with the Hangprinter error budget before EX2 is decided.
 
