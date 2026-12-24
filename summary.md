@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 d99790076ed2b04ec0df | 2026-12-24T20:37 | 1/1 | 0.69 | 1.32 | 1098 | 1107 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 3c8e1d3ea13b7d83b3fb | 2026-12-24T14:30 | 1/1 | 0.69 | 1.32 | 1098 | 1107 | 7 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 3c8e1d3ea13b7d83b3fb | 2026-12-24T14:25 | 1/1 | 0.69 | 1.32 | 1098 | 1107 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 061af61807ba6222c05a | 2026-12-24T14:24 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -203,6 +204,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 d212b850c6a4543d70d4 | 2026-12-24T20:37 | 1/1 | 0.82 | 1.88 | 988 | 998 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 6341367fc56871811036 | 2026-12-24T14:30 | 1/1 | 0.82 | 1.88 | 988 | 998 | 7 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 6341367fc56871811036 | 2026-12-24T14:25 | 1/1 | 0.82 | 1.88 | 988 | 998 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 e7a90e129e55ac128171 | 2026-12-24T14:24 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -398,6 +400,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 7f36e8b67b2a6e6bb043 | 2026-12-24T20:37 | 1/1 | 0.34 | 0.49 | 822 | 834 | 8 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 7ff80a5365f82417f39e | 2026-12-24T14:30 | 1/1 | 0.34 | 0.49 | 822 | 834 | 8 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 7ff80a5365f82417f39e | 2026-12-24T14:25 | 1/1 | 0.34 | 0.49 | 822 | 834 | 8 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 36f15cd6eb39d350daef | 2026-12-24T14:24 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -592,6 +595,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 a3655800efaaee972add | 2026-12-24T20:37 | 1/1 | 0.57 | 0.59 | 757 | 768 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 8c661978caa9d43ba075 | 2026-12-24T14:30 | 1/1 | 0.57 | 0.59 | 757 | 768 | 7 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 8c661978caa9d43ba075 | 2026-12-24T14:25 | 1/1 | 0.57 | 0.59 | 757 | 768 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 ad45902f3151b8dfec82 | 2026-12-24T14:24 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -787,6 +791,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 de0bb21c5846593f7388 | 2026-12-24T20:37 | 1/1 | 0.90 | 0.78 | 970 | 978 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 5ea3a82338b90f7bef34 | 2026-12-24T14:30 | 1/1 | 0.90 | 0.78 | 970 | 978 | 7 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 5ea3a82338b90f7bef34 | 2026-12-24T14:25 | 1/1 | 0.90 | 0.78 | 970 | 978 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 a67967b5a95266736de6 | 2026-12-24T14:24 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -904,6 +909,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 76f0c8dbf3ff3ba62f46 | 2026-12-24T20:37 | 1/1 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 2aa23f0a43e20c9fa972 | 2026-12-24T14:30 | 1/1 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 2aa23f0a43e20c9fa972 | 2026-12-24T14:25 | 1/1 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 f674871cacea05f11186 | 2026-12-24T14:24 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
@@ -1020,6 +1026,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c1a3ab2913 | v2 da6aa6e6a49549658be1 | 2026-12-24T20:37 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cbde4809b6 | v2 27bcacea57c68d0cb209 | 2026-12-24T14:30 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #279 from tobbelobb/t3/compile-gcode-default-machine |
 | cb44447cdc | v2 27bcacea57c68d0cb209 | 2026-12-24T14:25 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
 | c256099b60 | v2 e51b167151564d74a0e4 | 2026-12-24T14:24 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #283 from tobbelobb/t3/realistic-stepper-odrive-motors |
