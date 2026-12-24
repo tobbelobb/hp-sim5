@@ -21,7 +21,7 @@ def test_scene_moves_spool_and_pivots_rigidly_and_scales_stiffness():
     shifts = {'A': [0, 0, 10.0], 'B': [0, 0, 0], 'C': [0, 0, 0], 'D': [5.0, -3.0, 0]}
     scene, moved = perturbed_scene(source, shifts, 1.1)
     assert moved['D'] == ['SpoolD', 'AnchorD0', 'AnchorD1', 'AnchorD2']
-    assert '(0.0, -2.5, -0.16999999999999998)' in scene and '(0.005, -0.003, 2.0)' in scene
+    assert '(0.0, -2.5, -0.07)' in scene and '(0.005, -0.003, 2.1)' in scene
     assert set(re.findall(r'stiffnessPerUnitLength = (\S+)', scene)) == {'22000'}
 
 
