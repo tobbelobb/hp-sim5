@@ -30,6 +30,21 @@ Negative results: swivel-pulley wrap (autocal, firmware, Rust engine), spool win
 - Next: make the open-loop steppers realistic by closing gap A26 (the model keeps 0.93 of its torque at 12.75 rev/s; the datasheet shows 0.53). Give closed-loop mode the ODrive limits from tobbelobb/hangprinter. Both come as PRs stacked on #281.
 - Homing after #282: layered presets still sometimes stop with NO_FIT. The simulator's stepped layers leave about 0.2 mm of fit error against the firmware's smooth spiral, so the error estimate sits close to the 6 mm give-up limit. Remaining error is a median of 0.8–2 mm, up to 3.3 mm. Deferred by the maintainer; take no further action for now.
 
+## Follow-up work (2026-12-24)
+
+- #281 also adds the stepper winding model (approved). #283 adds iron losses and tests for pull-out, mid-band instability and the chopper. A26 is narrowed: above 10 rev/s the model still keeps more torque than the datasheet. #284 adds the ODrive closed-loop model and a Servo Tracking setting. The app defaults to perfect tracking. Every collection path defaults to the ODrive, with an explicit override.
+- `hp5_sheave_friction` was ill-conditioned because of how it started. The spools entered torque mode one per step. Fixed in #281 (97f7890d); tolerances tightened to 1% and 3%.
+- [Autocal servo significance](../session-2026-12-24-autocal-servo-significance/report.md): the headless benchmark is deterministic (SD 0 over 5 repeats). Perfect servos are reproducibly worse than the ODrive on HP3, HP5 and slideprinter.
+
+## Open items (scope capped by the maintainer on 2026-12-24; not being worked on)
+
+- Why Autocal does worse on perfect servos.
+- Homing on layered presets: occasional NO_FIT failures and 0.8–2 mm remaining error from stepped layers.
+- Gap A26 above 10 rev/s. The closed-loop mid-band behaviour has not been compared with hardware.
+- #281 fails Fast tests on its own: the HP4 checkpoint was regenerated in #283 (bca2ce18). Merge the #281/#283/#284 stack together.
+- `test_autocal_benchmark.py` passes only a fixed list of environment variables to the benchmark, so `HP_SIM5_SERVO_SPEEDUP` has no effect there.
+- #7 (skycam tension).
+
 ## Next decision
 
-Review the stacked motor PRs when they arrive. #7 (skycam tension) stays open.
+None. The program is paused under the scope cap; the open items above remain.
