@@ -521,7 +521,8 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
     if free <= EPS {
         return Spin::default();
     }
-    let inv = if e[ent::TORQUE_MODE] != 0.0 {
+    // Torque-mode rotors move after the solve, and perfect servos are prescribed.
+    let inv = if e[ent::TORQUE_MODE] != 0.0 || e[ent::SERVO_PRESCRIBED] != 0.0 {
         0.0
     } else if e[ent::MOTOR_STIFFNESS] > EPS {
         // dt² is packed into stiffness by the adapter, except for its threshold.
@@ -584,7 +585,7 @@ fn rotor(es: &[Entity], id: usize) -> Option<(V, V, f64)> {
         return None;
     }
     let coupling = rotate(orient, matrix_vec(e, ent::INERTIA, local));
-    let inverse = if e[ent::TORQUE_MODE] != 0.0 {
+    let inverse = if e[ent::TORQUE_MODE] != 0.0 || e[ent::SERVO_PRESCRIBED] != 0.0 {
         0.0
     } else {
         1.0 / (inertia + e[ent::MOTOR_STIFFNESS_DT2])
@@ -838,7 +839,7 @@ fn gather(
 }
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {
-    7
+    8
 }
 #[no_mangle]
 pub extern "C" fn alloc_buffer(len: usize) -> *mut f64 {

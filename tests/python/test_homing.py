@@ -44,7 +44,10 @@ def klipper_helper():
 @pytest.fixture
 def home(firmware_simulator, klipper_helper):
     def run(firmware, machine, fails=False, **options):
-        options = {'firmware': firmware, 'machine': machine, **options}
+        # HP_SIM5_SERVO_SPEEDUP runs every homing on other servos: 1 for the scenes' ODrives.
+        speedup = os.environ.get('HP_SIM5_SERVO_SPEEDUP')
+        servo = {'servoSpeedup': speedup if speedup == 'perfect' else float(speedup)} if speedup else {}
+        options = {'firmware': firmware, 'machine': machine, **servo, **options}
         done = subprocess.run(['node', str(ROOT / 'scripts/simulate_homing.mjs'), json.dumps(options)],
                               cwd=ROOT, env={**os.environ, 'RRF_SIMULATOR': str(firmware_simulator)},
                               capture_output=True, text=True, timeout=120)
@@ -138,6 +141,19 @@ def test_line_tension_is_right_after_homing(home, firmware, machine, flex):
                   start={'shiftMm': [-120, -150, 0], 'slackMm': SLACK})
     assert_at(result, (0, 0, 20), 1)
     assert_forces(result, expected_forces(firmware, machine, 20))
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_homing_on_the_scenes_odrive_servos(home, firmware):
+    # The other tests home with perfectly tracking servos, the app's default. The scenes' ODrive
+    # servos lag a moving target and are limited in torque and speed. Homing on them must still find
+    # the nozzle and leave the right tension.
+    result = home(firmware, 'hp4', gcode=f'G28\n{UP}', servoSpeedup=1,
+                  start={'shiftMm': [-120, -150, 0], 'slackMm': SLACK})
+    [(seconds, _)] = found(result)
+    assert seconds < 6
+    assert_at(result, (0, 0, 20), 1)
+    assert_forces(result, expected_forces(firmware, 'hp4', 20))
 
 
 @pytest.mark.parametrize('machine', MACHINES)

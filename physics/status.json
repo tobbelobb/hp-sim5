@@ -894,6 +894,8 @@
         "src/wasm/cable_solver/tests/solver.rs",
         "src/wasm/cable_solver/tests/native_engine.rs",
         "src/wasm/cable_solver/tests/stepper_speed.rs",
+        "src/wasm/cable_solver/tests/servo_drive.rs",
+        "tests/js/hp-sim-3d/servoTracking.test.js",
         "src/wasm/cable_solver/tests/contact.rs",
         "src/wasm/cable_solver/tests/line_contact.rs",
         "src/wasm/cable_solver/tests/print_contact.rs",
@@ -911,7 +913,8 @@
         "exceptions",
         "unified-cable-solver",
         "strain-storage-tuning",
-        "stepper-pull-out"
+        "stepper-pull-out",
+        "servo-drive"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [

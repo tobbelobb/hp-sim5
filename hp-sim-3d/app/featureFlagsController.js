@@ -2,6 +2,8 @@ import { StepperMotorComponent } from './hangprinter_stepper_motor.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { setClosedLoopMotorFeatureFlags } from './closed-loop-flags.js';
 import { setMotorStrength, syncMotorStrength, motorHoldingTorqueLabel } from './motor-strength.js';
+import { setClosedLoopServoSpeedup, closedLoopServoSpeedupOf, servoTrackingLabel, servoSpeedupFromSlider,
+  sliderFromServoSpeedup, readStoredServoSpeedup, storeServoSpeedup } from './servo-tracking.js';
 import { setLineLayeringFeatureFlags } from './line-layering-flags.js';
 import { COLOR_THEMES, DEFAULT_COLOR_THEME } from '../../src/js/cable_joints_3d/color_themes.js';
 
@@ -116,6 +118,18 @@ export function createFeatureFlagsController({
     }
   }
 
+  function setServoTrackingState(speedup, { remember = false } = {}) {
+    const next = setClosedLoopServoSpeedup(world, speedup);
+    const label = servoTrackingLabel(next);
+    if (toggles.servoTracking) {
+      toggles.servoTracking.value = String(sliderFromServoSpeedup(next));
+      toggles.servoTracking.setAttribute?.('aria-valuetext', label);
+    }
+    if (toggles.servoTrackingValue) toggles.servoTrackingValue.textContent = label;
+    if (remember) storeServoSpeedup(next);
+    return next;
+  }
+
   function setPhysicsSubstepsState(count, options) {
     const next = setPhysicsSubsteps(world, count, options);
     if (state) state.physicsSubsteps = next;
@@ -135,6 +149,13 @@ export function createFeatureFlagsController({
     toggles.motorStrength?.addEventListener('input', () => {
       setMotorStrengthState(Number(toggles.motorStrength.value));
     });
+    toggles.servoTracking?.addEventListener('input', () => {
+      setServoTrackingState(servoSpeedupFromSlider(toggles.servoTracking.value), { remember: true });
+    });
+    if (toggles.servoTracking) {
+      const stored = readStoredServoSpeedup();
+      if (stored !== null) setServoTrackingState(stored);
+    }
     toggles.physicsSubsteps?.addEventListener('change', () => {
       setPhysicsSubstepsState(Number(toggles.physicsSubsteps.value));
     });
@@ -234,6 +255,7 @@ export function createFeatureFlagsController({
   setLineLayeringEnabledState(state?.lineLayeringEnabled ?? true);
   setClosedLoopMotorsEnabledState(state?.closedLoopMotorsEnabled ?? false);
   setMotorStrengthState(world.getResource('motorStrength') ?? 1);
+  setServoTrackingState(closedLoopServoSpeedupOf(world));
 
   return {
     get lineLayeringEnabled() {
@@ -250,6 +272,7 @@ export function createFeatureFlagsController({
     setLineLayeringEnabledState,
     setClosedLoopMotorsEnabledState,
     syncMotorStrengthState,
+    setServoTrackingState,
     bindUi,
   };
 }

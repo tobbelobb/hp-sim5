@@ -80,7 +80,7 @@ Add a phenomenon here and a row in the map together.
 
 ## Motor and drive
 - M1 Open-loop stepper: detent torque, pull-out torque falling with speed (winding resistance and inductance, back-EMF, driver supply voltage, iron losses), mid-band loss of synchronism, missed steps
-- M2 Closed-loop servo: current limit, position loop
+- M2 Closed-loop servo: cascaded position, velocity and current loops with finite gains and current-loop bandwidth; current, velocity and bus-voltage (back-EMF) limits
 - M3 Torque-mode electromechanics: torque constant, speed droop, back-EMF damping
 - M4 Motor Coulomb friction and stiction (Stribeck)
 - M5 Windage and viscous motor drag

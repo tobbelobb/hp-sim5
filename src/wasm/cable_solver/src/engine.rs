@@ -570,6 +570,129 @@ const RIM_AVERAGING: f64 = 0.01;
 /// enough not to hunt in the soft sag modes of a cable robot, fast enough to
 /// pull a loaded motor back to its target within seconds.
 const SERVO_INTEGRAL_TIME: f64 = 1.0;
+/// The largest voltage vector a field-oriented drive applies, per volt of
+/// bus: ODrive limits the modulation depth to 80% of the inscribed circle
+/// of space vector modulation, (2/3)·0.8·(√3/2) (`foc.cpp`).
+const SERVO_MODULATION: f64 = 0.8 / 1.732_050_807_568_877_2;
+/// An ODrive's control period (8 kHz) and the factor its velocity
+/// integrator decays by in each period while the current is limited.
+const SERVO_TICK: f64 = 125e-6;
+const SERVO_INTEGRATOR_DECAY: f64 = 0.99;
+
+/// A closed-loop motor's field-oriented servo drive (`ent::SERVO_*`), with
+/// its gains, bandwidth and limits sped up by `opt::SERVO_SPEEDUP`.
+/// Motor-side torques (N·m) and speeds (rad/s).
+#[derive(Clone, Copy, Debug)]
+struct ServoDrive {
+    kt: f64,
+    gear: f64,
+    current: f64,
+    resistance: f64,
+    inductance: f64,
+    poles: f64,
+    voltage: f64,
+    bandwidth: f64,
+    velocity: f64,
+    pos_gain: f64,
+    vel_gain: f64,
+    integrator: f64,
+}
+impl ServoDrive {
+    fn of(e: &Entity, speedup: f64) -> Option<ServoDrive> {
+        let kt = e[ent::SERVO_TORQUE_CONSTANT];
+        if !(kt.is_finite() && kt > 0.0) {
+            return None;
+        }
+        let or = |x: f64, default: f64| if x.is_nan() { default } else { x.max(0.0) };
+        let s = speedup;
+        Some(ServoDrive {
+            kt,
+            gear: or(e[ent::SERVO_GEAR_RATIO], 1.0).max(1e-9),
+            current: or(e[ent::SERVO_CURRENT_LIMIT], f64::INFINITY) * s,
+            resistance: or(e[ent::SERVO_PHASE_RESISTANCE], 0.0),
+            inductance: or(e[ent::SERVO_PHASE_INDUCTANCE], 0.0),
+            poles: or(e[ent::SERVO_POLE_PAIRS], 1.0),
+            voltage: or(e[ent::SERVO_BUS_VOLTAGE], f64::INFINITY) * s,
+            bandwidth: or(e[ent::SERVO_CURRENT_BANDWIDTH], f64::INFINITY) * s,
+            velocity: or(e[ent::SERVO_VELOCITY_LIMIT], f64::INFINITY) * s,
+            pos_gain: or(e[ent::SERVO_POS_GAIN], 0.0) * s,
+            vel_gain: or(e[ent::SERVO_VEL_GAIN], 0.0) * s,
+            integrator: or(e[ent::SERVO_VEL_INTEGRATOR_GAIN], 0.0) * s * s,
+        })
+    }
+    /// The least and most torque the drive can make turning at `w`: its
+    /// current limit, and the q-axis currents (d = 0) whose voltage
+    /// R·i + k_e·w across the resistance and back-EMF, with p·w·L·i across
+    /// the inductance, fits within the modulation limit. k_e = k_t/1.5 in
+    /// ODrive's amplitude-invariant dq frame. Where no current fits (above
+    /// the no-load speed), the drive's voltage brings the nearest current.
+    fn bounds(&self, w: f64) -> (f64, f64) {
+        let limit = self.current;
+        let most = SERVO_MODULATION * self.voltage;
+        let back = self.kt / 1.5 * w;
+        let reactance = self.poles * w * self.inductance;
+        let a = self.resistance * self.resistance + reactance * reactance;
+        if !most.is_finite() || a <= 0.0 {
+            return (-limit * self.kt, limit * self.kt);
+        }
+        let b = 2.0 * self.resistance * back;
+        let c = back * back - most * most;
+        let disc = b * b - 4.0 * a * c;
+        let (lo, hi) = if disc < 0.0 {
+            let i = -b / (2.0 * a);
+            (i, i)
+        } else {
+            ((-b - disc.sqrt()) / (2.0 * a), (-b + disc.sqrt()) / (2.0 * a))
+        };
+        ((-limit).clamp(lo, hi) * self.kt, limit.clamp(lo, hi) * self.kt)
+    }
+    /// The current loop as a first-order lag: the mean, over a step dt, of a
+    /// torque approaching a held command from τ0 is (1 − g)·command + g·τ0,
+    /// and τ0's weight at the end is `decay`.
+    fn lag(&self, dt: f64) -> (f64, f64) {
+        let x = self.bandwidth * dt;
+        if !x.is_finite() {
+            (0.0, 0.0)
+        } else if x < 1e-9 {
+            (1.0, 1.0)
+        } else {
+            (-(-x).exp_m1() / x, (-x).exp())
+        }
+    }
+    /// The velocity loop's command: the position loop's velocity, limited,
+    /// against the measured velocity, plus the integrator (motor side).
+    fn velocity_command(&self, error: f64) -> f64 {
+        (self.pos_gain * self.gear * error).clamp(-self.velocity, self.velocity)
+    }
+}
+/// A closed-loop motor's servo drive torque limits (N·m at the spool) with
+/// the spool turning at `speed` (rad/s), sped up by `speedup`: its current
+/// limit, and above that the bus voltage. None without a servo drive.
+pub fn servo_torque_limits(e: &Entity, speedup: f64, speed: f64) -> Option<(f64, f64)> {
+    ServoDrive::of(e, speedup).map(|s| {
+        let (lo, hi) = s.bounds(s.gear * speed);
+        (s.gear * lo, s.gear * hi)
+    })
+}
+/// A servo drive in torque mode: the requested spool torque at the motor,
+/// held within the velocity limit (ODrive's torque-mode velocity limit,
+/// vel_gain·(±limit − w)) and the current and voltage limits. Returns the
+/// motor torque and, where the velocity limit holds it, its damping
+/// (N·m·s/rad at the motor, per spool rad/s ÷ gear).
+fn servo_torque_command(s: &ServoDrive, target: f64, omega: f64) -> (f64, f64) {
+    let w = s.gear * omega;
+    let wanted = target / s.gear;
+    let (slow, fast) = if s.velocity.is_finite() {
+        (s.vel_gain * (-s.velocity - w), s.vel_gain * (s.velocity - w))
+    } else {
+        (f64::NEG_INFINITY, f64::INFINITY)
+    };
+    let (lo, hi) = s.bounds(w);
+    let held = wanted.clamp(slow, fast);
+    let command = held.clamp(lo, hi);
+    let damper = if held != wanted && command == held { s.vel_gain } else { 0.0 };
+    (command, damper)
+}
 /// The speed (rad/s) at which a rotor held by its static friction creeps
 /// when loaded to its breakaway torque.
 const STICK_CREEP: f64 = 1e-9;
@@ -1585,9 +1708,9 @@ impl PhysicsWorld {
                     {
                         continue;
                     }
-                    let (torque, limit) = (e[ent::DRIVE_TORQUE], e[ent::HOLDING_TORQUE].max(0.0));
-                    if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
-                        self.saturated.push((id, limit.copysign(torque)));
+                    let (torque, lo, hi) = (e[ent::DRIVE_TORQUE], e[ent::SERVO_DRIVE_MIN], e[ent::SERVO_DRIVE_MAX]);
+                    if (torque < lo || torque > hi) && !self.saturated.iter().any(|s| s.0 == id) {
+                        self.saturated.push((id, torque.clamp(lo, hi)));
                         retry = true;
                     }
                 }
@@ -1770,6 +1893,7 @@ impl PhysicsWorld {
         self.motors(dt, true);
         self.readback(dt);
         self.encoders();
+        self.servo_states(dt);
         self.diagnostics();
         for e in &self.entities {
             if (e[ent::HAS_POSITION] != 0.0 && !e[ent::POSITION..ent::POSITION + 3].iter().all(|v| v.is_finite()))
@@ -3009,8 +3133,16 @@ impl PhysicsWorld {
             put_v(&mut self.entities[body], ent::ANGULAR_VELOCITY, omega);
         }
     }
+    fn servo_speedup(&self) -> f64 {
+        let s = self.options[opt::SERVO_SPEEDUP];
+        if s.is_nan() { 1.0 } else { s.max(1.0) }
+    }
     fn motors(&mut self, dt: f64, torque_mode: bool) {
+        let speedup = self.servo_speedup();
         for id in 0..self.entities.len() {
+            if !torque_mode {
+                self.entities[id][ent::SERVO_PRESCRIBED] = 0.0;
+            }
             let e = &self.entities[id];
             if !has(e, MOTOR)
                 || !has(e, SPOOL)
@@ -3033,6 +3165,34 @@ impl PhysicsWorld {
             }
             let valid_dt = dt.is_finite() && dt > 0.0;
             let target = e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE];
+            let perfect = closed && speedup == f64::INFINITY;
+            let servo_drive = if closed && !perfect { ServoDrive::of(&e, speedup) } else { None };
+            if perfect && !torque_mode {
+                // Perfect tracking: the rotor turns to its target through the
+                // step at an even rate, and the cable solve cannot turn it
+                // (`ent::SERVO_PRESCRIBED`, as a torque-mode rotor). Its drive
+                // torque is what that takes (`servo_states`).
+                let turn = if valid_dt { (target - unwrap(target, angle)) / dt } else { 0.0 };
+                let next = add(v(&e, ent::ANGULAR_VELOCITY), scale(axis, turn - omega));
+                let m = &mut self.entities[id];
+                put_v(m, ent::ANGULAR_VELOCITY, next);
+                m[ent::SERVO_PRESCRIBED] = 1.0;
+                m[ent::SERVO_ENGAGED] = 0.0;
+                m[ent::START_SPEED] = omega;
+                m[ent::MOTOR_STIFFNESS] = 0.0;
+                m[ent::PASSIVE_DAMPING_DT2] = 0.0;
+                m[ent::DRIVE_STIFFNESS] = 0.0;
+                if valid_dt {
+                    self.reaction(id, axis, inertia * (turn - omega) / dt, dt, false, inertia);
+                }
+                if e[ent::PARENT] >= 0.0 {
+                    let new = spool_compose(reference, v(&e, ent::SPOOL_AXIS_LOCAL), angle + dot(next, axis) * dt);
+                    put_q(&mut self.entities[id], ent::LOCAL_ORIENTATION, new);
+                    let orient = qnorm(mul(q(&self.entities[e[ent::PARENT] as usize], ent::ORIENTATION), new));
+                    put_q(&mut self.entities[id], ent::ORIENTATION, orient);
+                }
+                continue;
+            }
             // The driver issues its steps through the step, not all at its
             // start: the field turns at an even rate from last step's target
             // to this one. Without one (a new world, a motor leaving torque
@@ -3066,12 +3226,26 @@ impl PhysicsWorld {
             // ∂τ/∂θ, which the spool's step and the cable solve both treat
             // implicitly. The servo's current limit is applied below.
             let mut trial_windings = None;
+            // A servo drive's velocity limit in torque mode, as a damper (N·m·s/rad at the spool).
+            let mut limiting = 0.0;
             let (drive, stiffness) = if torque_mode {
                 self.entities[id][ent::SERVO_ENGAGED] = 0.0;
-                // Back-EMF: the current, and so the torque, falls with speed.
-                let speed = e[ent::MAX_SPEED].max(1e-6);
-                let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
-                (e[ent::TARGET_TORQUE] * droop - (e[ent::HOLDING_TORQUE] / speed) * omega, 0.0)
+                if perfect {
+                    (e[ent::TARGET_TORQUE], 0.0)
+                } else if let Some(s) = servo_drive {
+                    let (command, damper) = servo_torque_command(&s, e[ent::TARGET_TORQUE], omega);
+                    let (g, _) = s.lag(dt);
+                    let held = if e[ent::SERVO_TORQUE].is_finite() { e[ent::SERVO_TORQUE] } else { 0.0 };
+                    limiting = s.gear * s.gear * (1.0 - g) * damper;
+                    (s.gear * ((1.0 - g) * command + g * held), 0.0)
+                } else {
+                    // Back-EMF: the current, and so the torque, falls with speed.
+                    let speed = e[ent::MAX_SPEED].max(1e-6);
+                    let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
+                    (e[ent::TARGET_TORQUE] * droop - (e[ent::HOLDING_TORQUE] / speed) * omega, 0.0)
+                }
+            } else if let Some(s) = servo_drive {
+                self.servo_drive(id, &s, target, angle, omega, dt)
             } else if closed {
                 self.servo(id, target, angle, inertia, dt)
             } else {
@@ -3134,14 +3308,27 @@ impl PhysicsWorld {
                 let (windage, friction) = drag(omega);
                 let cogging = -cog * sin(periods * angle);
                 let drive = drive + windage + friction + cogging;
+                // The velocity limit's damping acts at the step's end speed.
+                let held = drive + limiting * omega;
                 let delta = if e[ent::CABLE_LOAD_STIFFNESS] > 0.0 && valid_dt {
                     let spring = e[ent::CABLE_LOAD_TORQUE] + e[ent::CABLE_LOAD_DAMPING] * omega;
-                    (omega + (dt / inertia) * (drive + spring))
-                        / (1.0 + dt * e[ent::CABLE_LOAD_DAMPING] / inertia + dt * dt * e[ent::CABLE_LOAD_STIFFNESS] / inertia)
+                    (omega + (dt / inertia) * (held + spring))
+                        / (1.0 + dt * (e[ent::CABLE_LOAD_DAMPING] + limiting) / inertia + dt * dt * e[ent::CABLE_LOAD_STIFFNESS] / inertia)
                         - omega
+                } else if limiting > 0.0 && valid_dt {
+                    (omega + (dt / inertia) * (held + e[ent::CABLE_LOAD_TORQUE])) / (1.0 + dt * limiting / inertia) - omega
                 } else {
                     (drive + e[ent::CABLE_LOAD_TORQUE]) / inertia * dt
                 };
+                if let Some(s) = servo_drive {
+                    // The current the step ends with, and the drive's mean torque.
+                    let (command, _) = servo_torque_command(&s, e[ent::TARGET_TORQUE], omega + delta);
+                    let (g, decay) = s.lag(dt);
+                    let m = &mut self.entities[id];
+                    let held = if m[ent::SERVO_TORQUE].is_finite() { m[ent::SERVO_TORQUE] } else { 0.0 };
+                    m[ent::DRIVE_TORQUE] = s.gear * ((1.0 - g) * command + g * held);
+                    m[ent::SERVO_TORQUE] = command + (held - command) * decay;
+                }
                 (delta, drive)
             } else {
                 // Linearly implicit Euler on the rotor's angle relative to its
@@ -3175,23 +3362,31 @@ impl PhysicsWorld {
                     // compliance ≳ 4, e.g. 1 Nm at 2 ms) testing its command
                     // instead jumps across its linear band in one step and
                     // limit-cycles between the two current limits.
+                    // A servo drive's limits (`servo_drive`), or the holding torque.
                     let limit = e[ent::HOLDING_TORQUE].max(0.0);
+                    let (lo, hi) = if servo_drive.is_some() {
+                        (self.entities[id][ent::SERVO_DRIVE_MIN], self.entities[id][ent::SERVO_DRIVE_MAX])
+                    } else {
+                        (-limit, limit)
+                    };
+                    (self.entities[id][ent::SERVO_DRIVE_MIN], self.entities[id][ent::SERVO_DRIVE_MAX]) = (lo, hi);
                     let k = stiffness + if valid_dt { c / dt } else { 0.0 };
                     let end = drive
                         - stiffness * compliance * (drive + cogging - c * omega + e[ent::CABLE_LOAD_TORQUE])
                             / (1.0 + k * compliance);
                     let forced = self.saturated.iter().find(|s| s.0 == id).map(|s| s.1);
-                    let saturated = forced.is_some() || end.abs() > limit;
-                    let end = forced.unwrap_or(end);
+                    let saturated = forced.is_some() || end < lo || end > hi;
+                    let end = forced.unwrap_or(end).clamp(lo, hi);
                     // Integrate only while the current is not limited (anti-windup).
-                    if !saturated && valid_dt {
+                    // A servo drive's integrator follows the step (`servo_states`).
+                    if !saturated && valid_dt && servo_drive.is_none() {
                         let e = &mut self.entities[id];
                         let ki = limit * e[ent::POLE_PAIRS] / SERVO_INTEGRAL_TIME;
                         e[ent::SERVO_INTEGRAL_TORQUE] = (e[ent::SERVO_INTEGRAL_TORQUE] + ki * e[ent::SERVO_ERROR] * dt).clamp(-limit, limit);
                     }
                     if saturated {
-                        c = losses(limit.copysign(end), 0.0);
-                        (limit.copysign(end), 0.0)
+                        c = losses(end, 0.0);
+                        (end, 0.0)
                     } else {
                         (drive, stiffness)
                     }
@@ -3294,6 +3489,20 @@ impl PhysicsWorld {
     /// steps. Returns the commanded torque and its stiffness ∂τ/∂θ; `motors`
     /// limits the current and advances the integrator.
     fn servo(&mut self, id: usize, target: f64, angle: f64, inertia: f64, dt: f64) -> (f64, f64) {
+        let measured = self.servo_measure(id, target, angle);
+        let e = &mut self.entities[id];
+        let error = target - measured;
+        let kp = e[ent::HOLDING_TORQUE].max(0.0) * e[ent::POLE_PAIRS];
+        let kd = 2.0 * (kp * inertia).sqrt();
+        let valid_dt = dt.is_finite() && dt > 0.0;
+        let rate = if valid_dt { (error - e[ent::SERVO_ERROR]) / dt } else { 0.0 };
+        let command = kp * error + e[ent::SERVO_INTEGRAL_TORQUE] + kd * rate;
+        e[ent::SERVO_ERROR] = error;
+        (command, if valid_dt { kp + kd / dt } else { 0.0 })
+    }
+    /// A closed-loop motor's measured angle: its multi-turn encoder, or its
+    /// rotor's angle nearest the target.
+    fn servo_measure(&mut self, id: usize, target: f64, angle: f64) -> f64 {
         let encoded = self.entities[id][ent::HAS_ENCODER] != 0.0 && self.entities[id][ent::ENCODER_ANGLE].is_finite();
         if self.entities[id][ent::SERVO_ENGAGED] == 0.0 {
             // Engaging calibrates the encoder to the step position the rotor
@@ -3305,16 +3514,89 @@ impl PhysicsWorld {
             e[ent::SERVO_ERROR] = 0.0;
             e[ent::SERVO_ENGAGED] = 1.0;
         }
+        let e = &self.entities[id];
+        if encoded { e[ent::ENCODER_ANGLE] - e[ent::MISSED_STEP_ENCODER_OFFSET] } else { unwrap(target, angle) }
+    }
+    /// A closed-loop motor on a servo drive, in position mode: the position
+    /// loop's velocity (P, limited) drives the velocity loop (PI) whose torque
+    /// the current loop follows with a lag. As an ODrive taking step and
+    /// direction, without feedforward. Returns its mean torque over the step
+    /// (at the spool) with the rotor keeping its speed, and its stiffness
+    /// ∂τ/∂θ for the step's end angle, whose speed changes by its change
+    /// over dt; records its limits for `motors`.
+    fn servo_drive(&mut self, id: usize, s: &ServoDrive, target: f64, angle: f64, omega: f64, dt: f64) -> (f64, f64) {
+        let measured = self.servo_measure(id, target, angle);
         let e = &mut self.entities[id];
-        let measured = if encoded { e[ent::ENCODER_ANGLE] - e[ent::MISSED_STEP_ENCODER_OFFSET] } else { unwrap(target, angle) };
         let error = target - measured;
-        let kp = e[ent::HOLDING_TORQUE].max(0.0) * e[ent::POLE_PAIRS];
-        let kd = 2.0 * (kp * inertia).sqrt();
-        let valid_dt = dt.is_finite() && dt > 0.0;
-        let rate = if valid_dt { (error - e[ent::SERVO_ERROR]) / dt } else { 0.0 };
-        let command = kp * error + e[ent::SERVO_INTEGRAL_TORQUE] + kd * rate;
         e[ent::SERVO_ERROR] = error;
-        (command, if valid_dt { kp + kd / dt } else { 0.0 })
+        let held = if e[ent::SERVO_TORQUE].is_finite() { e[ent::SERVO_TORQUE] } else { 0.0 };
+        let (lo, hi) = s.bounds(s.gear * omega);
+        let valid_dt = dt.is_finite() && dt > 0.0;
+        let (g, _) = if valid_dt { s.lag(dt) } else { (1.0, 1.0) };
+        let mean = |torque: f64| s.gear * ((1.0 - g) * torque + g * held);
+        (e[ent::SERVO_DRIVE_MIN], e[ent::SERVO_DRIVE_MAX]) = (mean(lo), mean(hi));
+        if !valid_dt {
+            return (mean(held), 0.0);
+        }
+        // Linearized about the rotor keeping its speed through the step,
+        // as `motors` integrates it: the stiffness takes the rest.
+        // The integrator integrates over the step (backward Euler, as the
+        // drive's own much shorter period): it joins the velocity gain.
+        let coasting = error - omega * dt;
+        let tracking = (s.pos_gain * s.gear * coasting).abs() <= s.velocity;
+        let gain = s.vel_gain + s.integrator * dt;
+        let command = gain * (s.velocity_command(coasting) - s.gear * omega) + e[ent::SERVO_INTEGRAL_TORQUE];
+        let stiffness = s.gear * s.gear * (1.0 - g) * gain * (if tracking { s.pos_gain } else { 0.0 } + 1.0 / dt);
+        (mean(command), stiffness)
+    }
+    /// After a step: a servo drive's current and velocity integrator follow
+    /// the rotor's end state (ODrive's integrator decays while the current
+    /// is limited), and a perfect servo reports the torque it took.
+    fn servo_states(&mut self, dt: f64) {
+        if !(dt.is_finite() && dt > 0.0) {
+            return;
+        }
+        let speedup = self.servo_speedup();
+        for id in 0..self.entities.len() {
+            let e = &self.entities[id];
+            if !has(e, MOTOR) || !has(e, SPOOL) || !has(e, OMEGA) || !has(e, INERTIA)
+                || e[ent::HAS_ORIENTATION] == 0.0 || e[ent::TORQUE_MODE] != 0.0
+                || !(e[ent::CLOSED_LOOP] != 0.0 || self.options[opt::ALL_CLOSED_LOOP] != 0.0)
+            {
+                continue;
+            }
+            let e = *e;
+            let (orientation, reference, local) = spool_frame(&self.entities, id);
+            let axis = spool_axis(&e, orientation);
+            let omega = dot(v(&e, ent::ANGULAR_VELOCITY), axis);
+            if e[ent::SERVO_PRESCRIBED] != 0.0 {
+                let inertia = axis_inertia(&e, orientation, axis);
+                self.entities[id][ent::DRIVE_TORQUE] = inertia * (omega - e[ent::START_SPEED]) / dt - e[ent::CABLE_LOAD_TORQUE];
+                continue;
+            }
+            let Some(s) = ServoDrive::of(&e, speedup) else { continue };
+            if e[ent::SERVO_ENGAGED] == 0.0 {
+                continue;
+            }
+            let target = e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE];
+            let angle = spool_angle(reference, local, v(&e, ent::SPOOL_AXIS_LOCAL));
+            let encoded = e[ent::HAS_ENCODER] != 0.0 && e[ent::ENCODER_ANGLE].is_finite();
+            let measured = if encoded { e[ent::ENCODER_ANGLE] - e[ent::MISSED_STEP_ENCODER_OFFSET] } else { unwrap(target, angle) };
+            let slip = s.velocity_command(target - measured) - s.gear * omega;
+            let command = (s.vel_gain + s.integrator * dt) * slip + e[ent::SERVO_INTEGRAL_TORQUE];
+            let (lo, hi) = s.bounds(s.gear * omega);
+            let limited = command.abs() > s.current * s.kt;
+            let command = command.clamp(lo, hi);
+            let (_, decay) = s.lag(dt);
+            let m = &mut self.entities[id];
+            let held = if m[ent::SERVO_TORQUE].is_finite() { m[ent::SERVO_TORQUE] } else { 0.0 };
+            m[ent::SERVO_TORQUE] = command + (held - command) * decay;
+            m[ent::SERVO_INTEGRAL_TORQUE] = if limited {
+                m[ent::SERVO_INTEGRAL_TORQUE] * SERVO_INTEGRATOR_DECAY.powf(dt / SERVO_TICK)
+            } else {
+                m[ent::SERVO_INTEGRAL_TORQUE] + s.integrator * dt * slip
+            };
+        }
     }
     /// A position motor's drive torque at the end of the step (`ent::DRIVE_TORQUE`):
     /// evaluate its linear law at the accepted end angle.

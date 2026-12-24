@@ -2,6 +2,8 @@
 // [--scene PATH] replaces the machine's scene, e.g. one with injected motor losses.
 // [--trace PATH] writes the effector position after every step as little-endian float64 x, y, z (m),
 // so two runs of the same commands can be compared step by step.
+// [--servo-speedup S] sets closed-loop servo tracking: 1 for the scene's servo drives (ODrive),
+// a factor ≥ 1 for faster and stronger ones, or perfect (the default).
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -11,6 +13,7 @@ import { parseGcodeText } from '../../hp-sim-3d/app/inspectionToolsController.js
 import { QualityMonitor } from '../../hp-sim-3d/app/quality-monitor.js';
 import { getMachineMotorDiagnostics } from '../../hp-sim-3d/app/motor-diagnostics.js';
 import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { normalizeServoSpeedup } from '../../hp-sim-3d/app/servo-tracking.js';
 import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { detectFileFormat } from '../../integrations/shared/fileFormatUtils.js';
 import { scheduleFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
@@ -23,7 +26,7 @@ const { values: args } = parseArgs({ options: {
   firmware: { type: 'string', default: 'rrf' }, gcode: { type: 'string', default: 'Hangprinter_logo6' },
   commands: { type: 'string' }, 'max-steps': { type: 'string' },
   machine: { type: 'string', default: 'hp4' }, substeps: { type: 'string' },
-  'open-loop': { type: 'boolean', default: false }, scene: { type: 'string' }, trace: { type: 'string' },
+  'open-loop': { type: 'boolean', default: false }, 'servo-speedup': { type: 'string', default: 'perfect' }, scene: { type: 'string' }, trace: { type: 'string' },
 } });
 const machine = findMachine(args.machine);
 if (!machine) throw new Error(`Unknown machine: ${args.machine}`);
@@ -41,6 +44,7 @@ const { world, remote, dt } = createHeadlessWorld(scene, {
   cableSolverBackend: args.solver === 'wasm'
     ? new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(new URL('public/wasm/cable_solver.wasm', root)))) : undefined,
   lineLayeringEnabled: machine.line_layering, closedLoopMotorsEnabled: !args['open-loop'],
+  closedLoopServoSpeedup: normalizeServoSpeedup(args['servo-speedup'] === 'perfect' ? 'perfect' : Number(args['servo-speedup'])),
   physicsSubsteps: args.substeps === undefined ? undefined : Number(args.substeps),
 });
 try {
@@ -89,7 +93,7 @@ try {
   monitor.setEnabled(true);
   monitor.runFinalCheck();
   console.log(JSON.stringify({ machine: args.machine, firmware: args.firmware, solver: args.solver, gcode, substeps: world.getResource('physicsSubsteps') ?? 1,
-    scene: args.scene ?? machine.scene, closedLoop: !args['open-loop'], steps, wallSeconds, peaks, peakDriveFraction: authority,
+    scene: args.scene ?? machine.scene, closedLoop: !args['open-loop'], servoSpeedup: args['servo-speedup'], steps, wallSeconds, peaks, peakDriveFraction: authority,
     metrics: monitor.getMetrics(),
     motors: getMachineMotorDiagnostics(world) }));
 } finally {

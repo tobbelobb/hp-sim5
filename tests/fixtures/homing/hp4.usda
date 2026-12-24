@@ -36,6 +36,18 @@ def Xform "World"
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
             custom double stepper:coreLossResistance = 62
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 0.0000233
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorAL_top"
@@ -224,6 +236,18 @@ def Xform "World"
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
             custom double stepper:coreLossResistance = 62
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 0.0000233
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorBL_top"
@@ -400,6 +424,18 @@ def Xform "World"
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
             custom double stepper:coreLossResistance = 62
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 0.0000233
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0, 0, 0)
         }
         def Xform "AnchorCL_top"
@@ -564,6 +600,18 @@ def Xform "World"
             custom double stepper:phaseInductance = 0.0025
             custom double stepper:supplyVoltage = 24
             custom double stepper:coreLossResistance = 62
+            custom double servo:torqueConstant = 0.025061
+            custom double servo:gearRatio = 5.0662
+            custom double servo:currentLimit = 20
+            custom double servo:phaseResistance = 0.0378
+            custom double servo:phaseInductance = 0.0000233
+            custom int servo:polePairs = 7
+            custom double servo:busVoltage = 24
+            custom double servo:currentBandwidth = 1000
+            custom double servo:velocityLimit = 364.42
+            custom double servo:posGain = 47
+            custom double servo:velGain = 0.014324
+            custom double servo:velIntegratorGain = 0.031831
             vector3f physics:velocity = (0, 0, 0)
         }
         def Circle "WheelD0_left_top" (

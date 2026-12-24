@@ -2,6 +2,7 @@ import { sampleForceObservation } from './forceObservation.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { EncoderComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { setClosedLoopMotorFeatureFlags } from './closed-loop-flags.js';
+import { closedLoopServoSpeedupOf, reportedServoSpeedup, setClosedLoopServoSpeedup } from './servo-tracking.js';
 import { setLineLayeringFeatureFlags } from './line-layering-flags.js';
 import { SCENES, findMachine } from '../../machines/catalog.js';
 import { createMotionSessions } from './motionSessions.js';
@@ -279,6 +280,7 @@ export function createExternalCommandController({
       ...(sessionError ? { sessionError } : {}),
       simulationSettings: {
         closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
+        closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedupOf(world)),
         physicsSubsteps: world.getResource('physicsSubsteps') ?? 1,
         lineLayeringEnabled: world.getResource('enableLayering') === true,
         recording: world.getResource('flightRecorder')?.socket?.readyState === 1,
@@ -321,6 +323,10 @@ export function createExternalCommandController({
       if (payload.physicsSubsteps !== undefined) {
         if (featureFlags) featureFlags.setPhysicsSubstepsState(payload.physicsSubsteps);
         else setPhysicsSubsteps(world, payload.physicsSubsteps);
+      }
+      if (payload.closedLoopServoSpeedup !== undefined) {
+        if (featureFlags) featureFlags.setServoTrackingState(payload.closedLoopServoSpeedup);
+        else setClosedLoopServoSpeedup(world, payload.closedLoopServoSpeedup);
       }
     } catch (error) {
       settingsError = error.message;
