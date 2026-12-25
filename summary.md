@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 5c21e70127159d181a2a | 2026-12-25T23:18 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 5c21e70127159d181a2a | 2026-12-25T22:31 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 5c21e70127159d181a2a | 2026-12-25T09:01 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 5c21e70127159d181a2a | 2026-12-24T22:37 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -207,6 +208,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 662cce53596c78b496cd | 2026-12-25T23:18 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 662cce53596c78b496cd | 2026-12-25T22:31 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 662cce53596c78b496cd | 2026-12-25T09:01 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 662cce53596c78b496cd | 2026-12-24T22:37 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -406,6 +408,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 f8b101dfbde4552977ff | 2026-12-25T23:18 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 f8b101dfbde4552977ff | 2026-12-25T22:31 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 f8b101dfbde4552977ff | 2026-12-25T09:01 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 f8b101dfbde4552977ff | 2026-12-24T22:37 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -604,6 +607,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 94bd0dbf7e26642ccc63 | 2026-12-25T23:18 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 94bd0dbf7e26642ccc63 | 2026-12-25T22:31 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 94bd0dbf7e26642ccc63 | 2026-12-25T09:01 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 94bd0dbf7e26642ccc63 | 2026-12-24T22:37 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -803,6 +807,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 425b0e72d907e71b0c43 | 2026-12-25T23:18 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 425b0e72d907e71b0c43 | 2026-12-25T22:31 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 425b0e72d907e71b0c43 | 2026-12-25T09:01 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 425b0e72d907e71b0c43 | 2026-12-24T22:37 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -924,6 +929,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 b30260bdef07ddbf6fdc | 2026-12-25T23:18 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 b30260bdef07ddbf6fdc | 2026-12-25T22:31 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 b30260bdef07ddbf6fdc | 2026-12-25T09:01 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 b30260bdef07ddbf6fdc | 2026-12-24T22:37 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
@@ -1044,6 +1050,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bca131c3f1 | v2 4df8ddbe73f42dc4bcf9 | 2026-12-25T23:18 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
 | 2d8e274107 | v2 4df8ddbe73f42dc4bcf9 | 2026-12-25T22:31 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 299282320e | v2 4df8ddbe73f42dc4bcf9 | 2026-12-25T09:01 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #292 from tobbelobb/t3/calibrated-copacabana-headline |
 | 8de729141b | v2 4df8ddbe73f42dc4bcf9 | 2026-12-24T22:37 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
