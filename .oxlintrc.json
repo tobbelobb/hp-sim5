@@ -22,12 +22,12 @@
       "globals": { "AudioWorkletProcessor": "readonly", "registerProcessor": "readonly", "sampleRate": "readonly" }
     },
     {
-      "files": ["autocal/control/{behaviors,primitives,cli}/**", "hp-sim-3d/**", "integrations/**", "scripts/**", "src/js/**", "hangprinter-org/**"],
+      "files": ["autocal/control/{behaviors,primitives,cli}/**", "hp-sim-3d/**", "integrations/**", "scripts/**", "src/js/**"],
       "plugins": ["eslint", "import", "typescript"],
       "rules": { "typescript/no-floating-promises": "error" }
     },
     {
-      "files": ["hp-sim-3d/**", "hangprinter-org/**", "src/js/**", "integrations/**", "tests/**", "scripts/**"],
+      "files": ["hp-sim-3d/**", "src/js/**", "integrations/**", "tests/**", "scripts/**"],
       "env": { "browser": true, "worker": true, "node": true }
     },
     {

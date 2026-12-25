@@ -23,8 +23,8 @@ if [[ "${1:-all}" != services ]]; then
   (cd "$ROOT" && npx jest)
 
   echo ""
-  echo "== Python unit tests (autocal) =="
-  (cd "$ROOT" && .venv/bin/python -m pytest "${PYTEST_PARALLEL[@]}" autocal/tests)
+  echo "== Python unit tests (autocal + T0 semantic invariants) =="
+  (cd "$ROOT" && .venv/bin/python -m pytest "${PYTEST_PARALLEL[@]}" autocal/tests tests/python/test_semantic_invariants.py)
 
   echo "== HP4 production motion and settling =="
   (cd "$ROOT" && npm run test:physics)

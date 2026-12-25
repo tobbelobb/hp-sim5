@@ -1,43 +1,20 @@
 // vite.hangprinter-org.config.js
-import { defineConfig, normalizePath } from 'vite';
+// Builds ONLY the embedded hp-sim-3d simulator and its runtime catalog assets
+// for deployment into the standalone ../hangprinter-org static website repo.
+import { defineConfig } from 'vite';
 import { dirname, resolve, join } from 'path';
-import { promises as fs } from 'fs';
+import { existsSync, promises as fs } from 'fs';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import fg from 'fast-glob';
 
-export default defineConfig(async ({ command }) => {
-  // Vite only emits pages inside its root, so build from the repo root and
-  // lift the hangprinter-org pages to the site root afterwards.
-  const root = resolve(__dirname, 'hangprinter-org');
-  const pages = await fg('**/*.html', {
-    cwd: root,
-    ignore: ['**/dist/**', '**/.vite/**'],
-  });
-  const inputs = pages.reduce((o, p) => {
-    o[p] = resolve(root, p);
-    return o;
-  }, { 'hp-sim-3d/index.html': resolve(__dirname, 'hp-sim-3d/index.html') });
-
-  // Copies nested ".../media" folders + slideprinter assets (parity with your main config)
-  const copyExtrasPlugin = () => ({
-    name: 'copy-hangprinter-org-extras',
+export default defineConfig(({ command }) => {
+  const copySimulatorExtrasPlugin = () => ({
+    name: 'copy-hangprinter-org-simulator-extras',
     apply: 'build',
     closeBundle: async () => {
       const distRoot = resolve(__dirname, 'dist-hangprinter-org');
-      const builtPages = join(distRoot, 'hangprinter-org');
-      await fs.cp(builtPages, distRoot, { recursive: true });
-      await fs.rm(builtPages, { recursive: true });
-
-      // Copy any "<section>/media/**" dirs that aren’t auto-imported by Vite
-      const mediaDirs = await fg('**/media', { cwd: root, onlyDirectories: true });
-      await Promise.all(mediaDirs.map(async (dir) => {
-        const from = join(root, dir);
-        const to = join(distRoot, dir);
-        await fs.mkdir(to, { recursive: true });
-        await fs.cp(from, to, { recursive: true });
-      }));
 
       // hp-sim-3d fetches the Wasm solver plus the public/ files the machine catalogue
       // names (scenes, preset command streams). Copying all of public/ would push the
@@ -45,6 +22,13 @@ export default defineConfig(async ({ command }) => {
       const catalogText = await fs.readFile(resolve(__dirname, 'machines/catalog.json'), 'utf8');
       const publicFiles = new Set(catalogText.match(/public\/[^"]+/g));
       publicFiles.add('public/wasm/cable_solver.wasm');
+      const missing = [...publicFiles].filter((file) => !existsSync(resolve(__dirname, file)));
+      if (missing.length > 0) {
+        throw new Error(
+          `Missing ${missing.length} catalog asset(s) (e.g. ${missing[0]}). `
+          + 'Run `.venv/bin/python scripts/fetch_assets.py --group commands` before building.',
+        );
+      }
       await Promise.all([...publicFiles].map(async (file) => {
         const source = resolve(__dirname, file);
         const target = join(distRoot, file.slice('public/'.length));
@@ -68,11 +52,10 @@ export default defineConfig(async ({ command }) => {
   });
 
   return {
-    // Important bits for a standalone site at a custom domain:
     root: __dirname,
-    base: '/',                   // no '/hp-sim5/' — serve from the domain root
+    base: '/',
     define: { 'import.meta.env.GZIP_CAN': JSON.stringify(command === 'build') },
-    publicDir: command === 'serve' ? 'public' : false, // copied selectively in production
+    publicDir: command === 'serve' ? 'public' : false,
     appType: 'mpa',
     server: {
       watch: {
@@ -85,22 +68,15 @@ export default defineConfig(async ({ command }) => {
       },
     },
     build: {
-      outDir: resolve(__dirname, 'dist-hangprinter-org'), // separate output
+      outDir: resolve(__dirname, 'dist-hangprinter-org'),
       emptyOutDir: true,
       rollupOptions: {
-        input: inputs,
-        output: {
-          // Keep doc media at its original URL. The copy above would otherwise
-          // duplicate the same videos under hashed asset names (~82 MiB).
-          assetFileNames(asset) {
-            const media = asset.originalFileNames.find(name => /^hangprinter-org\/doc\/.*\/media\//.test(name));
-            return media ? media.slice('hangprinter-org/'.length) : 'assets/[name]-[hash][extname]';
-          },
-        },
+        input: { 'hp-sim-3d/index.html': resolve(__dirname, 'hp-sim-3d/index.html') },
       },
-      assetsDir: 'assets'
+      // Keep simulator chunks isolated under hp-sim-3d/assets/ so deploying into
+      // ../hangprinter-org never collides with the website's own /assets/ directory.
+      assetsDir: 'hp-sim-3d/assets',
     },
-    // Keep your special formats working:
     assetsInclude: [
       '**/*.usda',
       '**/*.usda.txt',
@@ -109,35 +85,6 @@ export default defineConfig(async ({ command }) => {
       '**/*.serial',
       '**/*.txt',
     ],
-    plugins: [
-      {
-        name: 'hangprinter-site-root',
-        apply: 'serve',
-        async configureServer(server) {
-          // Mirror the production page layout without moving the simulator or its imports.
-          const entries = new Set(await fs.readdir(root));
-          server.middlewares.use((req, _res, next) => {
-            const first = req.url.slice(1).split(/[/?]/, 1)[0];
-            if (!first || entries.has(first)) req.url = '/hangprinter-org' + req.url;
-            next();
-          });
-        },
-        handleHotUpdate({ file, server }) {
-          // Use the browser's site-relative URLs for page and stylesheet updates.
-          const prefix = normalizePath(root) + '/';
-          if (!file.startsWith(prefix)) return;
-          const path = '/' + file.slice(prefix.length);
-          if (path.endsWith('.html')) {
-            server.ws.send({ type: 'full-reload', path });
-            return [];
-          } else if (path.endsWith('.css')) {
-            // A CSS update for /style.css also matches /hp-sim-3d/style.css in the iframe.
-            server.ws.send({ type: 'full-reload' });
-            return [];
-          }
-        },
-      },
-      copyExtrasPlugin(),
-    ],
+    plugins: [copySimulatorExtrasPlugin()],
   };
 });

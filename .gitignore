@@ -80,41 +80,27 @@ autocal/tests/test_progressive_fitting_experiment.py
 autocal/tools/experiment_progressive_fitting.py
 .worktreeinclude
 
-# Live supervisor credentials are not research evidence.
-/research/output/**/connection.json
-# Generated catalog; research/catalog.md is the curated topic guide.
+# Externalized bulk assets (restore with `.venv/bin/python scripts/fetch_assets.py`)
+/public/RRF_CAN_commands/
+/public/mcu_commands/
+/hangprinter-org/
+
+# Raw research evidence lives in Drive (`scripts/fetch_assets.py --group research-raw`).
+# Commit only concise *.md reports, provenance.json, and small summary metrics.
+/research/output/**
+!/research/output/**/
+!/research/output/**/*.md
+!/research/output/**/provenance.json
+# Generated catalog and launcher bookkeeping stay local even when .md.
 /research/output/index.md
 /research/output/topics.md
+/research/output/scratch/
+/research/output/**/instructions.md
+/research/output/**/final-message.md
 # Obsidian vault is research/; share only its link and ignore settings.
 /research/.obsidian/*
 !/research/.obsidian/app.json
-# Launcher bookkeeping stays local; publish reports and original evidence instead.
-/research/output/scratch/
-/research/output/**/session.json
-/research/output/**/launch.json
-/research/output/**/exit.json
-/research/output/**/prompt.txt
-/research/output/**/instructions.md
-/research/output/**/attachment.toml
-/research/output/**/attachment.json
-/research/output/**/events.jsonl
-/research/output/**/final-message.md
-/research/output/**/viewer.log
-/research/output/**/manager-question.json
-/research/output/**/manager-answer.json
-/research/output/**/native/runtime.log
-hangprinter-org/status/Ceiling_unit_HP4_March_2025.jpg
-hangprinter-org/status/Ceiling_unit_Jimmys.JPG
-hangprinter-org/status/HP4_real_photo_composite.png
-hangprinter-org/status/HP_clay_nice_background.png
-hangprinter-org/status/HP_clay_nice_background_w_logo.png
-hangprinter-org/status/Hangprinter_HP4_authentic_photo_layout.png
-hangprinter-org/status/Hangprinter_HP4_original_photo_composite.png
-hangprinter-org/status/My_Ceiling_Unit_Jan_2022.JPG
-hangprinter-org/status/Texas_ceiling_unit_HP4_Dec_2023.jpg
 /research/sessions
-research/output/program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3/repro-output/reset-generation/recording.rrd
-research/output/program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3/repro-output/scene-content/recording.rrd
 
 # Large external datasets live outside Git; see their restore instructions.
 /ai_docs/externally_captured_reference_data/Cable_Actuator_Test_Rig_Stuttgart_2023_DaRUS-3600

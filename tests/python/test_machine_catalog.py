@@ -10,16 +10,36 @@ sys.path.insert(0, str(ROOT))
 import machines
 
 
+def _manifest_asset_paths():
+    manifest_path = ROOT / 'assets/manifest.json'
+    if not manifest_path.is_file():
+        return set()
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    paths = set()
+    for group in manifest.get('groups', {}).values():
+        for entry in group.get('files') or ():
+            if entry.get('path') and len(entry.get('sha256', '')) == 64:
+                paths.add(entry['path'])
+    return paths
+
+
 def test_catalogued_files_exist():
+    manifest_paths = _manifest_asset_paths()
     for scene in machines.CATALOG['scenes']:
         assert (ROOT / scene).is_file(), scene
     for entry in machines.CATALOG['machines']:
-        paths = [entry['scene'], entry['rrf_config'], entry['klipper_config']]
+        local_required = [entry['scene'], entry['rrf_config'], entry['klipper_config']]
+        external_ok = []
         for gcode, compiled in entry['compiled_commands'].items():
-            paths += [gcode, *compiled.values()]
-        paths.extend(entry.get('reference_replay', {}).get('streams', {}).values())
-        for path in paths:
+            local_required.append(gcode)
+            external_ok.extend(compiled.values())
+        external_ok.extend(entry.get('reference_replay', {}).get('streams', {}).values())
+        for path in local_required:
             assert (ROOT / path).is_file(), f'{entry["name"]}: {path}'
+        for path in external_ok:
+            assert (ROOT / path).is_file() or path in manifest_paths, (
+                f'{entry["name"]}: {path} missing from disk and assets/manifest.json'
+            )
 
 
 def test_names_and_nicknames_are_unique():

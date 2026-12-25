@@ -19,9 +19,10 @@ CARGO_BUILD_JOBS=2 node --test --test-name-pattern='preserves structural preload
 node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js \
   autocal/control/tests/primitives/spool_trace.test.mjs
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
-  --test darus4614_copacabana --test sheave_friction --test spool_physics -- --test-threads=1
+  --test darus4614_copacabana --test sheave_friction --test spool_physics --test semantic_invariants -- --test-threads=1
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
   tests/python/test_kinematics_contract.py \
+  tests/python/test_semantic_invariants.py \
   tests/python/test_swivel_pulleys.py::test_firmware_copies_of_the_geometry_header_are_identical \
   tests/python/test_swivel_pulleys.py::test_klipper_fixed_sheave_state_and_autocal_range_inverse \
   tests/python/test_swivel_pulleys.py::test_klipper_sheave_wrappers_are_read_only \

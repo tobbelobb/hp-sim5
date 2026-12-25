@@ -1,0 +1,638 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-25",
+  "groups": {
+    "ci": {
+      "description": "Minimal compiled RRF/Klipper command streams required by CI test suites.",
+      "archive_name": "ci-command-fixtures.tar.gz",
+      "size": 2347828,
+      "sha256": "d4b9b8463445d41f8743b1a80733aaa56491a30e63255fd4b4079585665ee195",
+      "source": {
+        "type": "https",
+        "url": "https://github.com/tobbelobb/hp-sim5/releases/download/assets-v1/ci-command-fixtures.tar.gz"
+      },
+      "files": [
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_targets.can",
+          "size": 63096,
+          "sha256": "ca921001a3818ffd71ddf4366343ee93872df6c6acee3e3437008d1e443fcd24"
+        },
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_encoders.can",
+          "size": 63096,
+          "sha256": "7e912375d1d5762891f5e2ef32ea9533688e0cb20daefc4d0a5f9bf325c06d76"
+        },
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_copacabana.can",
+          "size": 35016,
+          "sha256": "0d529b57201df217c19c1a3f0db2da4792007129efcf56d002ed75d304823403"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp4_w_line_layers.can",
+          "size": 6153342,
+          "sha256": "62db6fa7705a3dffc6321d15dc71450ee1741de79f0947dfc8efc779cd854984"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_no_buildup.can",
+          "size": 294316,
+          "sha256": "39162f73083f75eec9d1af3a5ce4baf8313852a9b9c3ecd2d5bcb0527598e89f"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_pulley_reduced_no_buildup.can",
+          "size": 297750,
+          "sha256": "314630fc6209a5d72e9abc285043fb9767a6593a4c8bb01f513a066626b226a7"
+        },
+        {
+          "path": "public/mcu_commands/hp5/draw_squares_bigger_no_buildup.serial",
+          "size": 72910,
+          "sha256": "aa1b45cdc6e6f702aa465a3ae368de6e5935167468a37e0ad77e7458fb77fe18"
+        },
+        {
+          "path": "public/mcu_commands/hp5_pulley_reduced/draw_squares_bigger_no_buildup.serial",
+          "size": 80940,
+          "sha256": "1ad08c4c62087d603c4a4c652d08ac0acfb12a2ab4c18ddf91b724fbf206a0df"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares.txt",
+          "size": 84204,
+          "sha256": "85d15a3ad93e42d102e0aa8ce2f5f853ba72db56b5bf962feb9cfdc989187109"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares.serial",
+          "size": 15020,
+          "sha256": "8d5cd406928969749b6dab15f8b24c1f8f8a6966d36b41e7b4d148cf7b6fc34a"
+        }
+      ]
+    },
+    "rrf-can": {
+      "description": "All 48 compiled RepRapFirmware CAN command streams (public/RRF_CAN_commands/).",
+      "archive_name": "rrf-can-commands.tar.gz",
+      "size": 274235871,
+      "sha256": "917bf6e8bf30b2cd92d2793086b05727ed60b3708ca4159dfdd43f03e2c62fde",
+      "source": {
+        "type": "https",
+        "url": "https://github.com/tobbelobb/hp-sim5/releases/download/assets-v1/rrf-can-commands.tar.gz"
+      },
+      "files": [
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_copacabana.can",
+          "size": 38861781,
+          "sha256": "d277ad220ea5b311ecd6a2a947e92487b293d044f45b76ebb6e9bcc732e99881"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_cubecorners_no_buildup.can",
+          "size": 38781369,
+          "sha256": "236a48a2646b55a6a173460587c3228b2ca9cadab53b40aa59b4eec3265b2fd4"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_cubecorners_w_line_layers.can",
+          "size": 38579721,
+          "sha256": "edea605e67fe2711d9aa2cfe5a16494616957e94fce06c42fd43f1ee1bc4c968"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp3_no_buildup.can",
+          "size": 30381562,
+          "sha256": "77c43ecfe3718bb51d79fed91191225afc778e4ccc07d42b308c61fd8e7cd2b7"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp3_w_line_layers.can",
+          "size": 30183813,
+          "sha256": "d045ec20075d32edd5f7319be5414e27941621cd5b4258ffed637a2f405baa34"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_no_buildup.can",
+          "size": 31242097,
+          "sha256": "4876d4ed4211670b4d8c04aeabbc2e00f6d413c6e8d12e11dd5e7b389da42f7d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_w_line_layers.can",
+          "size": 30822518,
+          "sha256": "1717091a69e711b17d3d305547d247df273c5307eaa822e8948a822545ae8f9d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_no_buildup.can",
+          "size": 31997910,
+          "sha256": "9fffa446aafd88b153c56f2a1e540afc5a3a2b2193c4dfa308863704afb9b3b4"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_pulley_reduced_no_buildup.can",
+          "size": 33146420,
+          "sha256": "9dcfa4c386776153b94f1607fa072282833eb132e0a696bfd99dc91617900e9f"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_pulley_reduced_w_line_layers.can",
+          "size": 32300659,
+          "sha256": "1d9aeec34669a38fc370ca3c1749cb7153b7c15d85ec9f80d50ba572da21b317"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_w_line_layers.can",
+          "size": 31525081,
+          "sha256": "81280482cbc5c872c8ba1e6c50387e2f6fa52371d957a3d327a14132204adbd0"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_skycam_no_buildup.can",
+          "size": 31195395,
+          "sha256": "590a2fd26d24df19369c86e23cad6e0eead42032518d337ea48f81e02390132b"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_skycam_w_line_layers.can",
+          "size": 31041585,
+          "sha256": "327efa3cf72c7109cc902db510a021a966216d78fd46e3145acc60fc53ba271d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_no_buildup.can",
+          "size": 29453450,
+          "sha256": "cd8bf04ca8dd51f065cd7337eb367420ec6c07af4f8814eddce71c4f009ecfba"
+        },
+        {
+          "path": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_w_line_layers.can",
+          "size": 29386909,
+          "sha256": "90f4094f4fe3ec2282d42981db0644acb7760bd3e68cced087818b5ade0ed4c6"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_copacabana.can",
+          "size": 7737866,
+          "sha256": "1edf4a6c696135c9a6575b834dd6989961121a72724506599228fc03f724676d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_cubecorners_no_buildup.can",
+          "size": 7669938,
+          "sha256": "bd6c07edd0410a14b9e14379688ad5aa728b4d9951619632a654e5c7157374ec"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_cubecorners_w_line_layers.can",
+          "size": 7613918,
+          "sha256": "09ee46e1d1852c2284b346da9bf5539fffec71baf74760d6092e081f398d214f"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp3_no_buildup.can",
+          "size": 6115932,
+          "sha256": "ca213b73f5e1d9eaa8aabe8c7970e2aec9cacd53283c22a2fdfce6bb283f536b"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp3_w_line_layers.can",
+          "size": 6094726,
+          "sha256": "50660f61daa1e144856b427d1eb7d0ec121378f76e9a31a03473c838033e1ca7"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp4_no_buildup.can",
+          "size": 6167712,
+          "sha256": "ab0b8788d0a9d3b4f5201fe5bd418a4e2d6b078534db453bfad95875cd509dea"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp4_w_line_layers.can",
+          "size": 6153342,
+          "sha256": "62db6fa7705a3dffc6321d15dc71450ee1741de79f0947dfc8efc779cd854984"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_no_buildup.can",
+          "size": 6541838,
+          "sha256": "46e0421afeac81c9890929a6606592c3a34609511729ccd7f849fdece0684f55"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_pulley_reduced_no_buildup.can",
+          "size": 6589951,
+          "sha256": "fa249847a5dbdf7e0016366c4dd4dc826e894544ee477c683766350b76029477"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_pulley_reduced_w_line_layers.can",
+          "size": 6569974,
+          "sha256": "c8aa3f909de05e9aedfa1ae1c78c44595df67ddbd50d2ccc3e5a6f829a34acd3"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_w_line_layers.can",
+          "size": 6512122,
+          "sha256": "d6c804e59678ab61d209a3d3c8dcc5fa84fd5be67b7021fd8e8c22e3341949c1"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_skycam_no_buildup.can",
+          "size": 6058478,
+          "sha256": "b0ca02e6eeb88d3e3457b19f635c7e46b786efe3615ac1d0db69795431a0654d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_skycam_w_line_layers.can",
+          "size": 6023604,
+          "sha256": "8b0fffdf6f1a593c8e5409cda224e5dc00d362365d9225f1a3c8eb253133a634"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_slideprinter_no_buildup.can",
+          "size": 5750228,
+          "sha256": "7b71821daa17e9ed70b285c7d05fee80f318616b56b182eb95213162b4ce9e1d"
+        },
+        {
+          "path": "public/RRF_CAN_commands/Hangprinter_logo6_slideprinter_w_line_layers.can",
+          "size": 5744848,
+          "sha256": "ba62c7125da905fc5168c8fcc01a80097c0dd9b7c0265371dd6f223eb4c6ef35"
+        },
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_copacabana.can",
+          "size": 35016,
+          "sha256": "0d529b57201df217c19c1a3f0db2da4792007129efcf56d002ed75d304823403"
+        },
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_encoders.can",
+          "size": 63096,
+          "sha256": "7e912375d1d5762891f5e2ef32ea9533688e0cb20daefc4d0a5f9bf325c06d76"
+        },
+        {
+          "path": "public/RRF_CAN_commands/copacabana_planeA_targets.can",
+          "size": 63096,
+          "sha256": "ca921001a3818ffd71ddf4366343ee93872df6c6acee3e3437008d1e443fcd24"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_copacabana.can",
+          "size": 368196,
+          "sha256": "59745614e2540c680dd23af9dbb499b656dba72d5ba038679100246df0822bb3"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_cubecorners_no_buildup.can",
+          "size": 368800,
+          "sha256": "37e690c1db10b149a716c0d382f77c4d0473040da374fc3bc0ce5f6176cfe9e9"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_cubecorners_w_line_layers.can",
+          "size": 368668,
+          "sha256": "35436d4947ba0c6f6cdf6326b6c25e34596ef64c842e0c6af0957be3787ba4a5"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp3_no_buildup.can",
+          "size": 274230,
+          "sha256": "76e03680be22704692dedc72004e392b645361002db1e72ef666e17ef27eec93"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp3_w_line_layers.can",
+          "size": 273374,
+          "sha256": "381b7f2fac0cf9c1c2cbb11682c4d58adba20b032f09866eb383a49cbf0c4fa1"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp4_no_buildup.can",
+          "size": 276240,
+          "sha256": "8c3a669d5165671cdaddaa73c57a2eee7b8b5ce8e37497d8025e3d7a72abbe90"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp4_w_line_layers.can",
+          "size": 275746,
+          "sha256": "a6d1a0894e9de193220d0a08fa756e7e6b1e466aef93e385e3e28dbf81fa2c9c"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_no_buildup.can",
+          "size": 294316,
+          "sha256": "39162f73083f75eec9d1af3a5ce4baf8313852a9b9c3ecd2d5bcb0527598e89f"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_pulley_reduced_no_buildup.can",
+          "size": 297750,
+          "sha256": "314630fc6209a5d72e9abc285043fb9767a6593a4c8bb01f513a066626b226a7"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_pulley_reduced_w_line_layers.can",
+          "size": 295590,
+          "sha256": "6be0d741c6b82e55be19822d9c77c19252fbeb8aa030a44e08b53ac75b6c4d79"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_hp5_w_line_layers.can",
+          "size": 291218,
+          "sha256": "3fb17825e6fcfbfa7853db0fd3c2b3ce80be94b8373e30378910916fb8063749"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_skycam_no_buildup.can",
+          "size": 276936,
+          "sha256": "226ed9bcd5424639a9ac137a4a87ca20f7c52a972dd47116c9b5fa1664951884"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_skycam_w_line_layers.can",
+          "size": 276848,
+          "sha256": "3b527ee23f7df03fe279530bb955c356ae0e37e93454af89d80e50f5f231786f"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_no_buildup.can",
+          "size": 253260,
+          "sha256": "310ed4d2051dc5d58b7b684e89fcac7dc98a6ed6dd0751b062d9c7b20ba75fba"
+        },
+        {
+          "path": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_w_line_layers.can",
+          "size": 252994,
+          "sha256": "8f30fefeea83de6d7f408506867ee78db1da450e5f1861e18b3832f830c18c65"
+        }
+      ]
+    },
+    "mcu": {
+      "description": "All 56 compiled Klipper MCU command streams (public/mcu_commands/).",
+      "archive_name": "klipper-mcu-commands.tar.gz",
+      "size": 128973769,
+      "sha256": "6566587306130740de7a68bd41ef952d0943c64700ccbd54b47848406e69ee8c",
+      "source": {
+        "type": "https",
+        "url": "https://github.com/tobbelobb/hp-sim5/releases/download/assets-v1/klipper-mcu-commands.tar.gz"
+      },
+      "files": [
+        {
+          "path": "public/mcu_commands/copacabana/Hangprinter_logo6.serial",
+          "size": 6899452,
+          "sha256": "09664e56b1b967fa6a500190e12d7989a4a128f7612ea3e051e4cfbb7b4d4e3e"
+        },
+        {
+          "path": "public/mcu_commands/copacabana/draw_squares_bigger.serial",
+          "size": 78502,
+          "sha256": "123ac8927ea469b22471a381a6fa452d77637814548b1b24dbab2b0a7e5ae258"
+        },
+        {
+          "path": "public/mcu_commands/copacabana_planeA.serial",
+          "size": 19321,
+          "sha256": "870a89b1596b7de3f2b59f49d6312eb7d4652f8bd8cb6821d64ddd628fc3e4f2"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/Hangprinter_logo6_buildup.serial",
+          "size": 7921993,
+          "sha256": "b99b4435bd048c53a276d4e25211a2725695a424133993c5eb65e939dbb99fa5"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/Hangprinter_logo6_buildup.txt",
+          "size": 45753101,
+          "sha256": "086be23f9e7b46ef15d625895bec5c3c18259f071c0fca8be37a9e9e030aea2f"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/Hangprinter_logo6_no_buildup.serial",
+          "size": 8178386,
+          "sha256": "d5b98dda3072cef73293a37a06e5a3b4d4bb7eda8cc3acd961292fa54f96ea19"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/Hangprinter_logo6_no_buildup.txt",
+          "size": 47270777,
+          "sha256": "8e388db3578935a99c2a53a315066ad5f802d71006d1c1024f510fada1812153"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/draw_squares_bigger_buildup.serial",
+          "size": 93786,
+          "sha256": "a8cb68cd6e5245a1c9b00377d4c92f41c2e75e2ae72588a8d69c4f544e70598b"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/draw_squares_bigger_buildup.txt",
+          "size": 528482,
+          "sha256": "cd05e53ed4d3b40d711553527d25f34ca0fcc9876ad8503d2d8708d1119560d7"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/draw_squares_bigger_no_buildup.serial",
+          "size": 105529,
+          "sha256": "434bd69caf8da8c5fea9fae610b0b20473a7897cdc51899ec79037a5c67e4317"
+        },
+        {
+          "path": "public/mcu_commands/cubecorners/draw_squares_bigger_no_buildup.txt",
+          "size": 592775,
+          "sha256": "b81c359cfd96bcd31d17808614f9518c5b8a0c5d5ae9a06d51b126756616d2b4"
+        },
+        {
+          "path": "public/mcu_commands/hp3/Hangprinter_logo6_buildup.serial",
+          "size": 4333194,
+          "sha256": "9c4abed6c7c846cbf2f41b9e57ffa8b49f47573d21bd3d190d5ca8e08a19ae3b"
+        },
+        {
+          "path": "public/mcu_commands/hp3/Hangprinter_logo6_buildup.txt",
+          "size": 24898596,
+          "sha256": "524fa6b0acf28e4d4b4d5b976f1f58e694669a8ace9f96b44981b8de2b66a800"
+        },
+        {
+          "path": "public/mcu_commands/hp3/Hangprinter_logo6_no_buildup.serial",
+          "size": 4173567,
+          "sha256": "fc213e276d47e447150ceb01c6515eed051c1f4a40d45788a9021ce4565a1532"
+        },
+        {
+          "path": "public/mcu_commands/hp3/Hangprinter_logo6_no_buildup.txt",
+          "size": 25683256,
+          "sha256": "f299aec5e097d833eafe3448ca1b8b0bc840c10865fe3616102ef5ec49f0fbf0"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_buildup.serial",
+          "size": 61099,
+          "sha256": "0d6aa552b9e9d846e4e56611305bc3da4244af32450bfc50864c7638117cbb56"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_buildup.txt",
+          "size": 348517,
+          "sha256": "6d9dbbcee61c23394533971757f294322a4bc3ff1ce0531647236914b7d6b55c"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_no_buildup.serial",
+          "size": 58777,
+          "sha256": "2459b99b594ae179b97779e6460dc6773d796657806fddb16d622551ea952d98"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_no_buildup.txt",
+          "size": 335531,
+          "sha256": "c6b3aa32abf69c9d3250d8c5894c3f5cbc8a37da882ab94ea8771476d5b2c3c5"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_no_buildup_no_flex.serial",
+          "size": 58992,
+          "sha256": "7a3f38f8d51d3b3116cd9cbef72324ca87bf50c95c7fbbf83faae373c523d050"
+        },
+        {
+          "path": "public/mcu_commands/hp3/draw_squares_bigger_no_buildup_no_flex.txt",
+          "size": 333861,
+          "sha256": "4ce373f8d1aef1158f074214add85e4abe33c5be12e55080875af497fea61666"
+        },
+        {
+          "path": "public/mcu_commands/hp4/Hangprinter_logo6_buildup.serial",
+          "size": 4893604,
+          "sha256": "86f2bee8a7024da04e9559d555ce785af65d960ef5838b2b56555b8f44583fdc"
+        },
+        {
+          "path": "public/mcu_commands/hp4/Hangprinter_logo6_buildup.txt",
+          "size": 28270997,
+          "sha256": "bed9b1a75a7b71a964a02f56631badb72c89a8be7068224b99b2f0840a06ad3e"
+        },
+        {
+          "path": "public/mcu_commands/hp4/Hangprinter_logo6_no_buildup.serial",
+          "size": 5051007,
+          "sha256": "20a3cbbc1e77ae069b64230223a752e860d898661be6b05ae50253d468e7a454"
+        },
+        {
+          "path": "public/mcu_commands/hp4/Hangprinter_logo6_no_buildup.txt",
+          "size": 29343054,
+          "sha256": "0b18b6050967b987f24fe3041aef5ab9a9bfaecd571e5ea22baf5dacbea3b907"
+        },
+        {
+          "path": "public/mcu_commands/hp4/draw_squares_bigger_buildup.serial",
+          "size": 74931,
+          "sha256": "647d4fc0f5b28d66c772412b0c03ec5e517bf492c86c4218d7ae35ab877ec40b"
+        },
+        {
+          "path": "public/mcu_commands/hp4/draw_squares_bigger_buildup.txt",
+          "size": 428955,
+          "sha256": "0c33682d6eaae936c606b563172b57cac1151847f71cbaec75b30351bb445339"
+        },
+        {
+          "path": "public/mcu_commands/hp4/draw_squares_bigger_no_buildup.serial",
+          "size": 70854,
+          "sha256": "f124c1efe93f277237f52014bdd39d58e1b5cde739b1506bf4fcfb6d501c83b8"
+        },
+        {
+          "path": "public/mcu_commands/hp4/draw_squares_bigger_no_buildup.txt",
+          "size": 412684,
+          "sha256": "fc7afb481f5e7295631691c3d3d3c0f3d6567cbf27bf99706030206c621d0acd"
+        },
+        {
+          "path": "public/mcu_commands/hp5/Hangprinter_logo6_no_buildup.serial",
+          "size": 5270103,
+          "sha256": "c26d7332b16ad9455f5c49a308c38d85a3a410a967da29689e2a274ae1fdaf8b"
+        },
+        {
+          "path": "public/mcu_commands/hp5/draw_squares_bigger_no_buildup.serial",
+          "size": 72910,
+          "sha256": "aa1b45cdc6e6f702aa465a3ae368de6e5935167468a37e0ad77e7458fb77fe18"
+        },
+        {
+          "path": "public/mcu_commands/hp5_pulley_reduced/Hangprinter_logo6_no_buildup.serial",
+          "size": 5954243,
+          "sha256": "1a3dfa5f32256f916cfde86f7f9b415e7be567cf2be93393ffb477253a7a5573"
+        },
+        {
+          "path": "public/mcu_commands/hp5_pulley_reduced/draw_squares_bigger_no_buildup.serial",
+          "size": 80940,
+          "sha256": "1ad08c4c62087d603c4a4c652d08ac0acfb12a2ab4c18ddf91b724fbf206a0df"
+        },
+        {
+          "path": "public/mcu_commands/skycam/Hangprinter_logo6_buildup.serial",
+          "size": 4123946,
+          "sha256": "94714fa2b8bce3542ea6a2d2e304331e0fe0e4238fb43aec370cd64357aecf4e"
+        },
+        {
+          "path": "public/mcu_commands/skycam/Hangprinter_logo6_buildup.txt",
+          "size": 23813589,
+          "sha256": "5cfd5523332700b3895c10e978a4d8ec0f2c034dd0fe5fa24245c33a7f60cd3e"
+        },
+        {
+          "path": "public/mcu_commands/skycam/Hangprinter_logo6_no_buildup.serial",
+          "size": 4393646,
+          "sha256": "661ce75f19a19a55e46a766b63f55a4b5b68b81ad52875180f0d620ccf2a7532"
+        },
+        {
+          "path": "public/mcu_commands/skycam/Hangprinter_logo6_no_buildup.txt",
+          "size": 25312019,
+          "sha256": "669583940c0500553aa851e7d3913aec318493c837633a08c783a55125586b0f"
+        },
+        {
+          "path": "public/mcu_commands/skycam/draw_squares_bigger_buildup.serial",
+          "size": 41911,
+          "sha256": "2b409952f67521fce85a20856486242a883937958507ea33b8d3d9b6c3391538"
+        },
+        {
+          "path": "public/mcu_commands/skycam/draw_squares_bigger_buildup.txt",
+          "size": 236104,
+          "sha256": "a936af3bca31ca1565bf615ad73eb94792850f1b9176e4c568c3bd8bbe927348"
+        },
+        {
+          "path": "public/mcu_commands/skycam/draw_squares_bigger_no_buildup.serial",
+          "size": 46891,
+          "sha256": "3b223f367e0d624539baea14a1885282280c286ef01326dda39812c28ad4a02f"
+        },
+        {
+          "path": "public/mcu_commands/skycam/draw_squares_bigger_no_buildup.txt",
+          "size": 263339,
+          "sha256": "b02d7cfc740a23e15a91617750b3df6d4f57109081d0b0743c88ae30c97cdd96"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo2.serial",
+          "size": 8798379,
+          "sha256": "808834d1a07ab98e1b8583d5951de6ff6d76201e4e331e9605057a9e21880ec4"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo2.txt",
+          "size": 50435970,
+          "sha256": "d5e20155708b899253270ddf94cc829b0e227915c6010e35f1ce357e57c1dbcb"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo2_no_extrusions.serial",
+          "size": 6702400,
+          "sha256": "bd390510776cda1b91a1fdb4ddf77a7c4e5284026ac2061901705e4f977a412b"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo2_no_extrusions.txt",
+          "size": 38533413,
+          "sha256": "8d8dd48293370dfe85f1ce84e574e0d0e3d3bcb67c7176d953be11ce940a72f1"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo6.shorter.txt",
+          "size": 290782,
+          "sha256": "7d00146c4359ef82283fe777df4ae5bf5121dddece157b768508031f22562dd8"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo6_buildup.serial",
+          "size": 3439439,
+          "sha256": "c6ad11104d07583d93d2c3d17c83530c5a014eadc5bbaff263634006bec57968"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo6_buildup.txt",
+          "size": 21136893,
+          "sha256": "6a811cbb24b7b671fea33cc772fe7499eac7d0cb44da8c01b16659545aa330a4"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo6_no_buildup.serial",
+          "size": 3756557,
+          "sha256": "5c08407e028e9cf42b530a3abeb60b5a31ae688585b1b43b1eae38d5331ec1f4"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/Hangprinter_logo6_no_buildup.txt",
+          "size": 21574585,
+          "sha256": "896613a08d528da43a5b860f71bc2649103e98848780eadfd03277ca435fce1f"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares.serial",
+          "size": 15020,
+          "sha256": "8d5cd406928969749b6dab15f8b24c1f8f8a6966d36b41e7b4d148cf7b6fc34a"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares.txt",
+          "size": 84204,
+          "sha256": "85d15a3ad93e42d102e0aa8ce2f5f853ba72db56b5bf962feb9cfdc989187109"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares_bigger_buildup.serial",
+          "size": 46390,
+          "sha256": "bdc529b49ea99a230dc48e3296fa1c5cf5ad6c326fce37a428ddf5c78df873e2"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares_bigger_buildup.txt",
+          "size": 260793,
+          "sha256": "bce9b88fdb8e18850da9a9dc8162c367d52bdaec1f5ee1ae6091744a0166fb10"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares_bigger_no_buildup.serial",
+          "size": 42519,
+          "sha256": "e620ac3a6603d3619b859f0efe9bd3962784129db94534e8cb3571ddad58959f"
+        },
+        {
+          "path": "public/mcu_commands/slideprinter/draw_squares_bigger_no_buildup.txt",
+          "size": 238767,
+          "sha256": "56dc7659e1adf3172ac1a90bf335ce672b328086d13e93e8605a51d6c6d61c4d"
+        }
+      ]
+    },
+    "research-raw": {
+      "description": "Archived raw JSON dumps, logs, traces, and scripts from research/output/ (reports remain in Git).",
+      "archive_name": "research-output-raw-evidence-2026-12-25.tar.gz",
+      "size": 56235597,
+      "sha256": "648d9fc21e7f059d7632603c46e94f313a4152d3d6cfc9a81378a357a043f41c",
+      "source": {
+        "type": "gdrive",
+        "store_uri": "gdrive://hp-sim5-artifacts",
+        "experiment_id": "research-output-raw-evidence-2026-12-25",
+        "rel_path": "research-output-raw-evidence-2026-12-25.tar.gz"
+      },
+      "file_count": 7331
+    },
+    "hangprinter-org": {
+      "description": "Pre-split snapshot of hangprinter-org/ static website source and media (now maintained in hangprinter-org repo).",
+      "archive_name": "hangprinter-org-source-2026-12-25.tar.gz",
+      "size": 383856806,
+      "sha256": "fa623728c9a72fd17325130792d90424e45f98a0eaeb9d98a7c5741ac377c4eb",
+      "source": {
+        "type": "gdrive",
+        "store_uri": "gdrive://hp-sim5-artifacts",
+        "experiment_id": "hangprinter-org-source-2026-12-25",
+        "rel_path": "hangprinter-org-source-2026-12-25.tar.gz"
+      },
+      "file_count": 400
+    }
+  }
+}

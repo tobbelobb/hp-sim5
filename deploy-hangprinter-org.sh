@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 #
-# Observe: this script assumes there's a ../hangprinter-org repo
-# to copy files into and commit inside. If that repo isn't there
-# then this script won't make sense.
+# Deploy the embedded hp-sim-3d simulator bundle and its runtime catalog assets
+# into the standalone ../hangprinter-org static website repository.
+# Website pages, CSS, JS, and media are maintained directly in ../hangprinter-org.
 
 set -euo pipefail
 
-for video in hp5r.mp4 where-the-lines-meet.mp4 makers.mp4 homing-{hp3,hp4,hp5,guess,tuning}.mp4; do
-  if [[ ! -s "hangprinter-org/images/${video}" ]]; then
-    echo "ERROR: missing video hangprinter-org/images/${video}; aborting before build/rsync." >&2
-    exit 1
-  fi
-done
+if [[ ! -d "../hangprinter-org/.git" ]]; then
+  echo "ERROR: ../hangprinter-org git repo not found; clone hangprinter-org next to hp-sim5 first." >&2
+  exit 1
+fi
 
-# Each deploy replaces nearly the whole site, so building from old or
-# uncommitted sources could undo a deploy made on another machine.
 UNCOMMITTED=$(git status --porcelain --untracked-files=no)
 if [[ -n "$UNCOMMITTED" ]]; then
   echo "ERROR: hp-sim5 has uncommitted changes; commit or stash them before deploying:" >&2
@@ -27,53 +23,31 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   exit 1
 fi
 
-# Pick up deploys made on other machines, so that the push below isn't rejected.
+# Pick up website edits made in ../hangprinter-org so the push below is not rejected.
 if ! git -C ../hangprinter-org pull --ff-only; then
   echo "ERROR: could not fast-forward ../hangprinter-org; aborting before build/rsync." >&2
   exit 1
 fi
 
+# Ensure externalized RRF/Klipper catalog command streams are present and verified.
+.venv/bin/python scripts/fetch_assets.py --group commands
+
 npm run build:wasm
 npx vite build --config vite.hangprinter-org.config.js
 
-rsync -av --delete \
-  --exclude='.git' \
-  --exclude='.git/**' \
-  --exclude='.github' \
-  --exclude='.github/**' \
-  --exclude='.well-known' \
-  --exclude='.well-known/**' \
-  --exclude='.gitlab-ci.yml' \
-  --exclude='.htaccess' \
-  --exclude='.gitignore' \
-  --exclude='.DS_Store' \
-  --exclude='robots.txt' \
-  --exclude='sitemap.xml' \
-  --exclude='site.webmanifest' \
-  --exclude='favicon.ico' \
-  --exclude='favicon-16x16.png' \
-  --exclude='favicon-32x32.png' \
-  --exclude='apple-touch-icon.png' \
-  --exclude='android-chrome-192x192.png' \
-  --exclude='android-chrome-512x512.png' \
-  --exclude='safari-pinned-tab.svg' \
-  --exclude='mstile-150x150.png' \
-  --exclude='browserconfig.xml' \
-  --exclude='LICENSE' \
-  --exclude='README.md' \
-  --exclude='/resources/dont_do_it.gcode' \
-  --exclude='logo_orange.svg' \
-  --exclude='logo_orange.svg' \
-  --exclude='hangprinter4_small.jpeg' \
-  dist-hangprinter-org/ ../hangprinter-org/
+# Sync ONLY simulator directories so website HTML/CSS/images in ../hangprinter-org stay untouched.
+for dir in hp-sim-3d wasm usd_scenes gcode RRF_CAN_commands mcu_commands klipper RRF; do
+  if [[ -d "dist-hangprinter-org/${dir}" ]]; then
+    mkdir -p "../hangprinter-org/${dir}"
+    rsync -av --delete "dist-hangprinter-org/${dir}/" "../hangprinter-org/${dir}/"
+  fi
+done
 
-# Get latest commit message + short hash from hp-sim5, marked -dirty with uncommitted changes
 COMMIT_HASH=$(git describe --always --dirty --exclude='*' --abbrev=6)
 COMMIT_MSG=$(git log -1 --pretty=%B)
 FULL_MSG="hp-sim5 ${COMMIT_HASH}: ${COMMIT_MSG}"
 
-# Commit in hangprinter-org repo
 cd ../hangprinter-org
-git add .
+git add hp-sim-3d wasm usd_scenes gcode RRF_CAN_commands mcu_commands klipper RRF 2>/dev/null || git add hp-sim-3d wasm usd_scenes gcode RRF_CAN_commands RRF
 git commit -m "$FULL_MSG" || echo "No changes to commit."
 git push

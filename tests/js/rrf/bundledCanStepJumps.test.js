@@ -14,9 +14,11 @@ const MAX_SPOOL_STEPS_PER_MESSAGE = 1000;
 const CAN_DIR = path.join(__dirname, '../../../public/RRF_CAN_commands');
 
 describe('bundled RRF CAN command files', () => {
-  const files = fs.readdirSync(CAN_DIR).filter((name) => name.endsWith('.can'));
+  const files = fs.existsSync(CAN_DIR)
+    ? fs.readdirSync(CAN_DIR).filter((name) => name.endsWith('.can')).sort()
+    : [];
 
-  test('exist', () => {
+  test('exist (run `.venv/bin/python scripts/fetch_assets.py --group ci` to restore)', () => {
     expect(files.length).toBeGreaterThan(0);
   });
 

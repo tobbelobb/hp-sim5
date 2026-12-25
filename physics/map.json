@@ -1,0 +1,818 @@
+{
+  "phenomena": [
+    {
+      "id": "G1",
+      "name": "Anchor and attachment geometry",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● fit anchors, cfg attachments, exp",
+      "tests": "T0–T3, [print installation](tests/js/hp-sim-3d/printInstallation.test.js)",
+      "links": "[A25](#a25)"
+    },
+    {
+      "id": "G2",
+      "name": "Reeving (U O N)",
+      "evidence": "M",
+      "sim": "● geometry",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● cfg",
+      "tests": "T0, T3",
+      "links": "—"
+    },
+    {
+      "id": "G3",
+      "name": "Guy wires and spring length (Y)",
+      "evidence": "S",
+      "sim": "● geometry",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● cfg",
+      "tests": "T0",
+      "links": "[A11](#a11)"
+    },
+    {
+      "id": "G4",
+      "name": "Swivel pulleys",
+      "evidence": "R DaRUS-4614",
+      "sim": "◐ `SWIVEL` flag from `swivel:axis`, COPacabana only",
+      "flex": "◐ radius > 0, valid axis",
+      "fwd": "◐ same",
+      "rrf": "◐ same",
+      "klipper": "◐ same",
+      "autocal": "◐ cfg",
+      "tests": "T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "—"
+    },
+    {
+      "id": "G5",
+      "name": "Encoder origin: home-tension stretch",
+      "evidence": "S",
+      "sim": "● emerges (`initialTension`)",
+      "flex": "● (`homeTension`)",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex (`M666 T`, home-span only)",
+      "klipper": "◐ flex (`winch_home_tension`, home-span only)",
+      "autocal": "◐ configured home-load correction in point fit; legacy four-anchor measurement extension on eligible data",
+      "tests": "T0",
+      "links": "[A7](#a7), [A13](#a13)"
+    },
+    {
+      "id": "G6",
+      "name": "Encoder origin: residual physical slack",
+      "evidence": "S",
+      "sim": "● emerges",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "◇ additive range intercept, fitted subset and diagnostic export",
+      "tests": "T0, T3",
+      "links": "[A13](#a13), [EX6](#ex6)?"
+    },
+    {
+      "id": "G7",
+      "name": "Unequal strand sharing, slack strands on a shared spool",
+      "evidence": "S HP4, before `8aa519dc`",
+      "sim": "● emerges",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "≈ per-strand equal-strain target in measurement planning; fit assumes equal sharing",
+      "tests": "T3",
+      "links": "[A8](#a8)"
+    },
+    {
+      "id": "L1",
+      "name": "Linear line flex (intrinsic rope EA)",
+      "evidence": "M, R DaRUS-5171",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex (`M666 S`)",
+      "klipper": "◐ flex (`winch_spring_constant`)",
+      "autocal": "● fit effective span compliance for anchors (probe or VarPro); export `M666 S` only when L1/L3 separated (`export_m666_s`); provenance tracked (`intrinsic_known`/`legacy_effective`/`unverified`); intrinsic EA governs S4",
+      "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7), [A9](#a9), [A16](#a16), [A17](#a17)"
+    },
+    {
+      "id": "L2",
+      "name": "Non-linear line flex (tension-dependent EA)",
+      "evidence": "M COPacabana sag, cause unresolved",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ diag",
+      "tests": "T0 synthetic, T1 error",
+      "links": "[A9](#a9)"
+    },
+    {
+      "id": "L3",
+      "name": "Structural compliance",
+      "evidence": "S startup",
+      "sim": "◐ `cablePath:seriesCompliance` (default 0)",
+      "flex": "◐ `structuralCompliance` (default 0)",
+      "fwd": "◐ flex flag, `L3` snapshot",
+      "rrf": "◐ flex (`M666.1 C`, default 0)",
+      "klipper": "◐ flex (`winch_structural_compliance`, default 0)",
+      "autocal": "◐ cfg `M666.1 C`; ◇ joint L1/L3 diag (collinear on uniform workspace without independent rope EA); excluded from S4",
+      "tests": "T0, T1 [line transforms](tests/python/test_line_transforms.py), [cross-layer parity](tests/python/test_swivel_pulleys.py), [startup](physics/work_packages/L1-L3-S3-S4.md#scene-initialization)",
+      "links": "[A9](#a9), [A16](#a16)"
+    },
+    {
+      "id": "L4",
+      "name": "Static tension distribution",
+      "evidence": "M DaRUS-4614 preload trials",
+      "sim": "● emerges",
+      "flex": "●",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex; `P` drops the pretension target",
+      "klipper": "◐ flex; `ignore_pretension` drops it",
+      "autocal": "● force profile",
+      "tests": "T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "L5",
+      "name": "Viscous line damping",
+      "evidence": "—",
+      "sim": "● scene value 5 in machine scenes",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "none found",
+      "links": "[EX4](#ex4)"
+    },
+    {
+      "id": "L6",
+      "name": "Line hysteresis",
+      "evidence": "L",
+      "sim": "◐ world-global; CI injection only",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator",
+      "tests": "T0, T3",
+      "links": "[A12](#a12), [A4](#a4)"
+    },
+    {
+      "id": "L7",
+      "name": "Creep, permanent",
+      "evidence": "L",
+      "sim": "◐ hysteresis with recovery 0",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○ VarPro `creep` removed (made anchors worse)",
+      "tests": "T0, T3",
+      "links": "[A12](#a12), [A4](#a4)"
+    },
+    {
+      "id": "L8",
+      "name": "Catenary sag",
+      "evidence": "L",
+      "sim": "⊘ massless lines",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "—",
+      "links": "[EX1](#ex1), [A25](#a25)"
+    },
+    {
+      "id": "L9",
+      "name": "Thermal elongation",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "[EX2](#ex2)?"
+    },
+    {
+      "id": "S1",
+      "name": "Spool radius and gearing",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● configured input",
+      "tests": "T0–T3",
+      "links": "—"
+    },
+    {
+      "id": "S2",
+      "name": "Buildup and layering (Q)",
+      "evidence": "—",
+      "sim": "◐ layering, see S2; combines with K/V",
+      "flex": "◐ Q ≠ 0, excludes K/V",
+      "fwd": "◐ same as Flex",
+      "rrf": "◐ Q ≠ 0, excludes K/V",
+      "klipper": "◐ same",
+      "autocal": "◐ configured Q with O1 and K0 V0, anchor writes only",
+      "tests": "T0, T1 [moving tangent on a layer ramp](src/wasm/cable_solver/tests/spool_physics.rs), [winch motor coordinates](klipper/test/klippy/test_winch.py)",
+      "links": "[A5](#a5)"
+    },
+    {
+      "id": "S3",
+      "name": "Radial flattening (K)",
+      "evidence": "M, R DaRUS-5171",
+      "sim": "◐ explicit K works with elastic or rigid rope, default 0",
+      "flex": "◐ `flexEnabled`, K > 0 (default 0)",
+      "fwd": "◐ flex flag, K > 0",
+      "rrf": "◐ flex, K > 0, S > 0",
+      "klipper": "◐ flex, K > 0, EA > 0",
+      "autocal": "◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit",
+      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv), [local drum load](src/wasm/cable_solver/tests/spool_physics.rs)",
+      "links": "[A7](#a7), [A16](#a16), [EX5](#ex5)"
+    },
+    {
+      "id": "S4",
+      "name": "Strained storage (V)",
+      "evidence": "M, R DaRUS-3600/5171",
+      "sim": "● elastic cables (intrinsic EA only)",
+      "flex": "◐ `flexEnabled`, V (default off, intrinsic EA only)",
+      "fwd": "◐ flex flag, V",
+      "rrf": "◐ flex, V1, positive intrinsic S, Q = 0",
+      "klipper": "◐ defaults on with configured intrinsic EA and zero buildup",
+      "autocal": "◐ configured V or independently established EA, Q = 0 (excludes L3 and `spring_k_multiplier`)",
+      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv), [line transforms](tests/python/test_line_transforms.py)",
+      "links": "[A7](#a7), [A16](#a16)"
+    },
+    {
+      "id": "S5",
+      "name": "Winding history (LIFO by winding tension)",
+      "evidence": "R DaRUS-5171",
+      "sim": "● general coil stack",
+      "flex": "◐ LIFO coil stack (`spool_history.h`), `flexEnabled` + K/V",
+      "fwd": "◐ read-only spool snapshot (`spool_snapshot.hpp`, `S5`), flex + K/V",
+      "rrf": "◐ dual executed/planned LIFO stack (`spool_history.h`, 64-coil `float`), flex + K/V",
+      "klipper": "◐ main-thread timeline LIFO stack (`spool_history.h`, 256-coil `double`), flex + K/V",
+      "autocal": "● LIFO coil stack (`SpoolStack`, 256-coil, `closest_rho` merge) behind one replay (`replay_spool_material`) for pose fit, VarPro and traced compliance probes; untraced probes use a bounded local fallback",
+      "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json), [RRF lifecycle](tests/python/test_rrf_spool_history.py), [Klipper winch](klipper/test/klippy/test_winch.py)",
+      "links": "[A7](#a7), [A15](#a15)"
+    },
+    {
+      "id": "S6",
+      "name": "Initial storage tension",
+      "evidence": "—",
+      "sim": "◐ per path, default 0",
+      "flex": "◐ `initialStorageTension`/(U·N) base (default 0) with K/V",
+      "fwd": "◐ snapshot base `one_minus_rho_init` (`S5`) with K/V",
+      "rrf": "◐ `M666 Z`/(U·N) base (`rho_init`, default 0) with flex + K/V",
+      "klipper": "◐ `winch_initial_storage_tension`/(U·N) base (`rho_init`, default 0) with flex + K/V",
+      "autocal": "◐ from `M666 Z` (default 0 N), with K/V",
+      "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json)",
+      "links": "[A7](#a7), [A13](#a13), [A15](#a15)"
+    },
+    {
+      "id": "S7",
+      "name": "Dynamic slip, unwind/rewind asymmetry",
+      "evidence": "M DaRUS-3600/5171",
+      "sim": "○ steady state only",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P4"
+    },
+    {
+      "id": "S8",
+      "name": "Rope-on-drum friction ΔF_V",
+      "evidence": "L Reichenbach",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P3"
+    },
+    {
+      "id": "S9",
+      "name": "Radial crushing",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P5"
+    },
+    {
+      "id": "S10",
+      "name": "Fleet-angle drag",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P5"
+    },
+    {
+      "id": "B1",
+      "name": "Bearing friction ΔT_sheave",
+      "evidence": "R COPacabana guidance loss; S HP5r",
+      "sim": "◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection",
+      "flex": "◐ frozen contact route",
+      "fwd": "◐ fixed branch in pose solve",
+      "rrf": "◇ fixed-state payout query",
+      "klipper": "◇ fixed-state payout query",
+      "autocal": "◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary",
+      "tests": "T0, T1, T2, T3",
+      "links": "[A2](#a2), [A4](#a4)"
+    },
+    {
+      "id": "B2",
+      "name": "Capstan friction at pinholes and rollers",
+      "evidence": "—",
+      "sim": "◐ per-material μ; HP5r pinholes μ = 0",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "B3",
+      "name": "Pulley inertia",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "T0, negligible inertia only",
+      "links": "[EX4](#ex4)"
+    },
+    {
+      "id": "B4",
+      "name": "Pre-sliding friction (LuGre)",
+      "evidence": "M DaRUS-5171",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P3"
+    },
+    {
+      "id": "E1",
+      "name": "Gravity and mover weight",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "◐ flex, not `B`",
+      "klipper": "◐ flex, not `ignore_gravity`",
+      "autocal": "● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates))",
+      "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7), [A24](#a24)"
+    },
+    {
+      "id": "E2",
+      "name": "Effector rotation",
+      "evidence": "S HP4, before `8aa519dc`",
+      "sim": "● 6-DOF",
+      "flex": "≈ moment balance, no rotation",
+      "fwd": "○ 3T",
+      "rrf": "○ 3T",
+      "klipper": "○ 3T",
+      "autocal": "○ 3T",
+      "tests": "T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A8](#a8), [A24](#a24), [A25](#a25)"
+    },
+    {
+      "id": "E3",
+      "name": "Effector inertia",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "T2",
+      "links": "[EX4](#ex4), [A24](#a24)"
+    },
+    {
+      "id": "E4",
+      "name": "Bed and deposited-bead contact with Coulomb sticking and sliding friction",
+      "evidence": "—",
+      "sim": "◐ `printContact` (`collisionsEnabled`, illustrative unvalidated parameters)",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0 (`contact.rs`, `line_contact.rs`, `print_contact.rs`, `printContact.test.js`, `lineContact.test.js`, `linePrint.test.js`, `headlessWorld.test.js`)",
+      "links": "[A23](#a23), [A24](#a24), [A25](#a25)"
+    },
+    {
+      "id": "M1",
+      "name": "Open-loop stepper, missed steps, pull-out torque falling with speed",
+      "evidence": "—",
+      "sim": "● position mode; ◐ windings, driver voltage and iron losses (ideal fast-decay chopper)",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "≈ slip recovery",
+      "tests": "T2",
+      "links": "[EX3](#ex3)?, [A26](#a26)"
+    },
+    {
+      "id": "M2",
+      "name": "Closed-loop servo",
+      "evidence": "—",
+      "sim": "◐ servo drive (`servo:*`, HP4's ODrive) with a tracking setting, perfect by default",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘? model; ODrive driver passthrough",
+      "klipper": "⊘?",
+      "autocal": "○",
+      "tests": "T2",
+      "links": "[EX3](#ex3)?"
+    },
+    {
+      "id": "M3",
+      "name": "Torque-mode electromechanics",
+      "evidence": "—",
+      "sim": "◐ `torqueMode`",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "↗ `M569.4` command",
+      "klipper": "○ `M569.4` placeholder",
+      "autocal": "◇ VarPro `alpha_split`",
+      "tests": "T0, T2",
+      "links": "—"
+    },
+    {
+      "id": "M4",
+      "name": "Motor Coulomb friction and stiction",
+      "evidence": "R COPacabana 56–119 N",
+      "sim": "● 0.2%/0.3% hold, all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "≈ collection force is tuned above the measured breakaway",
+      "tests": "T0, T2, T3",
+      "links": "[A21](#a21), [EX7](#ex7)"
+    },
+    {
+      "id": "M5",
+      "name": "Windage",
+      "evidence": "—",
+      "sim": "● all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "M6",
+      "name": "Cogging and force ripple",
+      "evidence": "S HP3/HP4",
+      "sim": "● 1% hold at the configured pole pairs, all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "↗ ODrive anticogging passthrough",
+      "klipper": "○",
+      "autocal": "◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets)",
+      "tests": "T0, T2, T3",
+      "links": "[EX7](#ex7)"
+    },
+    {
+      "id": "M7",
+      "name": "Rotor inertia and mounted motors",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "T2",
+      "links": "[EX4](#ex4)"
+    },
+    {
+      "id": "M8",
+      "name": "Force realisation, commanded vs actual tension",
+      "evidence": "S probe bias ±4% (COPacabana √2 is X3)",
+      "sim": "● emerges",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ `alpha_split`",
+      "tests": "T0, T3",
+      "links": "[A3](#a3), [EX8](#ex8)"
+    },
+    {
+      "id": "X1",
+      "name": "Encoder angle, unwrap and origin",
+      "evidence": "M",
+      "sim": "● exact",
+      "flex": "—",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "● `M569.3` via simulator bridge",
+      "autocal": "● cfg; `--theta0-mode`",
+      "tests": "T0",
+      "links": "—"
+    },
+    {
+      "id": "X2",
+      "name": "Encoder noise and quantisation",
+      "evidence": "M",
+      "sim": "○",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "—",
+      "klipper": "—",
+      "autocal": "◇ measures encoder noise",
+      "tests": "T0 synthetic",
+      "links": "[A6](#a6)"
+    },
+    {
+      "id": "X3",
+      "name": "Force readback (current → force)",
+      "evidence": "M; R COPacabana √2 sensor gain",
+      "sim": "● drive torque and strand snapshot",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "◐ hardware `M569.8`, sim snapshot",
+      "klipper": "◇ sim bridge snapshot",
+      "autocal": "◇ sampled sweep and probe readback",
+      "tests": "T0",
+      "links": "[A3](#a3)"
+    },
+    {
+      "id": "X4",
+      "name": "Motor-step quantisation",
+      "evidence": "—",
+      "sim": "◐ open-loop steps",
+      "flex": "● integer steps",
+      "fwd": "● via Flex rounded `CartesianToMotorSteps`",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "—",
+      "tests": "T0",
+      "links": "—"
+    }
+  ],
+  "asymmetries": [
+    {
+      "id": "A1",
+      "finding": "**Autocal-only nuisance physics. Audited 2026-12-02; maintainer decisions 2026-12-03.** Removed: VarPro `dir_fric`, `rw_creep` and `creep`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. Provisionally approved measurement-only nuisances: `ripple` (M6, [EX7](#ex7)) and `alpha_split` (M8, [EX8](#ex8)). Line properties moved to [A12](#a12): `hyst` and the opt-in transient estimator ([REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)).",
+      "owner": "Autocal",
+      "close_when": "EX7 gets its torque-mode force-error comparison (its position-mode bound is measured) and EX8 its probe-bias bound, then final approval."
+    },
+    {
+      "id": "A2",
+      "finding": "**B1 held contact and worn geometry.** Matched-load force transfer is verified on a native rig and on moving lower routes in archived HP5r. Fixed-EA refits using simulator strand loads give +0.104 mm worn and +0.553 mm clean top-Z error. The last live worn trial gave −2.334 mm. Contact loss belongs at the guide boundary using the force station from [A3](#a3), with material payout from [A14](#a14).",
+      "owner": "Flex and Autocal",
+      "close_when": "Validate the held-contact correction with independently available force inputs, then recover worn top Z within 1.15 mm on new data with clean calibration intact. [B1 package](physics/work_packages/B1.md)"
+    },
+    {
+      "id": "A3",
+      "finding": "**M8/X3 force basis and command state.** Calibration winding uses G-code setpoints, encoder history and inferred held-line pulls. The hardware observation allowlist excludes every force instrument from ordinary Autocal. The historical simulator-tension measurements and typed replay checks remain available for research. Current-derived RRF readback uses nominal transmission assumptions. Per-strand winding and force realization uncertainty remain unresolved.",
+      "owner": "Autocal and simulator bridge",
+      "close_when": "Use research instruments to bound the command proxy and the effect of unequal strands. Validate required observation channels independently before proposing any change. [M8/X3 package](physics/work_packages/M8-X3.md) · [Boundary tests](autocal/tests/test_observation_boundary.py)"
+    },
+    {
+      "id": "A4",
+      "finding": "**Injection-only impairments.** The HP5r hysteresis and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7 and B1. Maintainer decision 2026-12-09: the injected motor friction and cogging magnitudes (M4/M6) are approved as robustness stress-test inputs only. They are not physically identified Hangprinter parameters, and [EX7](#ex7) stays provisional.",
+      "owner": "Evidence",
+      "close_when": "Evidence-based values in catalog scenes, or an approved \"robustness stress test only\" exception."
+    },
+    {
+      "id": "A5",
+      "finding": "**Drum buildup and storage cannot yet run together in firmware.** Buildup, radial flattening and strained storage are independent effects. Simulator layering can run with both storage effects.",
+      "owner": "Flex, Forward, RRF, Klipper and Autocal",
+      "close_when": "Verify a combined model across drum occupancy and winding loads before removing the restriction. [Default decision](physics/work_packages/S5-S6.md#maintainer-decision--2026-12-14)"
+    },
+    {
+      "id": "A6",
+      "finding": "**Encoder validation envelope.** Recorded-sweep perturbations and independent Forward tests exist. The older Forward and Klipper comparison runners inject a 1:1 angular scale under mm labels on geared, reeved machines. The native full-autocal encoder noise envelope remains open.",
+      "owner": "Forward and Klipper comparison runners · [M8/X3 package](physics/work_packages/M8-X3.md) · [#162](https://github.com/tobbelobb/hp-sim5/issues/162)",
+      "close_when": "Reuse the per-axis motor conversion or retire the duplicated runners in favour of equivalent independent tests. Recover the requested 5 mm range perturbation on axes with unequal reeving and known gearing. Sim retains the separate P6 noise envelope, including resolution and step quantisation."
+    },
+    {
+      "id": "A7",
+      "finding": "**Closed 2026-12-14.** The simulator uses elastic rope storage. Bare firmware keeps conservative startup values. Normal configurations apply supported compensation when the rope properties are known.",
+      "owner": "Sim, firmware, transforms and Autocal",
+      "close_when": "[Default decision and compatibility rules](physics/work_packages/S5-S6.md#maintainer-decision--2026-12-14). The combined model remains open in [A5](#a5)."
+    },
+    {
+      "id": "A8",
+      "finding": "**Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing.",
+      "owner": "Sim · [Omissions package](physics/work_packages/omissions.md)",
+      "close_when": "A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension."
+    },
+    {
+      "id": "A9",
+      "finding": "**L1/L2/L3 identification is conditional on force and geometry.** Current joint fit can be full rank with the assumed force chain, while pose-dependent force realisation gives indistinguishable results at different loaded lengths. A shared fitted axis C also leaves per-axis differences unresolved. The existing L1/L3/S4 numerical separation stands on its fixtures.",
+      "owner": "Autocal and Evidence (P2)",
+      "close_when": "Test the shared-C approximation against rope-only and per-axis baselines on held-out sweeps. Preserve per-axis configuration and label effective estimates as such. Independent hardware attribution is deferred. [Shared-C pilot](research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md#shared-compliance-pilot)"
+    },
+    {
+      "id": "A10",
+      "finding": "**Guide capstan μ (B2) and windage (M5) remain simulator-only.**",
+      "owner": "Sim · [Omissions package](physics/work_packages/omissions.md)",
+      "close_when": "Bound the omitted effect, implement a validated model where needed, or retire the mechanism."
+    },
+    {
+      "id": "A12",
+      "finding": "**L6/L7 remain research and robustness mechanisms.** The simulator broadcasts the largest path hysteresis setting and feeds total geometric excess, including L3, to material memory. Autocal `hyst` and the transient estimator are diagnostics. Bearing-only trials can mimic relaxation. The automatic creep term was removed. Zero recovery in the simulator tests retained strain.",
+      "owner": "Sim · [L6/L7 package](physics/work_packages/L6-L7.md) · [#163](https://github.com/tobbelobb/hp-sim5/issues/163)",
+      "close_when": "First restore per-path settings and use local rope strain independently of structural deflection. Verify path order and support compliance independently in the simulator. Hardware identification of recovery and long-term drift is deferred."
+    },
+    {
+      "id": "A11",
+      "finding": "**Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error).",
+      "owner": "Flex · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md)",
+      "close_when": "A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%."
+    },
+    {
+      "id": "A13",
+      "finding": "**G5/G6 home-reference handoff.** The source investigation distinguishes legacy HP3 measurement extension, per-point correction, X1 epoch, fitted range intercept and S6. Loaded-home VarPro linearisation omits the home-rope term and probe pose reconstruction uses a geometric proxy.",
+      "owner": "Autocal · [S5/S6](physics/work_packages/S5-S6.md) · [#160](https://github.com/tobbelobb/hp-sim5/issues/160)",
+      "close_when": "On the shared material replay ([A14](#a14), closed), carry one home reference through fit, probe and VarPro. Test matched home/current load with different EA, independent intercept and encoder rebase, and once-only measurement extension. Future home-load, slack and print-datum evidence informs EX6."
+    },
+    {
+      "id": "A14",
+      "finding": "**Closed 2026-12-09: one Autocal material-payout boundary.** `replay_spool_material` takes motion, winding force and station, start state and candidate EA explicitly. It returns material with the payout of unknown history. Sweep fit, VarPro and every compliance estimator use it; estimators select probe coordinates from one `ProbeMaterial` and replay material at their own fitted EA; a non-converged EA is never exported or used. Probe levels and settle samples replay the same encoder history. For a given fit, they use its frozen winding geometry and match the sweep correction at the same trace place and candidate rope stiffness. Older untraced probes replay their whole cycle once from an unknown start, all axes and settle samples, with the sensor force standing in for unrecorded held tension. Unknown payout is converted 1:1 and reported. The fallback errs by at most `(1 - rho_min)/2` per mm of encoder travel. [Regression tests](autocal/tests/test_material_payout.py) (reversals, level pairs, candidate EA, transients across winding densities) · [Simulated accuracy study](research/output/session-2026-12-09-a14-traced-probe-accuracy/report.md): parity exact, bound holds on every axis, and the arms are unresolvable below a 0.0025 mm truth floor.",
+      "owner": "Autocal",
+      "close_when": "Closed. Reopen if a payout consumer bypasses `replay_spool_material`, or if a traced collection disagrees with the sweep replay. [S5/S6 package](physics/work_packages/S5-S6.md)"
+    },
+    {
+      "id": "A15",
+      "finding": "**S5 continuity across external motion.** RRF torque-mode shaft motion bypasses DDA tracking. Same-angle collector joins can also miss interior winding.",
+      "owner": "RRF and Autocal",
+      "close_when": "Preserve an observed transition or mark uncertainty after mode/session gaps. A matched-endpoint case must preserve visible uncertainty across rebases and allow normal operation and calibration without storage initialization. [S5/S6 package](physics/work_packages/S5-S6.md)"
+    },
+    {
+      "id": "A16",
+      "finding": "**Independent span, radius and strain limits.** Rigid-axial material can flatten radially and act in series with compliant supports. Transform and configuration gates still couple these effects. The scene baker preserves startup load when a derived rest length is supplied by hand. The simulator estimates the initial drum-side load until it has a solved tension.",
+      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal · [L1/L3/S3/S4](physics/work_packages/L1-L3-S3-S4.md) · [#178](https://github.com/tobbelobb/hp-sim5/issues/178)",
+      "close_when": "Admit K-only with inextensible rope and structure-only extension across applicable paths. Quantify startup estimate errors on coupled routes. Test ideal U²N conversion on a reduced route alongside the existing direct-line reference. [Completed startup and drum checks](physics/work_packages/L1-L3-S3-S4.md#scene-initialization)"
+    },
+    {
+      "id": "A17",
+      "finding": "**Compliance-probe settling lag.** Each probe level averages the encoder over a quiet window. In the A14 pilot (headless HP3, seed 1, stock line), the sensor drum overshot 0.05–0.12 mm within 28 ms of each force step. It then relaxed by about 0.005 mm per 50 ms for about 1 s, inside the quiet threshold. The window mean lagged the final reading by 0.010–0.024 mm, 2–4% of a loading or unloading arc. Simulator drum storage matched the same-instant encoder to 0.0028 mm RMS. Using the last sample moved the settled EA from +1.49% to +1.29% of the scene's per-path EA. In the [12-run grid](research/output/session-2026-12-09-a14-traced-probe-accuracy/report.md), the window-mean error is about 0.024 mm RMS in every cell. The settled EA errs by −0.96% to +1.49%, and seed 1 without prewind is the outlier. The relaxation mechanism is unexplained. HP3 only.",
+      "owner": "Autocal (collector, probe estimators) and Sim",
+      "close_when": "Identify the relaxation from a full recording of one probe cycle. Bound the lag's EA bias across seeds and machines. Then choose: wait longer, fit the relaxation, or use the end-of-window reading. Attribute the remaining settled-EA bias. [Pilot](research/output/session-2026-12-09-a14-traced-probe-accuracy/pilot.md)"
+    },
+    {
+      "id": "A18",
+      "finding": "**Intermediate motor slip fixed. Open-loop holding law awaits maintainer review.** The motor now sees the sum of its cable loads after the solve. In a recorded HP3 stress case with 100× effector mass (step 14910), the shaft turns 0.00694 rad and stays under its 1.0 N·m holding limit. Opposing loads cancel, and a sustained overload still pays out rope.",
+      "owner": "Sim · [M4/M6 package](physics/work_packages/M4-M6.md#torque-limit-yield)",
+      "close_when": "Confirm the open-loop holding limit on electromagnetic torque with a separate speed damper."
+    },
+    {
+      "id": "A19",
+      "finding": "**Closed for the simulated cable law.** A slack rope carries no spring or damping force. When it tightens, damping acts only on the newly stretched length. A test of tightening and slackening against the exact answer passes, as does the recorded HP4 step 2440.",
+      "owner": "Sim · [Omissions package](physics/work_packages/omissions.md#damped-slack-rope)",
+      "close_when": "Reopen if a supported case carries tension while the rope is slack."
+    },
+    {
+      "id": "A20",
+      "finding": "**Closed for correction-path dependence.** The solver computes cable directions once per step and moves each shaft and body once, by the sum of its final impulses. Reversing the cable order on three recorded 100× mass HP3 steps changes angles by under 1 nrad and forces by under 1 µN. Keeping cable directions fixed for the step adds at most 4.47 µm of span error at 2 ms, for turns up to 0.034 rad per step.",
+      "owner": "Sim · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md#step-path-dependence)",
+      "close_when": "Reopen if splitting the corrections differently changes the result of the same converged step."
+    },
+    {
+      "id": "A21",
+      "finding": "**Torque-mode friction can speed up a shaft.** A 2 ms explicit drag step reversed a free shaft and raised its speed from 0.001 to 0.398 rad/s. An end-speed drag prototype removed the steady-hold oscillation.",
+      "owner": "Sim · [M4/M6 package](physics/work_packages/M4-M6.md#torque-mode-drag)",
+      "close_when": "Verify that torque-mode drag dissipates energy on a free shaft and agrees with a refined-step reference under load."
+    },
+    {
+      "id": "A22",
+      "finding": "**HP3 stress calibration takes more sweeps and ends with worse anchor estimates.** With the same commands, three pullouts in bootstrap sweeps three and four stopped about 3.76 mm farther along the driven line after #196. Swapping recorded sweeps traced the first missed stop to the bootstrap data. The post-merge fit reached 2.054 mm error at sweep eight and ended at 5.738 mm at sweep 16. A [paired calibration study](research/output/session-2026-12-11-autocal-path-validation/report.md) tested diverse held pairs and checking independent paths. The cause of the different pullout endpoints and the later bias remains open.",
+      "owner": "Sim and Autocal · [M8/X3 package](physics/work_packages/M8-X3.md#hp3-stress-calibration)",
+      "close_when": "Trace the different pullouts and representative later sweeps at physics-step resolution. Explain the changed measurements and later fit degradation, then verify any correction on HP3 stress, ordinary HP3 and HP5r stress with the existing benchmark conditions."
+    },
+    {
+      "id": "A23",
+      "finding": "**Bed and deposited-bead contact with Coulomb sticking and sliding friction (E4) is simulator-only with illustrative parameters.** Unilateral nozzle/frame–bed contact, lines bending over the bed edge and round printed parts, curing bead compliance and Coulomb sticking and sliding friction are active only when `printContact` is installed and `collisionsEnabled` is not false. Parameters (`hot = 1000 N/m`, `solid = 50000 N/m`, `setTime = 3 s`, `μ = 0.2`, line on edge `0.45`) are illustrative and unvalidated; recorded `tools[].forces` stays diagnostic only and outside Autocal.",
+      "owner": "Sim · [Omissions package](physics/work_packages/omissions.md)",
+      "close_when": "Decide whether contact remains simulator-only for interactive print preview or requires hardware-validated parameters and a recorded exception."
+    },
+    {
+      "id": "A24",
+      "finding": "**A longer tool changes the effect of tilt and contact on printing.** The rigid offset changes tip travel and contact torque. Home tests leave tracking error and the effect of the unchanged mass distribution open.",
+      "owner": "Sim · [Tool mechanics](physics/work_packages/tool-mechanics.md)",
+      "close_when": "Verify the lever arm and bound tracking, settling and load sensitivity on held-out moves against declared print tolerances. Test a correction or narrow the claimed range where limits fail."
+    },
+    {
+      "id": "A25",
+      "finding": "**Level bed clearance leaves moving cables and earlier layers unchecked.** The simulator bends a line over the bed edge or a printed part where they meet, but nothing yet reports how close the spans come to the bed and earlier layers. The sag payout bound cannot establish clearance.",
+      "owner": "Sim · [Print clearance](physics/work_packages/print-clearance.md)",
+      "close_when": "Show positive minimum separation after uncertainty for the stated motions and loads, including radius, tilt, slack, sag and deposited material. Verify the selected lift also meets the A24 accuracy limits."
+    },
+    {
+      "id": "A26",
+      "finding": "**The stepper's torque falls with speed, but above 10 rev/s less than the datasheet's.** The windings model (M1) covers R, L, back-EMF, the supply voltage and iron losses (from Sato's measured field iron loss of a motor of the same class), with an ideal fast-decay chopper; a switching simulation of RRF's default TMC5160 spreadCycle makes 1–6% less torque up to 12.75 rev/s. At the SY57STH56-2804A datasheet's own conditions the model follows its curve to 7 rev/s, then falls more slowly: 86% against 75% of the low-speed torque at 10 rev/s, 81% against 53% at 12.75 rev/s and 73% against 11% at 16.75 rev/s. No loss of the motor explains that much (20 to 57 W at those speeds). A slow- or mixed-decay chopper or a lower supply would, but the datasheet does not name its driver. Mid-band instability under load is in the model and tested, but not checked against hardware. Open-loop torque mode keeps its `maxSpeedRad` droop; closed-loop motors run on HP4's ODrive servo drive (M2). With physics substeps the field turns in the frame's first substep.",
+      "owner": "Sim · [Omissions package](physics/work_packages/omissions.md)",
+      "close_when": "A measured pull-out curve of the SY57STH56-2804A, or of the motor Hangprinters use, on a TMC5160 at 24 V decides whether the model needs more losses above 10 rev/s."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "EX1",
+      "phenomena": "L8 Catenary sag",
+      "missing_at": "All",
+      "why": "The payout error is ΔL ≈ w²L³/(24H²). For a solid 1 mm HMPE line (970 kg/m³, w ≈ 7.5 mN/m) at 2 N it is 0.005 mm over 2 m and 0.04 mm over 4 m. It reaches 0.1 mm at about 5.6 m span at 2 N, or at about 1.2 N on a 4 m span. The exception holds inside that envelope; outside it, model catenary. Use the real braid density when known.",
+      "status": "Approved, bound restated"
+    },
+    {
+      "id": "EX2",
+      "phenomena": "L9 Thermal elongation",
+      "missing_at": "All",
+      "why": "Operational heating ≤ 9 K with negligible slip (Reichenbach 2026). Ambient drift is not yet bounded; see L9.",
+      "status": "**Proposed**"
+    },
+    {
+      "id": "EX3",
+      "phenomena": "M1, M2 Stepper and servo",
+      "missing_at": "Flex, Fwd, Klipper, firmware compensation",
+      "why": "The hardware behaves this way; firmware drives it rather than modelling it. RRF's ODrive passthrough is a driver, not a model.",
+      "status": "**Proposed**"
+    },
+    {
+      "id": "EX4",
+      "phenomena": "L5, B3, E3, M7 Dynamics",
+      "missing_at": "Flex, Fwd, RRF, Klipper, and autocal's fitting models",
+      "why": "They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. Recording the winding during G28 from the commanded force misjudges the stored rope by at most 0.016 mm of line length at the mover on simulated HP4 ([strain storage tuning](research/output/session-2026-12-22-strain-storage-tuning/report.md)).",
+      "status": "Approved 2026-12-22. The maintainer's rule: take dynamics into account where DaRUS data or the simulator show that they matter."
+    },
+    {
+      "id": "EX5",
+      "phenomena": "S3 K identification",
+      "missing_at": "Autocal fitting",
+      "why": "Use a machine-specific coefficient when known. Unknown flattening defaults to zero.",
+      "status": "Approved 2026-12-14 for this scope."
+    },
+    {
+      "id": "EX6",
+      "phenomena": "G6 Residual physical slack",
+      "missing_at": "Flex, Fwd, RRF, Klipper",
+      "why": "Autocal reports fitted intercepts. The physical slack contribution and whether firmware needs to correct it remain unverified. See [A13](#a13).",
+      "status": "**Proposed**"
+    },
+    {
+      "id": "EX7",
+      "phenomena": "M4 Motor friction and M6 Cogging; VarPro `ripple`",
+      "missing_at": "Flex, Fwd, Klipper, firmware compensation",
+      "why": "The simulator models both in every mode. Torque-mode collection has recorded realised-force bias. Autocal has no friction term. The VarPro `ripple` block fits a per-sensor-motor sinusoid and exports nothing. In replay it lowered the anchor error in 7 of 11 fits (median −0.09 mm). Position-mode bound, measured 2026-12-11 ([report](research/output/session-2026-12-11-ex7-position-mode-bound/report.md)): while load, acceleration, back-EMF damper and losses stay below the holding torque, a held drum moves at most the loss torque over the drive's local stiffness (servo τ_h·p; an open-loop detent softens as the load nears τ_h). A moving drum reached 1.93 times that on the one-drum bench; the factor is an envelope for the tested line, load and damping, not a general bound, since cogging can excite line and load resonances. On the catalog 1 N·m motor that is 9–11 µm of line at the drum with catalog losses and 24–31 µm at the approved stress scales, up to 60% load. Without torque to spare, open loop skips 3.77 mm detents, permanently in every slip the engine's counters recorded, and a lifting servo whose load plus breakaway exceeds τ_h stays where it yielded. Complete HP3 and HP4 logo prints needed at most 41% of τ_h at ×10/×5 losses and missed no steps. Paired with lossless prints, stress losses moved the effector by at most 21 µm (HP4) and 50 µm (HP3), with no steady offset. The torque-mode force-error comparison is pending.",
+      "status": "**Provisionally approved** 2026-12-03, pending the torque-mode comparison and the submitted envelope"
+    },
+    {
+      "id": "EX8",
+      "phenomena": "M8 Force realisation, VarPro `alpha_split`",
+      "missing_at": "Flex, Fwd, RRF, Klipper",
+      "why": "Autocal uses the command-to-realised force ratio as an estimator nuisance during torque-mode collection. In the simulator it can reflect M3–M6 and B1. The split remains an estimator nuisance. Current export guards require separate L1/L3 identification for intrinsic EA. The probe bias it absorbs is up to ±4% (S). In the one replayed selection it cost 0.10 mm.",
+      "status": "**Provisionally approved** 2026-12-03"
+    }
+  ]
+}

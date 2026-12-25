@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
+from generate_physics_map import MAP_JSON, MAP_MD, render_map
 from physics_dashboard_html import render
 import physics_dependencies
 from physics_map import (EVIDENCE_CLASSES, LAYERS, MAP_MARKS, MODELLED_MARKS, coverage, coverage_counts, evidence_class,
@@ -374,6 +375,9 @@ def main():
         # https://tobbelobb.github.io/hp-sim5/physics/.
         outputs["dashboard.html"] = page
     if args.check:
+        if (ROOT / MAP_JSON).is_file():
+            require((ROOT / MAP_MD).read_text(encoding="utf-8") == render_map(ROOT),
+                    f"{MAP_MD} is out of date with {MAP_JSON}; run scripts/generate_physics_map.py")
         return
     # Generated output is not committed. CI renders it after each merge to main.
     for name, content in outputs.items():

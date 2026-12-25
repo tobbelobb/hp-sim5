@@ -33,13 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Keep the complete evidence tree and all command inputs under test.
           sparse-checkout-cone-mode: false
           sparse-checkout: &registry-files |
             /*
-            !/hangprinter-org/
             !/ai_docs/**/*.pdf
-            !/public/mcu_commands/*/Hangprinter_logo*.txt
+      - run: python3 scripts/generate_physics_map.py --check
       - run: python3 scripts/generate_physics_dashboard.py --check
       - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
 
@@ -50,16 +48,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        # Keep the measured PlaneA commands. Registry and publishing jobs
-        # still need the complete evidence tree, including research/output.
         with: &measurement-checkout
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/ai_docs/
-            !/hangprinter-org/
-            !/public/mcu_commands/
-            !/public/RRF_CAN_commands/Hangprinter_logo*
             !/research/output/
       - name: Blind COPacabana payload sag (L1-L4 package metric)
         env:
@@ -81,6 +74,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: *measurement-checkout
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hp-sim5-assets
+          key: assets-ci-v1-${{ hashFiles('assets/manifest.json') }}
+      - name: Fetch COPacabana PlaneA command fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_assets.py --group ci --cache-dir "${{ runner.temp }}/hp-sim5-assets"
       - uses: ./.github/actions/setup-node-lts
       - run: npm ci
       - uses: dtolnay/rust-toolchain@stable

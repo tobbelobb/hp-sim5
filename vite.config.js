@@ -78,22 +78,9 @@ export default defineConfig(async () => {
     },
   });
 
-  const copyHangprinterExtrasPlugin = () => ({
-    name: 'copy-hangprinter-extras',
+  const copyRrfConfigsPlugin = () => ({
+    name: 'copy-rrf-configs',
     closeBundle: async () => {
-      const srcRoot = resolve(__dirname, 'hangprinter-org');
-      const distRoot = resolve(__dirname, 'dist/hangprinter-org');
-      const mediaDirs = await fg('**/media', {
-        cwd: srcRoot,
-        onlyDirectories: true,
-      });
-      await Promise.all(mediaDirs.map(async (dir) => {
-        const from = join(srcRoot, dir);
-        const to = join(distRoot, dir);
-        await fs.mkdir(to, { recursive: true });
-        await fs.cp(from, to, { recursive: true });
-      }));
-
       // hp-sim-3d fetches these config files at runtime to map RRF drivers to axes.
       const rrfConfigSrc = resolve(__dirname, 'RRF/run/vsd/sys');
       const rrfConfigDist = resolve(__dirname, 'dist/RRF/run/vsd/sys');
@@ -118,7 +105,7 @@ export default defineConfig(async () => {
       },
     },
     preview: {},
-    plugins: [rrdPreviewPlugin(__dirname), rootRedirectPlugin(), coiHeadersPlugin(), copyHangprinterExtrasPlugin()],
+    plugins: [rrdPreviewPlugin(__dirname), rootRedirectPlugin(), coiHeadersPlugin(), copyRrfConfigsPlugin()],
     assetsInclude: [
       '**/*.usda',
       '**/*.usda.txt',

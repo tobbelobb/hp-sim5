@@ -1166,3 +1166,16 @@ class AttemptPrecedenceTests(unittest.TestCase):
         ev_path.write_text(json.dumps(ev))
         with self.assertRaisesRegex(ValueError, "human-facing plot notes"):
             load_registry(copy)
+
+    def test_generated_implementation_map_matches_structured_data_and_detects_drift(self):
+        from generate_physics_map import main as map_main, render_map
+        self.assertEqual(map_main(["--check", "--root", str(ROOT)]), 0)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        copy = Path(directory.name) / "repo"
+        shutil.copytree(ROOT / "physics", copy / "physics")
+        shutil.copyfile(ROOT / "PHYSICS.md", copy / "PHYSICS.md")
+        (copy / "PHYSICS_implementation_map.md").write_text(render_map(copy), encoding="utf-8")
+        self.assertEqual(map_main(["--check", "--root", str(copy)]), 0)
+        (copy / "PHYSICS_implementation_map.md").write_text("stale hand edit\n", encoding="utf-8")
+        self.assertEqual(map_main(["--check", "--root", str(copy)]), 1)

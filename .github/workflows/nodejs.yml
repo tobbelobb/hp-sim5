@@ -68,14 +68,21 @@ jobs:
       - uses: actions/checkout@v5
         if: github.event_name == 'push' && matrix.suite != 'benchmark'
         with:
-          # Preserve the research corpus, all CAN fixtures (including directory
-          # enumeration in Jest), and both Klipper draw_squares formats.
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
-            !/hangprinter-org/
             !/ai_docs/**/*.pdf
-            !/public/mcu_commands/*/Hangprinter_logo*.txt
+      - name: Restore cached external CI command fixtures
+        if: github.event_name == 'push' && matrix.suite != 'benchmark'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hp-sim5-assets
+          key: assets-ci-v1-${{ hashFiles('assets/manifest.json') }}
+      - name: Fetch external CI command fixtures
+        if: github.event_name == 'push' && matrix.suite != 'benchmark'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_assets.py --group ci --cache-dir "${{ runner.temp }}/hp-sim5-assets"
       - uses: actions/checkout@v5
         id: benchmark-checkout
         if: matrix.suite == 'benchmark' && (github.event_name == 'push' || contains(matrix.machines, 'hangprinter_5_pulley_reduced_hyst_stickslip'))
@@ -86,9 +93,6 @@ jobs:
           sparse-checkout: |
             /*
             !/ai_docs/
-            !/hangprinter-org/
-            !/public/mcu_commands/
-            !/public/RRF_CAN_commands/
             !/research/output/
       - name: Check benchmark inputs
         if: steps.benchmark-checkout.outcome == 'success'

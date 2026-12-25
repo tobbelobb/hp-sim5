@@ -9,9 +9,9 @@ Our goals and modeling strategy are defined in [PHYSICS.md](../PHYSICS.md).
 | File | Contents |
 |---|---|
 | [PHYSICS.md](../PHYSICS.md) | Goals, strategy and phenomenon inventory |
-| [Semantic registry](semantic_registry.md) | Physical meanings and conventions |
-| [Implementation map](../PHYSICS_implementation_map.md) | Models, coverage, evidence and gaps |
-| [Work packages](work_packages/) | Problems to solve and success criteria |
+| [Semantic registry](semantic_registry.md) | Physical meanings and conventions (enforced by T0 invariants in `tests/python/test_semantic_invariants.py` and `src/wasm/cable_solver/tests/semantic_invariants.rs`) |
+| [map.json](map.json) | Structured source of truth for phenomena, coverage marks, asymmetries (`A*`) and exceptions (`EX*`); generates [PHYSICS_implementation_map.md](../PHYSICS_implementation_map.md) via `scripts/generate_physics_map.py` |
+| [Work packages](work_packages/) | Per-package engineering details, problems to solve and success criteria |
 | [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence, milestones, their dependencies, measured gap ablations and a glossary |
 | [evidence.json](evidence.json) | Evidence and metric definitions |
 | [history.json](history.json) | Measurements recorded from research |

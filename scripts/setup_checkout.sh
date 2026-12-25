@@ -27,4 +27,5 @@ for path in klipper RRF/ReprapFirmware RRF/RRFLibraries RRF/CANlib \
   git submodule update --init "${copy[@]}" -- "$path"
 done
 
+.venv/bin/python scripts/fetch_assets.py --group ci
 .venv/bin/python scripts/build_test_artifacts.py native wasm
