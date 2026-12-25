@@ -40,7 +40,8 @@
         "b1-live-continued",
         "b1-default-clean",
         "b1-matched-contact",
-        "semantic-audit"
+        "semantic-audit",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/B1.md",
       "milestones": [
@@ -163,7 +164,8 @@
         "semantic-counterexamples",
         "home-reference-audit",
         "a14-material-payout",
-        "strain-storage-tuning"
+        "strain-storage-tuning",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/S5-S6.md",
       "milestones": [
@@ -204,7 +206,7 @@
         {
           "id": "home-reference",
           "title": "Use one home reference in every calibration step",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A13"
           ],
@@ -336,7 +338,8 @@
         "exceptions",
         "unified-cable-solver",
         "hp3-stress-regression",
-        "position-bound"
+        "position-bound",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/M4-M6.md",
       "milestones": [
@@ -348,7 +351,7 @@
         {
           "id": "passive-torque-mode-friction",
           "title": "Keep motor friction from adding energy during a torque hold",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A21"
           ],
@@ -370,7 +373,7 @@
         {
           "id": "torque-mode-bias",
           "title": "Measure torque-mode force error across motor angles and direction changes",
-          "state": "open",
+          "state": "deferred",
           "needs": [
             {
               "milestone": "M8-X3/force-station",
@@ -388,7 +391,7 @@
         {
           "id": "ex7-envelope",
           "title": "Submit the measured motor-friction limits for the exception decision",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "EX7",
             "A1"
@@ -494,7 +497,8 @@
         "autocal-joint-default",
         "autocal-joint-consolidation",
         "autocal-tempo",
-        "autocal-holdout"
+        "autocal-holdout",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -583,7 +587,7 @@
         {
           "id": "ex8-bound",
           "title": "Bound the error of the commanded-to-actual force fit term on new data",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "EX8",
             "A1"
@@ -607,7 +611,7 @@
         {
           "id": "probe-settling",
           "title": "Explain drum motion after force steps and bound its effect on fitted stiffness",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A17"
           ],
@@ -620,7 +624,9 @@
           "id": "joint-sweeps",
           "title": "Test whether reusing the first measurements saves time and keeps accuracy",
           "state": "done",
-          "gaps": ["A22"],
+          "gaps": [
+            "A22"
+          ],
           "needs": [
             {
               "milestone": "hardware-observation",
@@ -632,7 +638,9 @@
           "id": "joint-load-history",
           "title": "Test whether earlier loads explain errors on the reeved machine",
           "state": "done",
-          "gaps": ["A22"],
+          "gaps": [
+            "A22"
+          ],
           "needs": [
             {
               "milestone": "joint-sweeps",
@@ -644,7 +652,9 @@
           "id": "joint-default",
           "title": "Reuse initial measurements in standard calibrations and check the saved settings",
           "state": "done",
-          "gaps": ["A22"],
+          "gaps": [
+            "A22"
+          ],
           "needs": [
             {
               "milestone": "joint-load-history",
@@ -713,7 +723,8 @@
         "nuisance",
         "ablation",
         "exceptions",
-        "semantic-audit"
+        "semantic-audit",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/L6-L7.md",
       "milestones": [
@@ -779,7 +790,8 @@
         "a16-scene-initialization",
         "sag",
         "spool-lab",
-        "unified-cable-solver"
+        "unified-cable-solver",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/L1-L3-S3-S4.md",
       "milestones": [
@@ -834,7 +846,7 @@
         {
           "id": "spring-length",
           "title": "Include effector-side rope in the firmware's stretch length",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A11"
           ],
@@ -914,14 +926,15 @@
         "unified-cable-solver",
         "strain-storage-tuning",
         "stepper-pull-out",
-        "servo-drive"
+        "servo-drive",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [
         {
           "id": "stepper-speed-losses",
           "title": "Check the stepper's torque above 10 rev/s against a measured curve",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A26"
           ],
@@ -932,7 +945,7 @@
         {
           "id": "slack-strands",
           "title": "Bound slack-rope and effector-rotation errors in a current scene",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A8"
           ],
@@ -941,7 +954,7 @@
         {
           "id": "guide-friction-windage",
           "title": "Bound guide friction and air drag, or remove them from the simulator",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A10"
           ],
@@ -952,7 +965,7 @@
         {
           "id": "thermal-drift",
           "title": "Bound rope length drift from room temperature changes",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "EX2"
           ],
@@ -999,7 +1012,7 @@
         {
           "id": "bed-and-bead-contact",
           "title": "Keep bed and bead contact simulator-only with illustrative settings",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A23"
           ],
@@ -1038,14 +1051,15 @@
       "evidence": [
         "raised-installation",
         "hp4-slack-strands",
-        "print-contact-tests"
+        "print-contact-tests",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/tool-mechanics.md",
       "milestones": [
         {
           "id": "lever-arm",
           "title": "Check tip displacement and contact torque when the carriage tilts",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A24"
           ],
@@ -1057,7 +1071,7 @@
         {
           "id": "paired-prints",
           "title": "Separate tilt error from contact forces in matched print replays",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A24"
           ],
@@ -1074,7 +1088,7 @@
         {
           "id": "tool-load",
           "title": "Estimate how added weight, inertia and bending affect the nozzle",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A24"
           ],
@@ -1091,7 +1105,7 @@
         {
           "id": "held-out",
           "title": "Check tracking and settling on unseen moves and another machine",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A24"
           ],
@@ -1140,7 +1154,8 @@
       ],
       "evidence": [
         "raised-installation",
-        "logo-crossings"
+        "logo-crossings",
+        "physics-gap-ablations"
       ],
       "work_package": "physics/work_packages/print-clearance.md",
       "milestones": [
@@ -1155,7 +1170,7 @@
         {
           "id": "swept-gap",
           "title": "Detect cable crossings of the bed and earlier beads between samples",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A25"
           ],
@@ -1164,7 +1179,7 @@
         {
           "id": "sag",
           "title": "Bound the extra drop of taut and slack cables",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A25"
           ],
@@ -1173,7 +1188,7 @@
         {
           "id": "print-sweep",
           "title": "Find the smallest gap during motion and locate the first interference",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A25"
           ],
@@ -1188,17 +1203,13 @@
             {
               "milestone": "sag",
               "provides": "A cable shape bound or an explicit indication of unresolved clearance"
-            },
-            {
-              "milestone": "tool-mechanics/paired-prints",
-              "provides": "Matched poses, cable spans, loads and deposition history"
             }
           ]
         },
         {
           "id": "lift-review",
           "title": "Find lifts that meet both clearance and print accuracy limits",
-          "state": "open",
+          "state": "deferred",
           "gaps": [
             "A25"
           ],
@@ -1209,10 +1220,6 @@
             {
               "milestone": "print-sweep",
               "provides": "Minimum separation and uncertainty by machine and job"
-            },
-            {
-              "milestone": "tool-mechanics/held-out",
-              "provides": "Tracking limits and sensitivity to tool loads on unseen moves"
             }
           ]
         }
@@ -1223,38 +1230,80 @@
     {
       "id": "A1",
       "title": "Calibration-only fit terms need bounds and approval",
-      "importance": 2,
-      "why": "Extra fit terms that only calibration uses can hide real physics. They need measured limits before final approval."
+      "why": "Extra fit terms that only calibration uses can hide real physics. They need measured limits before final approval.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.1,
+        "basis": "Replayed VarPro ripple (-0.09 mm median) and alpha_split (0.10 mm, 1.14->1.24 mm) anchor shifts stay below the 0.50 mm Autocal noise floor.",
+        "source": "nuisance"
+      }
     },
     {
       "id": "A2",
       "title": "Worn pulleys distort the top anchor height",
-      "importance": 4,
-      "why": "With worn pulleys, the top anchor height was off by more than 2 mm in the last live trial."
+      "why": "With worn pulleys, the top anchor height was off by more than 2 mm in the last live trial.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 2.33,
+        "basis": "HP5r worn bearings live trial top-Z error -2.334 mm vs +0.104 mm with true strand loads (-5.84 mm bearing-only ablation); 0.021 mm RMS on HP4 Logo print.",
+        "source": "b1-matched-contact"
+      }
     },
     {
       "id": "A3",
       "title": "Force commands only approximate rope loads",
-      "importance": 3,
-      "why": "Rope loads can differ from the forces Autocal requests. Unequal loads across strands can change how line winds."
+      "why": "Rope loads can differ from the forces Autocal requests. Unequal loads across strands can change how line winds.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 2.23,
+        "basis": "Replacing command proxy with simulator strand loads on worn HP5r shifts top-Z error by 2.23 mm (-2.334 to +0.104 mm); clean HP3 drum storage delta is 0.040 mm max.",
+        "source": "b1-matched-contact"
+      }
     },
     {
       "id": "A4",
       "title": "HP5r hysteresis and pulley friction lack evidence-based settings",
-      "importance": 2,
-      "why": "HP5r tests inject these effects with values not taken from measurements, so they say little about a real machine. Of the catalog scenes, only hp4_worn_bearings sets bearing friction itself."
+      "why": "HP5r tests inject these effects with values not taken from measurements, so they say little about a real machine. Of the catalog scenes, only hp4_worn_bearings sets bearing friction itself.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 2.33,
+        "basis": "Unvalidated HP5r stress injections (0.002 N*m bearing friction, h=0.35 hysteresis) induce 2.33-5.84 mm anchor errors; hardware measurement remains deferred.",
+        "source": "ablation"
+      }
     },
     {
       "id": "A5",
       "title": "Drum buildup and rope storage still need a combined model",
-      "importance": 3,
-      "why": "Firmware can account for buildup or tension-dependent storage. Real drums can have both effects at the same time."
+      "why": "Firmware can account for buildup or tension-dependent storage. Real drums can have both effects at the same time.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.36,
+        "basis": "On layered HP4 Logo (Q>0), 20 N vs 0 N strained storage prewind shifts tip error by 0.357 mm RMS (2.018 mm max); firmware currently forbids combining Q with K/V.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A6",
       "title": "Encoder comparison tests use the wrong motor conversion",
-      "importance": 3,
-      "why": "The comparison tests convert encoder angles 1:1, which is wrong on geared, reeved machines. Their results can mislead."
+      "why": "The comparison tests convert encoder angles 1:1, which is wrong on geared, reeved machines. Their results can mislead.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 4.9,
+        "basis": "Comparison runners apply a 1:1 angle conversion, injecting 0.098-0.196 mm instead of the requested 5.0 mm perturbation on geared, reeved axes (4.90 mm error).",
+        "source": "semantic-counterexamples"
+      }
     },
     {
       "id": "A7",
@@ -1264,38 +1313,80 @@
     {
       "id": "A8",
       "title": "Effector rotation and slack ropes exist only in the simulator",
-      "importance": 4,
-      "why": "Calibration assumes ropes on one drum share the load equally. A slack rope breaks that and can shift anchors."
+      "why": "Calibration assumes ropes on one drum share the load equally. A slack rope breaks that and can shift anchors.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.013,
+        "basis": "On current post-8aa519dc HP4 Logo, carriage tilt peaks at 0.0040 deg (0.013 mm RMS / 0.018 mm max tip shift) with 0.0% slack strand incidence.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A9",
       "title": "Rope and frame stiffness can't yet be told apart reliably",
-      "importance": 3,
-      "why": "Rope stretch and frame flex can trade off in the fit, so the values can be wrong even when the fit looks good."
+      "why": "Rope stretch and frame flex can trade off in the fit, so the values can be wrong even when the fit looks good.",
+      "ablation": {
+        "status": "measured",
+        "metric": "held_out_error_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 2.23,
+        "basis": "Adding 0.025 mm/N L3 series compliance on COPacabana shifts held-out CircPath RMS by +2.226 mm (+2.022 mm PlaneA); FARO blind payload sag discrepancy is 2.55 mm.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A10",
       "title": "Guide friction and air drag exist only in the simulator",
-      "importance": 2,
-      "why": "Their size is unknown, so we don't know whether leaving them out elsewhere matters."
+      "why": "Their size is unknown, so we don't know whether leaving them out elsewhere matters.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.01,
+        "basis": "HP4 Logo ablation: pinhole capstan mu=0.05 vs 0 shifts tip by 0.010 mm RMS; zeroing windage shifts tip by 0.001 mm RMS; COPacabana holdout delta is 0.000 mm.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A11",
       "title": "Firmware stretch uses a rope length that is too short",
-      "importance": 3,
-      "why": "Firmware leaves out the effector-side rope, about 85 mm per rope on HP5r. That is a 2% stretch error."
+      "why": "Firmware leaves out the effector-side rope, about 85 mm per rope on HP5r. That is a 2% stretch error.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.0002,
+        "basis": "2% rope compliance perturbation (matching HP5r's omitted 85.5 mm effector-side reeving) shifts HP4 Logo nozzle tip by 0.0002 mm RMS (0.0011 mm max).",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A12",
       "title": "Simulator rope memory has known bugs",
-      "importance": 3,
-      "why": "The simulator shares one rope-memory setting across ropes and counts frame flex as rope strain, which distorts robustness tests."
+      "why": "The simulator shares one rope-memory setting across ropes and counts frame flex as rope strain, which distorts robustness tests.",
+      "ablation": {
+        "status": "measured",
+        "metric": "held_out_error_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 1.22,
+        "basis": "Injecting L6 line hysteresis (h=0.35, 90 s) shifts COPacabana held-out CircPath RMS by +1.215 mm (+0.833 mm PlaneA) and HP5r Autocal by 3.24 mm (0.045 mm on HP4 print).",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A13",
       "title": "Calibration steps don't share one home reference",
-      "importance": 4,
-      "why": "One step leaves out the home rope term and another uses a geometric stand-in, so the steps may disagree about rope lengths."
+      "why": "One step leaves out the home rope term and another uses a geometric stand-in, so the steps may disagree about rope lengths.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.0,
+        "basis": "Stock HP3/HP5/HP5r configure M666 T=0 N, so loaded-home VarPro mismatch is 0 mm on stock machines; reopen when nonzero M666 T calibration is needed.",
+        "source": "home-reference-audit"
+      }
     },
     {
       "id": "A14",
@@ -1304,20 +1395,41 @@
     {
       "id": "A15",
       "title": "Winding history is lost across untracked motion",
-      "importance": 4,
-      "why": "Motion the firmware doesn't track changes how rope lies on the drum, so stored rope length can drift unnoticed."
+      "why": "Motion the firmware doesn't track changes how rope lies on the drum, so stored rope length can drift unnoticed.",
+      "ablation": {
+        "status": "measured",
+        "metric": "held_out_error_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 2.04,
+        "basis": "Losing S6 prewind (Z=0 vs Z=T) shifts COPacabana held-out CircPath RMS by +2.036 mm; 20 N prewind shifts HP4 Logo by 0.183 mm RMS and G28 origin by up to 1.3 mm.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A16",
       "title": "Rope, frame and drum stiffness limits get mixed up",
-      "importance": 4,
-      "why": "Switching off one stiffness also switches off another on some paths. Scenes that mix given and computed rope lengths can start with the wrong load."
+      "why": "Switching off one stiffness also switches off another on some paths. Scenes that mix given and computed rope lengths can start with the wrong load.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.8,
+        "basis": "Inextensible-rope L3-only reference yields 0.80 mm span extension that Autocal's coupled limit currently omits (0 mm on stock finite-EA scenes with C=0, K=0).",
+        "source": "semantic-counterexamples"
+      }
     },
     {
       "id": "A17",
       "title": "The drum keeps moving after each probe force step",
-      "importance": 3,
-      "why": "The drum keeps moving for about a second after each force step, for a reason not yet explained. In one pilot, reading the last sample instead of the window average changed the stiffness error from +1.49% to +1.29%."
+      "why": "The drum keeps moving for about a second after each force step, for a reason not yet explained. In one pilot, reading the last sample instead of the window average changed the stiffness error from +1.49% to +1.29%.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.024,
+        "basis": "Probe quiet-window mean lags final drum position by 0.024 mm RMS across the 12-run HP3 grid, shifting settled EA by only 0.20%.",
+        "source": "a17-probe-settling"
+      }
     },
     {
       "id": "EX1",
@@ -1326,19 +1438,32 @@
     {
       "id": "EX2",
       "title": "Thermal rope stretch left out",
-      "importance": 2,
-      "why": "Heating during printing is small, but room temperature drift is not yet bounded."
+      "why": "Heating during printing is small, but room temperature drift is not yet bounded.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.088,
+        "basis": "Ambient +5 K thermal drift (-50 ppm HMPE rest length) shifts HP4 Logo nozzle tip by 0.088 mm RMS (0.094 mm max), below the 0.10 mm print noise floor.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "EX3",
       "title": "Stepper and servo behaviour left out of the transforms",
-      "importance": 1,
-      "why": "Firmware drives the motors rather than modelling them. This only needs a recorded decision."
+      "why": "Firmware drives the motors rather than modelling them. This only needs a recorded decision.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.2,
+        "basis": "PR #284 models ODrive in the simulator (perfect interactive default, ODrive s=1 in Autocal); omitting motor dynamics from firmware/Autocal stays within 0.20 mm on Autocal and 0.045 mm on open-loop print.",
+        "source": "servo-drive"
+      }
     },
     {
       "id": "EX4",
       "title": "Damping and inertia left out of the transforms",
-      "importance": 2,
       "why": "The transforms treat the machine as still. This exception does not cover the settling during calibration data collection."
     },
     {
@@ -1349,74 +1474,142 @@
     {
       "id": "EX6",
       "title": "Leftover rope slack at home is not corrected",
-      "importance": 2,
-      "why": "We don't know how much real slack remains at home, or whether firmware must correct it."
+      "why": "We don't know how much real slack remains at home, or whether firmware must correct it.",
+      "ablation": {
+        "status": "unmeasured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": null,
+        "basis": "Real leftover physical slack at mechanical home has not been measured on hardware; hardware validation milestone remains deferred.",
+        "source": "home-reference-audit"
+      }
     },
     {
       "id": "EX7",
       "title": "Motor friction and cogging are not compensated",
-      "importance": 2,
-      "why": "Firmware doesn't compensate them. The position error this causes is not yet measured."
+      "why": "Firmware doesn't compensate them. The position error this causes is not yet measured.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.05,
+        "basis": "Motor friction & cogging shift HP4 Logo by 0.0035 mm RMS (catalog) / 0.021 mm max (stress) and HP3 by 0.050 mm max at 10x/5x stress; Autocal ripple is 0.09 mm.",
+        "source": "position-bound"
+      }
     },
     {
       "id": "EX8",
       "title": "A fit term absorbs the commanded-to-actual force error",
-      "importance": 2,
-      "why": "Calibration absorbs this error with an extra fit term. Its bias on new data is not yet bounded."
+      "why": "Calibration absorbs this error with an extra fit term. Its bias on new data is not yet bounded.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.1,
+        "basis": "Dropping alpha_split in replayed fits shifted worst-anchor error by 0.10 mm (1.14->1.24 mm), below the 0.50 mm Autocal noise floor.",
+        "source": "nuisance"
+      }
     },
     {
       "id": "A18",
       "title": "Review the holding limit on an open-loop motor",
-      "importance": 3,
-      "why": "The shaft now responds to all its rope loads together. The simulator limits the magnetic torque and treats speed damping separately. This choice awaits maintainer review."
+      "why": "The shaft now responds to all its rope loads together. The simulator limits the magnetic torque and treats speed damping separately. This choice awaits maintainer review.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.0,
+        "basis": "HP4 Logo peaks at 37% of holding torque so open-loop saturation never triggers (0 mm on normal prints); already resolved the 2.07 mm slip on 100x mass overload.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A19",
       "title": "A slack rope carries no damping force",
-      "importance": 3,
       "why": "The solver now damps only stretched rope. Tests cover engagement, release and a recorded slack transition."
     },
     {
       "id": "A20",
       "title": "Each shaft turns from the combined cable loads",
-      "importance": 2,
       "why": "Applying each shaft rotation once removed the dependence on intermediate corrections in the recorded stress cases."
     },
     {
       "id": "A21",
       "title": "Simulated motor friction can speed up a shaft",
-      "importance": 3,
-      "why": "The friction calculation can push a shaft past rest and make it shake under steady torque."
+      "why": "The friction calculation can push a shaft past rest and make it shake under steady torque.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 0.024,
+        "basis": "Explicit torque-mode drag bounce (0.398 rad/s over 2 ms on 30 mm spool) is 0.024 mm/step (0 mm in position mode) and its fix failed to resolve A22.",
+        "source": "hp3-stress-regression"
+      }
     },
     {
       "id": "A22",
       "title": "HP3 stress calibration takes longer and ends with worse anchors",
-      "importance": 4,
-      "why": "Three passes stopped at different positions with the same commands. The run needed more sweeps and ended with a less accurate estimate of the anchors."
+      "why": "Three passes stopped at different positions with the same commands. The run needed more sweeps and ended with a less accurate estimate of the anchors.",
+      "ablation": {
+        "status": "measured",
+        "metric": "autocal_anchor_mm",
+        "noise_mm": 0.5,
+        "impact_mm": 3.68,
+        "basis": "HP3 stress calibration worsened by +3.68 mm (2.054 mm at sweep 8 to 5.738 mm at sweep 16) with 3.76 mm pullout endpoint shifts after PR #196.",
+        "source": "hp3-stress-regression"
+      }
     },
     {
       "id": "A23",
       "title": "Bed and bead contact is simulator-only with illustrative settings",
-      "importance": 1,
-      "why": "Nozzle and frame contact against the bed and fresh print beads uses illustrative stiffness and friction values for interactive preview and stays outside calibration."
+      "why": "Nozzle and frame contact against the bed and fresh print beads uses illustrative stiffness and friction values for interactive preview and stays outside calibration.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.0085,
+        "basis": "Toggling E4 bed and bead contact on raised stock HP4 Logo shifts nozzle tip by 0.0085 mm RMS (dTrack +0.0033 mm).",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A24",
       "title": "The effect of a longer nozzle on print accuracy is unknown",
-      "importance": 3,
-      "why": "Extending the tool changes tip travel and the moment of a contact force. The simulator retains the original weight and inertia, and the resulting print error is unknown."
+      "why": "Extending the tool changes tip travel and the moment of a contact force. The simulator retains the original weight and inertia, and the resulting print error is unknown.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.0078,
+        "basis": "Raising HP4 carriage +150 mm with matching longer nozzle shifts tip by 0.0078 mm RMS (0.0106 mm max) vs lowered control without cable-bed snagging.",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A25",
       "title": "Cables may reach the bed or earlier layers during motion",
-      "importance": 3,
-      "why": "The level carriage check covers straight spans. Tilt, sag and deposited material can use up the remaining clearance."
+      "why": "The level carriage check covers straight spans. Tilt, sag and deposited material can use up the remaining clearance.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.0085,
+        "basis": "PR #291 baked bed-clearance lifts into all scenes, eliminating the 49.10 mm pre-lift cable snag; current raised HP4 Logo with bed/line contact shifts tip by 0.0085 mm RMS (0 missed steps).",
+        "source": "physics-gap-ablations"
+      }
     },
     {
       "id": "A26",
       "title": "Above 10 rev/s simulated steppers keep more torque than datasheets",
-      "importance": 3,
-      "why": "With iron losses and a checked chopper the model follows the datasheet to 7 rev/s, then falls more slowly. A real motor may lose steps at speeds where the simulated one does not."
+      "why": "With iron losses and a checked chopper the model follows the datasheet to 7 rev/s, then falls more slowly. A real motor may lose steps at speeds where the simulated one does not.",
+      "ablation": {
+        "status": "measured",
+        "metric": "print_accuracy_mm",
+        "noise_mm": 0.1,
+        "impact_mm": 0.02,
+        "basis": "Removing open-loop stepper iron losses shifts HP4 Logo tip by 0.020 mm RMS (0.023 mm max); configured 300 mm/s max speed stays at 6.4 rev/s (<10 rev/s).",
+        "source": "physics-gap-ablations"
+      }
     }
   ],
   "glossary": [

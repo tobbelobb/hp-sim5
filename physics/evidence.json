@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "physics-gap-ablations",
+      "kind": "simulation and hardware-replay ablation",
+      "path": "research/output/session-2026-12-25-physics-gap-ablations/report.md",
+      "scope": "Paired 10,000-step HP4 Print Logo nozzle-tip ablations (and 1-vs-4 substep solver noise) plus calibrated held-out COPacabana DaRUS-4614 ablations (7 PlaneA runs + 8 CircPath runs) quantifying each open gap in millimetres against benchmark noise floors."
+    },
+    {
       "id": "autocal-holdout",
       "kind": "simulation and firmware motion tests",
       "path": "research/output/session-2026-12-14-autocal-holdout/report.md",

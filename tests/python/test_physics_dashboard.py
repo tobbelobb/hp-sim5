@@ -254,8 +254,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(nodes["S5-S6/material-payout"]["status"], "done")
         self.assertEqual(nodes["M8-X3/hardware-readback"]["status"], "deferred")
         self.assertEqual(nodes["B1/contact-transfer"]["status"], "done")
-        for key in ("S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
-            self.assertEqual(nodes[key]["status"], "ready", key)
+        self.assertEqual(nodes["S5-S6/home-reference"]["status"], "deferred")  # A13 is 0 mm < 0.50 mm noise
+        self.assertEqual(nodes["L1-L3-S3-S4/reeving-conversion"]["status"], "ready")
         self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
         self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force-station contract for the winding replay",
                        "source": "M8-X3/force-station"}, view["satisfied"])
@@ -265,9 +265,10 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.write_milestones(self.reopen_payout)
         view, nodes = self.view()
         self.assertEqual(nodes["S5-S6/material-payout"]["status"], "ready")
-        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # its closed gap adds nothing; the waiting work does
+        # Its closed gap adds nothing; downstream A2 (2.33 mm) + A16 (0.80 mm) = 3.13 mm.
+        self.assertAlmostEqual(nodes["S5-S6/material-payout"]["impact_mm"], 3.13, places=2)
         self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
-        for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
+        for key in ("B1/contact-transfer", "L1-L3-S3-S4/reeving-conversion"):
             self.assertEqual(nodes[key]["status"], "blocked", key)
 
     def test_b1_exploration_is_independent_of_its_final_validation(self):
@@ -302,9 +303,11 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.write_milestones(self.reopen_payout)
         _, nodes = self.view()
         payout = nodes["S5-S6/material-payout"]
-        self.assertEqual(payout["unblocks"], ["B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"])
+        self.assertEqual(payout["unblocks"], ["B1/contact-transfer", "L1-L3-S3-S4/reeving-conversion"])
         self.assertIn("B1/worn-top-z", payout["downstream"])  # waits on it, but also needs other unfinished work
         self.assertNotIn("B1/worn-top-z", payout["unblocks"])
+        self.assertIn("S5-S6/home-reference", payout["downstream"])  # deferred below noise: downstream, never made ready
+        self.assertNotIn("S5-S6/home-reference", payout["unblocks"])
         self.assertIn("S5-S6/slack-evidence", payout["downstream"])  # deferred: downstream, never made ready
         self.assertNotIn("S5-S6/slack-evidence", payout["unblocks"])
         self.assertEqual(nodes["M8-X3/typed-readings"]["unblocks"], [])  # only a deferred milestone waits on it
@@ -329,7 +332,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["clashes"], [])
         # A directory overlaps every file inside it.
         benchmark = {c["milestone"]: c["paths"] for c in nodes["M8-X3/benchmark-conversion"]["clashes"]}
-        self.assertEqual(benchmark["L1-L3-S3-S4/spring-length"], ["klipper/klippy/kinematics/winch.py"])
+        self.assertEqual(benchmark["L1-L3-S3-S4/independent-limits"], ["klipper/klippy/kinematics/winch.py"])
         for view in (page, snapshot):
             self.assertNotIn("in parallel", view)
         self.assertIn("It does not mean two ready milestones can safely run at the same time", snapshot)
@@ -341,6 +344,7 @@ class PhysicsRegistryTests(unittest.TestCase):
             milestones["B1"]["held-contact-state"]["touches"] = ["autocal/no_such_file.py"]
             milestones["B1"]["held-contact-state"]["title"] = "Refit EA with VarPro"
             milestones["L6-L7"]["per-path-retention"]["gaps"] = []
+            milestones["omissions"]["slack-strands"]["state"] = "open"  # below-noise gap A8
             del milestones["B1"]["worn-top-z"]["touches"]
 
         self.write_milestones(edit)
@@ -349,6 +353,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertIn("B1/held-contact-state touches autocal/no_such_file.py, which does not exist", warnings)
         self.assertIn("B1/held-contact-state title uses ['EA', 'VarPro']", warnings)
         self.assertIn("L6-L7/per-path-retention helps close no open gap", warnings)
+        self.assertIn("stopping rule: omissions/slack-strands only serves below-noise gaps", warnings)
         nodes = {n["key"]: n for n in data["dependencies"]["milestones"]}
         self.assertIsNone(nodes["B1/worn-top-z"]["touches"])  # scope not yet known
         self.assertEqual(load_registry(ROOT)["warnings"], [])
@@ -365,21 +370,24 @@ class PhysicsRegistryTests(unittest.TestCase):
         clashes = {c["milestone"]: c["paths"] for c in nodes["L1-L3-S3-S4/scene-initialization"]["clashes"]}
         self.assertEqual(clashes["B1/held-contact-state"], ["autocal/range_model.py"])
 
-    def test_importance_counts_each_gap_once(self):
+    def test_ablation_impact_counts_each_gap_once_and_defers_below_noise(self):
         view, nodes = self.view()
         held = nodes["B1/held-contact-state"]
         self.assertEqual(held["own_gaps"], ["A2"])
         self.assertEqual(held["later_gaps"], [])  # worn-top-z serves the same gap
-        self.assertEqual(held["importance"], 4)
+        self.assertAlmostEqual(held["impact_mm"], 2.33, places=2)
         distal = nodes["M8-X3/distal-legs"]
         self.assertEqual((distal["own_gaps"], distal["later_gaps"]), (["A3"], ["A2"]))
-        self.assertEqual(distal["importance"], 7)
+        self.assertAlmostEqual(distal["impact_mm"], 4.56, places=2)
         typed = nodes["M8-X3/typed-readings"]
-        self.assertEqual(typed["importance"], typed["own_importance"])  # only deferred work waits on it
-        self.assertEqual(nodes["M4-M6/torque-mode-bias"]["own_importance"], 0)
-        self.assertEqual(nodes["M4-M6/torque-mode-bias"]["importance"], 4)  # EX7 and A1 through the envelope
-        importance = [nodes[k]["importance"] for k in view["ready"]]
-        self.assertEqual(importance, sorted(importance, reverse=True))
+        self.assertEqual(typed["impact_mm"], typed["own_impact_mm"])  # only deferred work waits on it
+        # Below-noise gaps are deferred and contribute 0 mm.
+        self.assertTrue(nodes["omissions/slack-strands"]["below_noise"])
+        self.assertEqual(nodes["omissions/slack-strands"]["impact_mm"], 0.0)
+        self.assertIn("omissions/slack-strands", view["deferred_below_noise"])
+        self.assertIn("M4-M6/torque-mode-bias", view["deferred_below_noise"])
+        impacts = [nodes[k]["impact_mm"] for k in view["ready"]]
+        self.assertEqual(impacts, sorted(impacts, reverse=True))
 
         # Splitting the same gap into more milestones changes nothing but the tie-break count.
         def split(milestones, packages):
@@ -389,13 +397,15 @@ class PhysicsRegistryTests(unittest.TestCase):
 
         self.write_milestones(split)
         _, nodes = self.view()
-        self.assertEqual(nodes["B1/held-contact-state"]["importance"], 4)
+        self.assertAlmostEqual(nodes["B1/held-contact-state"]["impact_mm"], 2.33, places=2)
         self.assertEqual(nodes["B1/held-contact-state"]["waiting"], 2)
 
-        # A serious gap with nothing waiting on it goes to the top.
+        # Raising a gap's measured impact above noise and reopening it moves it to the top.
         path = self.root / "physics/status.json"
         status = json.loads(path.read_text())
-        next(g for g in status["gaps"] if g["id"] == "A10")["importance"] = 5
+        next(g for g in status["gaps"] if g["id"] == "A10")["ablation"]["impact_mm"] = 100.0
+        next(m for p in status["packages"] if p["id"] == "omissions"
+             for m in p["milestones"] if m["id"] == "guide-friction-windage")["state"] = "open"
         status["gaps"].append({"id": "A2", "title": "Duplicate"})
         path.write_text(json.dumps(status))
         with self.assertRaisesRegex(ValueError, "duplicate gap A2"):
@@ -404,6 +414,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         path.write_text(json.dumps(status))
         view, nodes = self.view()
         self.assertEqual(nodes["omissions/guide-friction-windage"]["unblocks"], [])
+        self.assertEqual(view["ready"][0], "omissions/guide-friction-windage")
         self.assertLess(view["ready"].index("omissions/guide-friction-windage"), view["ready"].index("B1/held-contact-state"))
 
     def test_maintainer_decisions_are_listed_apart(self):
@@ -427,11 +438,13 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertIn("Ready · your decision", page)
         self.assertIn("### Needs your decision", snapshot)
 
-    def test_every_open_gap_has_a_registered_importance_and_a_package(self):
+    def test_every_open_gap_has_a_registered_ablation_and_a_package(self):
         data = load_registry(self.root)
         gaps = {g["id"]: g for g in data["dependencies"]["gaps"]}
         self.assertTrue(gaps["A14"]["closed"] and gaps["EX1"]["closed"])  # closed finding and approved exception
         self.assertFalse(gaps["EX7"]["closed"])  # provisionally approved stays open
+        self.assertTrue(gaps["EX7"]["below_noise"])
+        self.assertEqual(gaps["EX7"]["active_impact_mm"], 0.0)
         for gap in gaps.values():
             if not gap["closed"]:
                 self.assertTrue(gap["milestones"] and gap["done"] < len(gap["milestones"]), gap["id"])
@@ -447,8 +460,11 @@ class PhysicsRegistryTests(unittest.TestCase):
         cases = (
             (lambda s: s["gaps"].pop(0), r"open map gaps \['A1'\] need an entry"),
             (lambda s: s["gaps"].append({"id": "A99", "title": "x"}), "names A99"),
-            (lambda s: s["gaps"][1].pop("importance"), "open gap A2 needs an importance"),
-            (lambda s: s["gaps"][1].update(importance=9), "open gap A2 needs an importance"),
+            (lambda s: s["gaps"][1].pop("ablation"), "open gap A2 needs an ablation object"),
+            (lambda s: s["gaps"][1].update(importance=4), "retired 1-5 'importance'"),
+            (lambda s: s["gaps"][1]["ablation"].update(impact_mm=-1), "measured ablation needs finite impact_mm >= 0"),
+            (lambda s: s["gaps"][1]["ablation"].update(metric="bogus"), "ablation metric 'bogus'"),
+            (lambda s: s["gaps"][1]["ablation"].update(source="no-such-source"), "not registered in evidence.json"),
             (lambda s: packages(s)["S5-S6"]["open_gaps"].append("A14"), "lists A14, which the map records as closed"),
             (lambda s: packages(s)["omissions"]["open_gaps"].remove("A8"), r"open map gaps \['A8'\] belong to no work package"),
             (lambda s: s.update(extra=[]), "unknown top-level fields"),
@@ -462,9 +478,12 @@ class PhysicsRegistryTests(unittest.TestCase):
         edit(lambda s: s["gaps"].remove(next(g for g in s["gaps"] if g["id"] == "A14")))
         gaps = {g["id"]: g for g in load_registry(self.root)["dependencies"]["gaps"]}
         self.assertEqual(gaps["A14"]["title"], "One Autocal material-payout boundary")
-        edit(lambda s: next(g for g in s["gaps"] if g["id"] == "EX1").update(importance=3))
+        edit(lambda s: next(g for g in s["gaps"] if g["id"] == "EX1").update(ablation={
+            "status": "measured", "metric": "print_accuracy_mm", "noise_mm": 0.1,
+            "impact_mm": 5.0, "basis": "Closed gap ignores ablation", "source": "physics-gap-ablations",
+        }))
         gaps = {g["id"]: g for g in load_registry(self.root)["dependencies"]["gaps"]}
-        self.assertEqual(gaps["EX1"]["importance"], 0)
+        self.assertEqual(gaps["EX1"]["active_impact_mm"], 0.0)
 
     def test_glossary_explains_codes_in_titles(self):
         from generate_physics_dashboard import REPO, render

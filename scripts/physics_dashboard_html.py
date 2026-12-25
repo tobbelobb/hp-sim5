@@ -994,7 +994,7 @@ def render(data, repo_url, source_base):
     names = {row['id']: row['name'] for row in data['map_rows']}
     dependency_section = physics_dependencies.html(by_id, data['dependencies'], blob('physics/status.json'), map_url, names)
     ready_section = physics_dependencies.ready_html(by_id, data['dependencies'], data.get('terms', {}),
-                                                    physics_dependencies.IMPORTANCE_NOTE)
+                                                    physics_dependencies.ABLATION_NOTE)
     confidence = coverage_confidence(data, layer_names)
     package_section = package_metrics(data, repo, blob, evidence, data.get('commit_dates') or {})
     sections = data.get('progress') or physics_progress.build(data)
