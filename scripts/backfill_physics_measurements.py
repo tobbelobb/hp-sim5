@@ -42,7 +42,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 
-from collect_physics_measurements import ISO_INPUTS, PRODUCERS, ROBUSTNESS_INPUTS, fingerprint, record  # noqa: E402
+from collect_physics_measurements import (  # noqa: E402
+    CALIBRATED_ISO_INPUTS,
+    ISO_INPUTS,
+    PRODUCERS,
+    ROBUSTNESS_INPUTS,
+    fingerprint,
+    record,
+)
 from autocal.tools.robustness_cases import RECORDING  # noqa: E402
 
 WORK = ROOT / "output" / "physics-backfill"
@@ -110,7 +117,7 @@ def measure_commit(commit, kinds, committed_wasm, attempt):
             for kind in kinds:
                 result = Path(scratch) / f"{kind}.json"
                 if kind == "iso9283":
-                    copy_into(worktree, (*ISO_INPUTS, *ISO_EXTRA))
+                    copy_into(worktree, dict.fromkeys((*ISO_INPUTS, *CALIBRATED_ISO_INPUTS, *ISO_EXTRA)))
                     # A failed build still records its rows under the intended protocol.
                     result.write_text(json.dumps({"wasm_source": wasm_source}))
                     code = 0

@@ -15,7 +15,7 @@ modeling strategy.
 
 Progress for hp-sim5 means three things:
 
- 1. The simulator reproduces the ISO 9283 movements of the DaRUS COPacabana datasets closely, because it simulates correct, identifiable phenomena.
+ 1. The simulator reproduces the ISO 9283 movements of the DaRUS COPacabana datasets closely, because it simulates correct, identifiable phenomena. The headline score fits frame scale, home offset and encoder scale on one PlaneA run (`20_Std_Load13900`) against the WASM solver while keeping scene physics untouched, then scores blind on the 7 other PlaneA runs and all 8 CircPath runs, removing the real robot's ~16–28 mm geometry mismatch so physics changes show up.
  2. The phenomena are modelled in Klipper, ReprapFirmware and the development repos.
  3. Autocal brings uncalibrated (for now simulated) machines into well-configured states by itself, talking only to the firmware's torque/force mode and encoder readings. We value, in order:
     - accuracy of every parameter it estimates, which needs every parameter to have one definition, so that phenomena are not conflated;
