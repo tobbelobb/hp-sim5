@@ -16,7 +16,8 @@ files for replay.
 
 ## Start here
 
-From the repository root, run `npx vite` and open
+Follow the [quick start](../README.md#running-demos-locally) to install dependencies
+and restore print presets. From the repository root, run `npx vite` and open
 <http://localhost:5173/hp-sim5/hp-sim-3d/>. The default is Hangprinter v4.
 **Print** starts Squares. Its arrow opens **Squares**, **Logo** and **Benchy**.
 Choosing a print starts it immediately. Use **Upload File** for

@@ -134,7 +134,7 @@ def render_map(root: Path) -> str:
         'A `?` after an exception or `⊘` means it is proposed pending explicit maintainer approval. '
         '<a id="line-mechanics"></a><a id="varpro-selection-gates"></a>See '
         "[L1/L3/S3/S4](physics/work_packages/L1-L3-S3-S4.md) for line mechanics and "
-        "[closure_fit.py](autocal/closure_fit.py) / [nuisance audit](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md) "
+        "[closure_fit.py](autocal/closure_fit.py) / [nuisance audit](research/output/session-2026-12-02-a1-nuisance-audit/report.md) "
         "for the retired VarPro selection gates.",
         "",
         "## Work packages",

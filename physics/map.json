@@ -602,7 +602,7 @@
   "asymmetries": [
     {
       "id": "A1",
-      "finding": "**Autocal-only nuisance physics. Audited 2026-12-02; maintainer decisions 2026-12-03.** Removed: VarPro `dir_fric`, `rw_creep` and `creep`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. Provisionally approved measurement-only nuisances: `ripple` (M6, [EX7](#ex7)) and `alpha_split` (M8, [EX8](#ex8)). Line properties moved to [A12](#a12): `hyst` and the opt-in transient estimator ([REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)).",
+      "finding": "**Autocal-only nuisance physics. Audited 2026-12-02; maintainer decisions 2026-12-03.** Removed: VarPro `dir_fric`, `rw_creep` and `creep`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. Provisionally approved measurement-only nuisances: `ripple` (M6, [EX7](#ex7)) and `alpha_split` (M8, [EX8](#ex8)). Line properties moved to [A12](#a12): `hyst` and the opt-in transient estimator ([REPORT](research/output/session-2026-12-02-a1-nuisance-audit/report.md)).",
       "owner": "Autocal",
       "close_when": "EX7 gets its torque-mode force-error comparison (its position-mode bound is measured) and EX8 its probe-bias bound, then final approval."
     },

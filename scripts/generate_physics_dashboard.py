@@ -361,12 +361,13 @@ def main():
         base = f"{REPO}/blob/{revision}/"
     autocal = physics_progress.read_autocal_results(args.autocal_history) if args.autocal_history else None
     coverage_points = physics_progress.coverage_history(ROOT) if args.coverage_history else None
+    dates = physics_progress.commit_dates(ROOT) if standalone else lambda c: None
     data["progress"] = physics_progress.build(data, autocal_rows=autocal, coverage=coverage_points,
-                                              dates=physics_progress.commit_dates(ROOT) if standalone else lambda c: None)
+                                              dates=dates)
     if standalone:
         data["commit_subjects"] = physics_progress.commit_subjects(ROOT, data["progress"])
-        info = physics_progress.commit_info(ROOT, (row["commit"] for row in data["history"]))
-        data["commit_dates"] = {sha: date for sha, (date, _) in info.items()}
+        data["commit_dates"] = {row["commit"]: date for row in data["history"]
+                                if (date := row.get("date") or dates(row["commit"]))}
     outputs = {"dashboard.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                "dashboard.md": markdown(data, base)}
     page = render(data, REPO, base)

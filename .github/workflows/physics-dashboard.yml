@@ -79,8 +79,6 @@ jobs:
           path: ${{ runner.temp }}/hp-sim5-assets
           key: assets-ci-v1-${{ hashFiles('assets/manifest.json') }}
       - name: Fetch COPacabana PlaneA command fixtures
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch_assets.py --group ci --cache-dir "${{ runner.temp }}/hp-sim5-assets"
       - uses: ./.github/actions/setup-node-lts
       - run: npm ci
@@ -166,6 +164,8 @@ jobs:
       - run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
+      - name: Restore PlaneA recordings for historical worktrees
+        run: .venv/bin/python scripts/fetch_assets.py --group ci --filter copacabana_planeA
       - name: Measure historical commits
         env:
           REVISION: ${{ needs.backfill-plan.outputs.revision }}

@@ -1,0 +1,41 @@
+name: Simulator builds
+
+# Only download the full command set when the packaging contract changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &inputs
+      - .github/workflows/simulator-build.yml
+      - assets/manifest.json
+      - scripts/fetch_assets.py
+      - scripts/catalog_assets.mjs
+      - machines/catalog.json
+      - vite*.config.js
+      - deploy*.sh
+      - package-lock.json
+  pull_request:
+    paths: *inputs
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-node-lts
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: python3 scripts/fetch_assets.py --group commands
+      - run: npm run build:wasm
+      - run: npx vite build
+      - run: npx vite build --config vite.hangprinter-org.config.js
+      - run: npx jest --runInBand tests/js/rrf/bundledCanStepJumps.test.js

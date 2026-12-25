@@ -13,10 +13,10 @@ The recorded suite fits every clean, disturbed and noisy dataset. The physics su
 
 The recorded suite divides the machines between two scorer processes. The combined suite runs one scorer alongside the sag and Wasm checks. The two Cargo commands run in sequence. In `comparison.json`, `elapsed_s` measures wall time through comparison, including history lookup. The per-producer durations in `seconds` can overlap. Use the shell's `time` command to include interpreter startup and writing the final report.
 
-To review two previously measured revisions without rebuilding or replaying anything, use their exact revisions. For example, this compares the physics measurements on two consecutive main commits.
+To review two previously measured revisions without rebuilding or replaying anything, use their exact revisions. The archive retains the original commit IDs from before the December 25 rewrite. Use a full ID or a unique prefix of at least seven characters. This example compares the last original main revision with the slim checkout. Earlier runs may predate some required measurements.
 
 ```bash
-.venv/bin/python scripts/verify_change.py --suite physics --base a41186c6 --archived 3e1d6338
+.venv/bin/python scripts/verify_change.py --suite physics --base 7387b38a --archived c7baac42
 ```
 
 Each line shows the candidate status and candidate minus baseline in that metric's original units. Inspect the two values, acceptance details, protocol and attempt in `comparison.json`. A negative error delta means a smaller error. Tiny floating-point differences or one passing measurement alone do not establish improvement. The tool does not infer a statistical threshold.

@@ -4,14 +4,13 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { executablePath } from 'puppeteer';
-import { createServer } from 'vite';
+import { preview } from 'vite';
 import { PRESET_COLORS } from '../hp-sim-3d/app/machineColors.js';
 
 test('homepage scrolling, simulator activation, logo printing and site themes', { timeout: 120_000 }, async t => {
-  const root = fileURLToPath(new URL('../', import.meta.url));
-  const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  const root = fileURLToPath(new URL('../../hangprinter-org/', import.meta.url));
+  const server = await preview({ configFile: false, build: { outDir: root }, appType: 'mpa', logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
   t.after(() => server.close());
-  await server.listen();
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || await executablePath(),
     args: ['--enable-unsafe-swiftshader'],
@@ -44,7 +43,7 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
     }
     return route.continue();
   });
-  const url = `http://127.0.0.1:${server.httpServer.address().port}/hp-sim5/hangprinter-org/`;
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
   await page.goto(url + 'about/');
   await page.evaluate(() => localStorage.setItem('hp-sim-3d.colorTheme', 'nord'));
   await page.goto(url + '#simulator', { waitUntil: 'domcontentloaded' });

@@ -981,6 +981,20 @@ class ReviewRegressionTests(unittest.TestCase):
         other = next(r for r in rows if r["metric"] == "robustness-disturbed" and r["series"] == "hangprinter_3")
         self.assertNotEqual(collect.fingerprint(protocol), collect.fingerprint(other["protocol"]))
 
+    def test_rewritten_history_retains_archived_chart_labels(self):
+        from unittest.mock import patch
+        import physics_progress as progress
+
+        old = "a" * 40
+        day = "2026-12-01T10:00:00+00:00"
+        sections = [{"charts": [{"series": [{"points": [{"commit": old}]}]}]}]
+        missing = subprocess.CalledProcessError(1, ["git", "show"])
+        with patch.object(progress, "_archived_labels", return_value=({old: day}, {old: "Original"})), \
+                patch.object(progress, "commit_info", return_value={}), \
+                patch.object(progress, "_git", side_effect=missing):
+            self.assertEqual(progress.commit_subjects(ROOT, sections), {old: "Original"})
+            self.assertEqual(progress.commit_dates(ROOT)(old), day)
+
     def test_backfill_completeness_is_per_observation_and_protocol(self):
         import backfill_physics_measurements as backfill
         commit = "c" * 40

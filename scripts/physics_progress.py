@@ -21,6 +21,7 @@ scripts/collect_physics_measurements.py and autocal/tools/benchmark_history.py.
 from collections import defaultdict
 import re
 from datetime import datetime
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -479,14 +480,33 @@ def read_autocal_results(path):
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
+@lru_cache(maxsize=1)
+def _archived_labels(root):
+    """Reuse labels from the last dashboard before main was rewritten.
+
+    Full clones carry this snapshot on physics-benchmark-history. Do not fetch
+    old source trees or change the commit IDs in experimental fingerprints.
+    """
+    snapshot = "e77c3892a46e2e0775a5a1f9f4091b9b6951d283:dashboard.json"
+    try:
+        archived = json.loads(_git(root, "show", snapshot))
+    except subprocess.CalledProcessError:
+        return {}, {}
+    return archived["commit_dates"], archived["commit_subjects"]
+
+
 def commit_subjects(root, sections):
-    """First lines of the commit messages behind every plotted revision, for hover text. Revisions
-    missing from the local clone are left out."""
+    """First lines of the commit messages behind every plotted revision, for hover text. Use archived
+    labels for revisions that disappeared from the local clone in the rewrite."""
     commits = sorted({p["commit"] for section in sections for spec in section["charts"]
                       for s in spec["series"] for p in s["points"] if re.fullmatch("[0-9a-f]{40}", p["commit"])})
     if not commits:
         return {}
-    return {commit: subject for commit, (_, subject) in commit_info(root, commits).items()}
+    subjects = {commit: subject for commit, (_, subject) in commit_info(root, commits).items()}
+    if len(subjects) < len(commits):
+        _, old = _archived_labels(root)
+        subjects.update({sha: old[sha] for sha in commits if sha not in subjects and sha in old})
+    return subjects
 
 
 def commit_info(root, commits):
@@ -508,6 +528,6 @@ def commit_dates(root=ROOT):
             try:
                 cache[commit] = _git(root, "show", "-s", "--format=%cI", commit).strip() or None
             except subprocess.CalledProcessError:
-                cache[commit] = None
+                cache[commit] = _archived_labels(root)[0].get(commit)
         return cache[commit]
     return lookup

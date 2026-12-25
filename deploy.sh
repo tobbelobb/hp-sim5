@@ -33,6 +33,8 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   SOURCE_LABEL="${SOURCE_LABEL}-dirty"
 fi
 
+.venv/bin/python scripts/fetch_assets.py --group commands
+npm run build:wasm
 echo "🔧 Building project with Vite..."
 run rm -rf dist
 run npx vite build

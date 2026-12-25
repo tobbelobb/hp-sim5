@@ -141,3 +141,12 @@ def test_combined_suite_overlaps_independent_fits_and_keeps_failed_attempts(monk
     rows = json.loads((tmp_path / "measurements.json").read_text())
     assert len(rows) == sum(len(list(verify.metrics.PRODUCERS[k]({}, verify.ROOT))) for k in kinds)
     assert all(row["status"] == "error" for row in rows)
+
+
+def test_archived_evidence_survives_history_rewrite():
+    sha = "1234567" + "a" * 33
+    rows = [{"commit": sha}, {"commit": sha}]
+    assert verify.evidence_revision(sha[:8], rows) == sha
+    assert verify.evidence_revision(sha, rows) == sha
+    with pytest.raises(ValueError, match="Ambiguous"):
+        verify.evidence_revision(sha[:7], [*rows, {"commit": "1234567" + "b" * 33}])

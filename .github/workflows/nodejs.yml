@@ -80,8 +80,6 @@ jobs:
           key: assets-ci-v1-${{ hashFiles('assets/manifest.json') }}
       - name: Fetch external CI command fixtures
         if: github.event_name == 'push' && matrix.suite != 'benchmark'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch_assets.py --group ci --cache-dir "${{ runner.temp }}/hp-sim5-assets"
       - uses: actions/checkout@v5
         id: benchmark-checkout

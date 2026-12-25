@@ -29,6 +29,17 @@ def revision(ref):
     return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
 
 
+def evidence_revision(ref, rows):
+    """Match original measurement IDs even when history was rewritten."""
+    if len(ref) >= 7 and all(c in "0123456789abcdef" for c in ref):
+        matches = {r["commit"] for r in rows if r["commit"].startswith(ref)}
+        if len(matches) > 1:
+            raise ValueError(f"Ambiguous measurement revision {ref}, use the full SHA")
+        if matches:
+            return matches.pop()
+    return revision(ref)
+
+
 def run_commands(commands, env, log):
     for command in commands:
         try:
@@ -175,9 +186,10 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "output/verification")
     args = parser.parse_args()
     kinds = SUITES[args.suite]
-    baseline, history = revision(args.base), revision(args.history)
-    candidate = revision(args.archived or "HEAD")
+    history = revision(args.history)
     rows = json.loads(git("show", f"{history}:measurements.json"))
+    baseline = evidence_revision(args.base, rows)
+    candidate = evidence_revision(args.archived, rows) if args.archived else revision("HEAD")
     directory = args.output.resolve() / uuid4().hex
     directory.mkdir(parents=True)
     print(f"Evidence in {directory}", flush=True)

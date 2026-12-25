@@ -16,11 +16,11 @@ For an earlier example of visible cord travel and sheave rotation, see the [Runn
 
 ## Homepage videos
 
-Keep the exported films outside Git. Before building the homepage for deployment,
-place `hp5r.mp4`, `where-the-lines-meet.mp4` and `makers.mp4` in
-`hangprinter-org/images/`. A clean checkout builds without the exports, but
-visitors need the video files at those paths for playback. The unlinked page
-`hangprinter-org/homing/` needs `homing-hp3.mp4`, `homing-hp4.mp4`,
+Edit and commit the web exports in the sibling website repository on `master`.
+The homepage uses `hp5r.mp4`, `where-the-lines-meet.mp4` and `makers.mp4` in
+`../hangprinter-org/images/`. Run the homepage browser tests from hp-sim5
+with the website checked out next to it. The unlinked page
+`../hangprinter-org/homing/` needs `homing-hp3.mp4`, `homing-hp4.mp4`,
 `homing-hp5.mp4`, `homing-guess.mp4` and `homing-tuning.mp4` in the same place.
 
 The strain storage clip `homing-tuning.mp4` is an RRF HP4 run on the unlayered
@@ -74,7 +74,7 @@ The 13 approved films retain their original numbers in `output/makers-cycles/`. 
 
 The original Makers Cycles pass uses the host RRF planner in virtual drum coordinates and a reduced model of the five drives and translating carriage. Read the Rerun recording on the `edit` timeline to match the picture. Read signed shaft speed on that same timeline to preserve process pitch across time compression. The recorded motion and synthesized sound describe the model. The bead relaxes separately against the existing courses. To repeat the checks, see `output/makers-cycles/NOTES.md` and `Motion.md`. To assemble verified takes with a continuous mix, run `bash output/makers-cycles/source/rebuild.sh reel`. It copies the picture streams without another Cycles render.
 
-The [homepage player](https://hangprinter.org/#makers) sits below *Where the lines meet* under **What if?**. After assembling the reel, run `bash output/makers-cycles/source/rebuild.sh web` to make the web video, windmill poster and English captions in `output/makers-cycles/web/`. The web encode uses the original frames and copies the master audio and chapters. Its check compares every frame against the film and verifies the audio stream. Copy `makers.mp4`, `makers.jpg` and `makers.en.vtt` to `hangprinter-org/images/` and run `node --test tests/homepage-video-browser.mjs` before deploying.
+The [homepage player](https://hangprinter.org/#makers) sits below *Where the lines meet* under **What if?**. After assembling the reel, run `bash output/makers-cycles/source/rebuild.sh web` to make the web video, windmill poster and English captions in `output/makers-cycles/web/`. The web encode uses the original frames and copies the master audio and chapters. Its check compares every frame against the film and verifies the audio stream. Copy `makers.mp4`, `makers.jpg` and `makers.en.vtt` to `../hangprinter-org/images/` and run `node --test tests/homepage-video-browser.mjs` before deploying.
 
 ### Where the lines meet
 

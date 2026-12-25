@@ -5,14 +5,14 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { executablePath } from 'puppeteer';
-import { createServer } from 'vite';
+import { preview } from 'vite';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const images = root + 'hangprinter-org/images/';
+const root = fileURLToPath(new URL('../../hangprinter-org/', import.meta.url));
+const images = root + 'images/';
 const file = images + '2_everyday-use.mp4';
-// These films are kept outside Git, see human_docs/film.md.
+// The sibling website repository owns the films, see human_docs/film.md.
 const missing = ['hp5r.mp4', 'where-the-lines-meet.mp4', 'makers.mp4'].filter(name => !existsSync(images + name));
-const skip = missing.length > 0 && `put ${missing.join(', ')} in hangprinter-org/images first, see human_docs/film.md`;
+const skip = missing.length > 0 && `put ${missing.join(', ')} in ../hangprinter-org/images first, see human_docs/film.md`;
 
 test('homepage films take turns playing and the intro resumes after a dropped stream', { skip, timeout: 60_000 }, async t => {
   let stream;
@@ -20,11 +20,11 @@ test('homepage films take turns playing and the intro resumes after a dropped st
   let failDownload = false;
   let failStartup = false;
   const clips = [];
-  const server = await createServer({
-    root, logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
+  const server = await preview({
+    configFile: false, build: { outDir: root }, appType: 'mpa', logLevel: 'error', preview: { host: '127.0.0.1', port: 0 },
     plugins: [{
       name: 'interrupt-video',
-      configureServer(server) {
+      configurePreviewServer(server) {
         server.middlewares.use((request, response, next) => {
           if (!request.url.endsWith('.mp4')) return next();
           if (!request.url.includes('2_everyday-use')) {
@@ -52,7 +52,6 @@ test('homepage films take turns playing and the intro resumes after a dropped st
     }],
   });
   t.after(() => server.close());
-  await server.listen();
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || await executablePath() });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 720 } });
@@ -64,7 +63,7 @@ test('homepage films take turns playing and the intro resumes after a dropped st
     if (new URL(req.url()).hostname !== '127.0.0.1' || req.resourceType() === 'image' || req.url().endsWith('/hp-sim-3d/')) return route.abort();
     return route.continue();
   });
-  const url = `http://127.0.0.1:${server.httpServer.address().port}/hp-sim5/hangprinter-org/`;
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
   const hero = page.locator('#FrontPageMain video');
   const playIntro = page.getByRole('button', { name: 'Play Intro' });
   const playing = () => page.waitForFunction(() => document.querySelector('#FrontPageMain video').currentTime > 0.6);

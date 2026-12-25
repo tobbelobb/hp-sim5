@@ -1,6 +1,6 @@
 # hp-sim5 - Hangprinter Simulator
 
-![A research agent driving the hp-sim5 browser simulator](hangprinter-org/status/simulator-showcase-v2-optimized.gif)
+![A research agent driving the hp-sim5 browser simulator](https://hangprinter.org/status/simulator-showcase-v2-optimized.gif)
 
 hp-sim5 simulates the physics of [Hangprinter](https://hangprinter.org).
 Lines, spools, motors, and firmware are all simulated in great detail.
@@ -8,7 +8,7 @@ Lines, spools, motors, and firmware are all simulated in great detail.
 Simulation makes experimentation fast and cheap.
 Structured experiments enable us to improve Hangprinter.
 
-[![Physics Detectives: a research agent investigating cable robot physics in hp-sim5](hangprinter-org/status/physics-detectives-poster.jpg)](https://youtu.be/EF6ysAlkPC4)
+[![Physics Detectives: a research agent investigating cable robot physics in hp-sim5](https://hangprinter.org/status/physics-detectives-poster.jpg)](https://youtu.be/EF6ysAlkPC4)
 
 *A research agent using hp-sim5 to investigate cable robot physics.
 Click to watch [Physics Detectives on YouTube](https://youtu.be/EF6ysAlkPC4).*
@@ -117,10 +117,12 @@ hp-sim5 has added quite a bit to each of its sub-projects:
    nvm use --lts
    nvm alias default 'lts/*'
    ```
-2. In this repository run:
+2. With Python 3.11 or later installed, run these commands in the repository. The public
+   [print presets](assets/README.md) need a one-time download of about 385 MiB.
    ```bash
-   npm install        # only needed the first time
-   npx vite           # Needed every time to serve the html and js
+   npm ci
+   python3 scripts/fetch_assets.py --group commands
+   npx vite
    ```
 3. Open <http://localhost:5173/hp-sim5/hp-sim-3d/>.
 4. Ready to hack away on the js side!
@@ -200,7 +202,10 @@ scripts/setup_checkout.sh
 ```
 
 It adds what is missing and leaves the rest alone. A worktree links to the main
-checkout's `.venv` and copies its submodules, which takes about half a minute.
+checkout's `.venv` and copies its submodules. Setup downloads the small test
+fixtures. For all presets and production builds, also run
+`.venv/bin/python scripts/fetch_assets.py --group commands`. See the
+[asset and recovery guide](assets/README.md) for archived research and older checkouts.
 
 ### Run quick checks while editing
 

@@ -1,7 +1,9 @@
 # Research catalog
 
 Start with the topic notes for current understanding and use the linked reports
-for measured results, conditions, and limitations.
+for measured results, conditions, and limitations. For archived scripts, logs
+and raw results, [restore the investigation by name](../assets/README.md).
+Historical revision IDs refer to the original checkouts.
 
 - [Physical phenomena and implementation map](../PHYSICS_implementation_map.md)
 - [Open physics research questions](topics/cdpr-physics-gaps.md)

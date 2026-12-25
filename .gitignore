@@ -91,6 +91,7 @@ autocal/tools/experiment_progressive_fitting.py
 !/research/output/**/
 !/research/output/**/*.md
 !/research/output/**/provenance.json
+!/research/output/**/summary-metrics.json
 # Generated catalog and launcher bookkeeping stay local even when .md.
 /research/output/index.md
 /research/output/topics.md
@@ -118,6 +119,3 @@ Coral1_front_medium.jpeg
 public/HP_clay_nice_background_w_logo.png
 public/gcode/clay_chair.gcode
 scripts/hpfilm/
-
-# Local homepage films are deployed separately from the source history.
-/hangprinter-org/images/*.mp4

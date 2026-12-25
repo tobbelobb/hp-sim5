@@ -95,9 +95,6 @@ def _files_present_and_valid(root: Path, files: list[dict]) -> tuple[int, list[s
 def _download_https(url: str, dest: Path, expected_sha256: str, expected_size: int) -> None:
     tmp = dest.with_name(dest.name + ".download")
     headers = {"User-Agent": "hp-sim5-fetch-assets/1.0"}
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token and "github.com" in url:
-        headers["Authorization"] = f"Bearer {token}"
     for attempt in range(5):
         try:
             h = hashlib.sha256()
@@ -133,37 +130,76 @@ def _download_gdrive(store_uri: str, experiment_id: str, rel_path: str, dest: Pa
         raise ValueError(f"Drive archive digest mismatch: {actual} vs {expected_sha256}")
 
 
-def _extract_archive(
-    archive_path: Path,
-    root: Path,
-    wanted_paths: set[str] | None,
-    filter_substr: str | None = None,
-) -> int:
-    extracted = 0
-    resolved_root = root.resolve()
-    needle = filter_substr.lower() if filter_substr else None
-    with tarfile.open(archive_path, "r:*") as tf:
-        for member in tf.getmembers():
-            if not member.isfile():
+def _archive_members(tf, root, wanted_paths, filter_substr, expected_count):
+    root = root.resolve()
+    members = {}
+    for member in tf:
+        if member.isdir():
+            continue
+        path = Path(member.name)
+        if path.is_absolute() or ".." in path.parts or path.as_posix() in members:
+            raise ValueError(f"Unsafe or duplicate archive path: {member.name}")
+        if not member.isfile() and not member.issym():
+            raise ValueError(f"Unexpected archive entry: {member.name}")
+        members[path.as_posix()] = member
+    if expected_count is not None and len(members) != expected_count:
+        raise ValueError(f"Expected {expected_count} files, found {len(members)}")
+    selected = {name for name in members if not filter_substr or filter_substr.lower() in name.lower()}
+    if wanted_paths is not None:
+        selected &= wanted_paths
+    # The research archive has a script alias. Only allow a link to a sibling
+    # regular file in this same archive, and restore it even for a filtered run.
+    for name in list(selected):
+        member = members[name]
+        if member.issym():
+            link = member.linkname
+            sibling = (Path(name).parent / link).as_posix()
+            if Path(link).name != link or sibling not in members or not members[sibling].isfile():
+                raise ValueError(f"Unsafe archive link: {name}")
+            selected.add(sibling)
+    for name, member in members.items():
+        if name in selected:
+            target = root / name
+            if target.parent.resolve() != target.parent:
+                raise ValueError(f"Refusing to follow symlink in {target}")
+            yield member, target
+
+
+def _process_archive(archive_path, root, wanted_paths, filter_substr, expected_count, *, force=False, check=False):
+    """Compare or restore files from a digest-verified archive, preserving local work."""
+    count = 0
+    with tarfile.open(archive_path, "r:gz") as tf:
+        for member, target in _archive_members(tf, root, wanted_paths, filter_substr, expected_count):
+            count += 1
+            if member.issym():
+                matches = target.is_symlink() and os.readlink(target) == member.linkname
+            else:
+                matches = target.is_file() and not target.is_symlink() and target.stat().st_size == member.size
+                if matches and not force:
+                    with tf.extractfile(member) as src:
+                        matches = hashlib.file_digest(src, "sha256").hexdigest() == sha256_file(target)
+            if matches and not force:
+                if member.isfile() and member.mode & 0o111 and not target.stat().st_mode & 0o111:
+                    if check:
+                        raise ValueError(f"Missing executable permission: {target}")
+                    # Older restores copied script bytes without the executable bit.
+                    target.chmod(target.stat().st_mode | 0o100)
                 continue
-            rel = Path(member.name).as_posix().lstrip("./")
-            if wanted_paths is not None and rel not in wanted_paths:
-                continue
-            if needle is not None and needle not in rel.lower():
-                continue
-            target = (resolved_root / rel).resolve()
-            if not target.is_relative_to(resolved_root):
-                raise ValueError(f"Unsafe archive path: {member.name}")
+            if check:
+                raise ValueError(f"Missing or different: {target}")
+            if not force and (target.exists() or target.is_symlink()):
+                raise FileExistsError(f"Local changes in {target}. Back them up before using --force.")
             target.parent.mkdir(parents=True, exist_ok=True)
-            src = tf.extractfile(member)
-            if src is None:
-                continue
-            tmp = target.with_name(f".{target.name}.tmp")
-            with src, tmp.open("wb") as out:
-                shutil.copyfileobj(src, out, length=1024 * 1024)
-            os.replace(tmp, target)
-            extracted += 1
-    return extracted
+            with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+                staged = Path(tmp) / "asset"
+                if member.issym():
+                    staged.symlink_to(member.linkname)
+                else:
+                    with tf.extractfile(member) as src, staged.open("wb") as out:
+                        shutil.copyfileobj(src, out, length=1024 * 1024)
+                    staged.chmod(0o755 if member.mode & 0o111 else 0o644)
+                os.replace(staged, target)
+    return count
 
 
 def fetch_group(
@@ -185,7 +221,7 @@ def fetch_group(
         valid, missing = _files_present_and_valid(root, files)
         if not missing:
             print(f"[{name}] already verified ({valid} files)", flush=True)
-            return 0
+            return valid
         print(f"[{name}] {len(missing)}/{len(files)} files missing or outdated", flush=True)
 
     archive_name = entry["archive_name"]
@@ -210,7 +246,7 @@ def fetch_group(
             raise ValueError(f"Unsupported asset source type: {source['type']!r}")
 
         wanted = {item["path"] for item in files} if has_file_list else None
-        count = _extract_archive(archive_path, root, wanted, filter_substr=None if has_file_list else filter_substr)
+        count = _process_archive(archive_path, root, wanted, filter_substr, entry.get("file_count"), force=force)
 
     if files:
         valid, missing = _files_present_and_valid(root, files)
@@ -229,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Asset group to fetch (repeatable; default: ci). Aliases: commands, all-public, all.")
     parser.add_argument("--filter", help="Extract only files whose path contains this substring")
     parser.add_argument("--cache-dir", type=Path, help="Optional directory to cache downloaded archives")
-    parser.add_argument("--force", action="store_true", help="Re-extract even if local files already verify")
+    parser.add_argument("--force", action="store_true", help="Replace local files, including modified ones")
     parser.add_argument("--check", action="store_true", help="Verify local files against manifest without downloading")
     parser.add_argument("--list", action="store_true", help="List available asset groups and local presence")
     args = parser.parse_args(argv)
@@ -252,22 +288,37 @@ def main(argv: list[str] | None = None) -> int:
 
     selected = expand_groups(args.group, groups_map)
 
-    if args.check:
-        failed = 0
-        for name in selected:
-            files = _entry_files(groups_map[name], args.filter)
-            valid, missing = _files_present_and_valid(ROOT, files)
-            print(f"[{name}] {valid}/{len(files)} verified")
-            if missing:
-                failed += len(missing)
-                for path in missing[:10]:
-                    print(f"  missing/mismatch: {path}")
-        return 1 if failed else 0
-
+    total = 0
     for name in selected:
-        fetch_group(name, groups_map[name], root=ROOT, filter_substr=args.filter, cache_dir=args.cache_dir, force=args.force)
+        entry = groups_map[name]
+        if not args.check:
+            total += fetch_group(name, entry, root=ROOT, filter_substr=args.filter,
+                                 cache_dir=args.cache_dir, force=args.force)
+        elif entry.get("files"):
+            files = _entry_files(entry, args.filter)
+            valid, missing = _files_present_and_valid(ROOT, files)
+            if missing:
+                raise ValueError(f"[{name}] {len(missing)} missing or different, including {missing[0]}")
+            if valid:
+                print(f"[{name}] {valid} verified")
+            total += valid
+        else:
+            if not args.cache_dir:
+                raise ValueError(f"[{name}] offline verification requires --cache-dir with {entry['archive_name']}")
+            archive = args.cache_dir / entry["archive_name"]
+            if archive.stat().st_size != entry["size"] or sha256_file(archive) != entry["sha256"]:
+                raise ValueError(f"Invalid cached archive: {archive}")
+            count = _process_archive(archive, ROOT, None, args.filter, entry["file_count"], check=True)
+            if count:
+                print(f"[{name}] {count} verified")
+            total += count
+    if not total:
+        raise ValueError(f"No files matched the requested groups and filter {args.filter!r}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, tarfile.TarError) as error:
+        sys.exit(f"Asset restore: {error}")

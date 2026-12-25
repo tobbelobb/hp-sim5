@@ -56,7 +56,12 @@ WORK = ROOT / "output" / "physics-backfill"
 HISTORY = WORK / "measurements.json"
 BRANCH = "physics-benchmark-history"
 # Harness files copied into each worktree in addition to the hashed protocol inputs.
-ISO_EXTRA = ("tests/fixtures/reference_data/circpath",)
+# The rewritten historical trees no longer contain the PlaneA recordings.
+ISO_EXTRA = (
+    "tests/fixtures/reference_data/circpath",
+    "public/RRF_CAN_commands/copacabana_planeA_encoders.can",
+    "public/RRF_CAN_commands/copacabana_planeA_targets.can",
+)
 # These modules define the harness's machine list and truth. Keep the fit itself
 # on the historical revision, even if it predates the benchmark catalogue.
 ROBUSTNESS_EXTRA = ("autocal/tools/benchmark_history.py",)

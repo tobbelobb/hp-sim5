@@ -2,11 +2,13 @@
 
 import argparse
 from collections import defaultdict
+import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 from urllib.parse import unquote, urlsplit
 import warnings
 
@@ -70,7 +72,7 @@ def has_evidence(document, markdown, files):
         target = target.resolve()
         if target in files and target.suffix.lower() not in {'.md', '.py', '.js', '.sh'}:
             return True
-        if target.name in {'evidence', 'runs', 'artifacts'} and target.is_dir():
+        if target.name in {'evidence', 'runs', 'artifacts'}:
             if any(path.is_relative_to(target) for path in files):
                 return True
     return False
@@ -177,6 +179,7 @@ def main(argv=None):
         '--investigation', type=Path, metavar='DIRECTORY',
         help='require a report and complete metadata for this directory; still check corpus-wide structural errors',
     )
+    parser.add_argument('--archive', type=Path, help='also check evidence links against the pinned research-raw archive')
     args = parser.parse_args(argv)
     investigation = args.investigation
     if investigation is not None:
@@ -184,7 +187,15 @@ def main(argv=None):
         if not investigation.is_relative_to(ROOT / 'research/output') or not investigation.is_dir():
             parser.error('--investigation must be an existing directory under research/output')
 
-    errors, gaps = audit_corpus(ROOT, corpus_files(), investigation)
+    files = corpus_files()
+    if args.archive:
+        entry = json.loads((ROOT / 'assets/manifest.json').read_text())['groups']['research-raw']
+        with args.archive.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != entry['sha256']:
+                parser.error('archive does not match the research-raw digest')
+        with tarfile.open(args.archive) as archive:
+            files.update(ROOT / m.name for m in archive if m.isfile() or m.issym())
+    errors, gaps = audit_corpus(ROOT, files, investigation)
     for label, findings in (('ERROR', errors), ('GAP', gaps)):
         for finding in findings:
             print(f'{label} {finding}')

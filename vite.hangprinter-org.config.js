@@ -3,13 +3,15 @@
 // for deployment into the standalone ../hangprinter-org static website repo.
 import { defineConfig } from 'vite';
 import { dirname, resolve, join } from 'path';
-import { existsSync, promises as fs } from 'fs';
+import { promises as fs } from 'fs';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import fg from 'fast-glob';
+import { catalogAssets } from './scripts/catalog_assets.mjs';
 
 export default defineConfig(({ command }) => {
+  const publicFiles = catalogAssets(__dirname, command);
   const copySimulatorExtrasPlugin = () => ({
     name: 'copy-hangprinter-org-simulator-extras',
     apply: 'build',
@@ -19,17 +21,7 @@ export default defineConfig(({ command }) => {
       // hp-sim-3d fetches the Wasm solver plus the public/ files the machine catalogue
       // names (scenes, preset command streams). Copying all of public/ would push the
       // site past GitLab Pages' 1 GB limit.
-      const catalogText = await fs.readFile(resolve(__dirname, 'machines/catalog.json'), 'utf8');
-      const publicFiles = new Set(catalogText.match(/public\/[^"]+/g));
-      publicFiles.add('public/wasm/cable_solver.wasm');
-      const missing = [...publicFiles].filter((file) => !existsSync(resolve(__dirname, file)));
-      if (missing.length > 0) {
-        throw new Error(
-          `Missing ${missing.length} catalog asset(s) (e.g. ${missing[0]}). `
-          + 'Run `.venv/bin/python scripts/fetch_assets.py --group commands` before building.',
-        );
-      }
-      await Promise.all([...publicFiles].map(async (file) => {
+      await Promise.all(publicFiles.map(async (file) => {
         const source = resolve(__dirname, file);
         const target = join(distRoot, file.slice('public/'.length));
         if (file.endsWith('.can')) {

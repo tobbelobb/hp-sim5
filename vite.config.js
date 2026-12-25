@@ -4,6 +4,7 @@ import { resolve, join } from 'path';
 import { promises as fs } from 'fs';
 import { rrdPreviewPlugin } from './scripts/rrd_preview_middleware.mjs';
 import fg from 'fast-glob';
+import { catalogAssets } from './scripts/catalog_assets.mjs';
 
 
 const rootRedirectPlugin = () => {
@@ -29,11 +30,14 @@ const rootRedirectPlugin = () => {
   };
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command }) => {
+  catalogAssets(__dirname, command);
   const pages = await fg('**/*.html', {
     ignore: [
       'node_modules/**',
       'output/**',
+      'hangprinter-org/**',
+      'research/output/**',
       'ai_docs/externally_captured_reference_data/**',
       'attic/**',
       'dist/**',
@@ -55,10 +59,7 @@ export default defineConfig(async () => {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Embedder-Policy': COEP,
   };
-  const skipIsolation = [/^\/hp-sim5\/hangprinter-org\//];
-  const applyHeaders = (req, res) => {
-    const path = req.url || '';
-    if (skipIsolation.some((re) => re.test(path))) return;
+  const applyHeaders = (res) => {
     for (const [k, v] of Object.entries(commonHeaders)) res.setHeader(k, v);
   };
 
@@ -66,13 +67,13 @@ export default defineConfig(async () => {
     name: 'coi-headers',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        applyHeaders(req, res);
+        applyHeaders(res);
         next();
       });
     },
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
-        applyHeaders(req, res);
+        applyHeaders(res);
         next();
       });
     },
