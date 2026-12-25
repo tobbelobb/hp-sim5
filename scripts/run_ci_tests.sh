@@ -38,7 +38,7 @@ if [[ "${1:-all}" != services ]]; then
   for file in "$ROOT"/tests/benchmark/*.test.mjs; do
     case "${file##*/}" in
       hp4_logo_stability.test.mjs|hp4_stability.test.mjs|hp4_pretension.test.mjs) ;; # npm run test:physics
-      copacabana_circpath.test.mjs|hp5_print.test.mjs) ;; # Slow integration lane in nodejs.yml
+      copacabana_circpath.test.mjs|copacabana_calibrated.test.mjs|hp5_print.test.mjs) ;; # Slow integration lane in nodejs.yml
       *) benchmark_tests+=("$file") ;;
     esac
   done

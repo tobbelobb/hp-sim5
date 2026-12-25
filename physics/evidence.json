@@ -181,6 +181,12 @@
       "scope": "Native controlled load matches at 2 and 15 N, zero bearing loss control, low grip and interior held-state checkpoint. Archived HP5r seed-1 clean and worn per-contact reversals and fixed-EA diagnostic point refits."
     },
     {
+      "id": "calibrated-holdout",
+      "kind": "hardware comparison",
+      "path": "scripts/reference_data/calibrate_4614_copacabana.mjs",
+      "scope": "Fits 7 machine-instance geometric and encoder nuisance parameters (frame scale, home offset, encoder scale) on one COPacabana PlaneA run (20_Std_Load13900) directly against the WASM solver while keeping all scene physics untouched, then scores blind on the 7 other PlaneA runs (35 poses) and all 8 100 Hz CircPath trajectories."
+    },
+    {
       "id": "circpath",
       "kind": "hardware comparison",
       "path": "tests/fixtures/reference_data/circpath/README.md",
@@ -498,12 +504,140 @@
       ]
     },
     {
+      "id": "iso9283-calibrated-holdout",
+      "name": "Calibrated held-out COPacabana error",
+      "baseline": "Held-out PlaneA 2.3 mm RMS; held-out CircPath 6.5 mm mean RMS",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "Headline simulator accuracy against DaRUS-4614. Fits 7 machine-instance geometric and encoder nuisance parameters (anchor frame scale, home offset, encoder scale) plus training-only proximal routing losses on 20_Std_Load13900 PlaneA directly against the WASM solver, leaving all simulator physics untouched. Then freezes those 7 kinematic parameters and scores blind on the 7 unseen PlaneA runs (35 poses) and all 8 unseen 100 Hz CircPath trajectories.",
+      "evidence": [
+        "calibrated-holdout",
+        "circpath",
+        "sag"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "S3",
+        "S4",
+        "S5",
+        "E1",
+        "E2"
+      ],
+      "menu": "Calibrated held-out (headline)",
+      "views": [
+        {
+          "id": "iso9283-calibrated-holdout",
+          "title": "Calibrated held-out error: simulator vs real robot",
+          "menu": "Calibrated held-out (headline)",
+          "note": "Fit frame scale, home offset and encoder scale on one PlaneA run, then score the simulator blind on 7 unseen PlaneA runs and 8 unseen circle paths. Removes the robot's ~16-28 mm geometry mismatch so physics changes stand out.",
+          "series": {
+            "Held-out PlaneA (7 runs)": "Held-out PlaneA (7 runs)",
+            "Held-out CircPath (8 runs)": "Held-out circle paths (8 runs)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "iso9283-calibrated-circpath",
+      "name": "Calibrated CircPath error per case",
+      "baseline": "5.8–7.8 mm RMS (6.5 mm mean)",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "Reflector RMS against FARO for each held-out 100 Hz circular path using the 7 kinematic nuisance parameters fitted on 20_Std_Load13900 PlaneA. CI enforces 12 mm per case and 10 mm / baseline + 0.5 mm mean.",
+      "evidence": [
+        "calibrated-holdout",
+        "circpath"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "S3",
+        "S4",
+        "S5",
+        "E1",
+        "E2"
+      ],
+      "menu": "Calibrated circle paths, per payload",
+      "views": [
+        {
+          "id": "iso9283-calibrated-circpath",
+          "title": "Calibrated circle paths: error per payload",
+          "note": "Each line averages four unseen circle runs with that payload, scored using the calibration fitted on 13.9 kg standard PlaneA. Shows how well the simulator transfers across preload and payload.",
+          "means": {
+            "13.9 kg payload": [
+              "20_Std_Load13900",
+              "40_Apc_Load13900_V25",
+              "41_Apc_Load13900_V50",
+              "42_Apc_Load13900_V75"
+            ],
+            "29.1 kg payload": [
+              "10_Std_Load29100",
+              "30_Apc_Load29100_V25",
+              "31_Apc_Load29100_V50",
+              "32_Apc_Load29100_V75"
+            ]
+          },
+          "details_label": "Show each run"
+        }
+      ]
+    },
+    {
+      "id": "iso9283-calibrated-planea",
+      "name": "Calibrated PlaneA error per case",
+      "baseline": "1.6–3.2 mm RMS (2.3 mm overall)",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "Reflector RMS against FARO across P1–P5 for each of the 7 held-out PlaneA runs using the 7 kinematic nuisance parameters fitted on 20_Std_Load13900 PlaneA. CI enforces 5 mm per case and 4 mm / baseline + 0.5 mm overall.",
+      "evidence": [
+        "calibrated-holdout",
+        "sag"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "S3",
+        "S4",
+        "S5",
+        "E1",
+        "E2"
+      ],
+      "menu": "Calibrated PlaneA, per payload",
+      "views": [
+        {
+          "id": "iso9283-calibrated-planea",
+          "title": "Calibrated PlaneA runs: error per payload",
+          "note": "Average reflector error over the unseen PlaneA runs for each payload, using the calibration fitted on 13.9 kg standard PlaneA (excluded from the score).",
+          "means": {
+            "13.9 kg payload (3 held-out)": [
+              "40_Apc_Load13900_V25",
+              "41_Apc_Load13900_V50",
+              "42_Apc_Load13900_V75"
+            ],
+            "29.1 kg payload (4 held-out)": [
+              "10_Std_Load29100",
+              "30_Apc_Load29100_V25",
+              "31_Apc_Load29100_V50",
+              "32_Apc_Load29100_V75"
+            ]
+          },
+          "details_label": "Show each run"
+        }
+      ]
+    },
+    {
       "id": "iso9283-trajectory",
-      "name": "Whole-run reflector error",
+      "name": "Whole-run reflector error (uncalibrated)",
       "baseline": "CircPath 27.7 mm mean RMS; PlaneA 16.0 mm encoder-driven",
       "unit": "mm",
       "direction": "Lower is closer",
-      "scope": "RMS distance between simulated and FARO reflector positions over a whole run. The rigid controller pose lines show what the robot's own nominal reconstruction explains without any plant physics; the simulator should stay below them.",
+      "scope": "Uncalibrated RMS distance between simulated and FARO reflector positions over a whole run using the untouched published XML geometry. The rigid controller pose lines show what the robot's own nominal reconstruction explains without any plant physics; the simulator should stay below them.",
       "evidence": [
         "circpath",
         "planea-replay"
@@ -516,21 +650,21 @@
         "E1",
         "E2"
       ],
-      "menu": "Whole-run position error",
+      "menu": "Uncalibrated whole-run error",
       "views": [
         {
           "id": "iso9283-trajectory",
-          "title": "Circle paths: simulator vs real robot",
-          "menu": "Circle paths: whole-run error",
-          "note": "How far the simulated tool is from the real one over a whole circle run, averaged over all 8 runs. The grey line is a guess from the robot's own geometry with no physics. The simulator should beat it.",
+          "title": "Uncalibrated circle paths: simulator vs real robot",
+          "menu": "Uncalibrated circle paths: whole-run error",
+          "note": "How far the uncalibrated simulator is from the real tool over a whole circle run, averaged over all 8 runs. Dominated by the real robot's ~16-28 mm geometry mismatch. The grey line is the no-physics guess to beat.",
           "series": {"CircPath simulator, mean of 8 cases": "Simulator"},
           "references": {"CircPath rigid controller pose, mean of 8 cases": "Rigid controller pose (no physics)"}
         },
         {
           "id": "iso9283-planea-trajectory",
-          "title": "PlaneA run: simulator vs real robot",
-          "menu": "PlaneA: whole-run error",
-          "note": "The same comparison for the PlaneA run. One line replays the real motor readings, the other the firmware's commands. The grey line is the no-physics guess to beat.",
+          "title": "Uncalibrated PlaneA run: simulator vs real robot",
+          "menu": "Uncalibrated PlaneA: whole-run error",
+          "note": "The same uncalibrated comparison for the PlaneA run. One line replays the real motor readings, the other the firmware's commands. The grey line is the no-physics guess to beat.",
           "series": {"PlaneA encoder-driven replay": "Encoder-driven replay", "PlaneA firmware-commanded replay": "Firmware-commanded replay"},
           "references": {"PlaneA rigid controller pose": "Rigid controller pose (no physics)"}
         }
@@ -538,11 +672,11 @@
     },
     {
       "id": "iso9283-circpath",
-      "name": "CircPath path error per case",
+      "name": "CircPath path error per case (uncalibrated)",
       "baseline": "24.0–32.0 mm RMS",
       "unit": "mm",
       "direction": "Lower is closer",
-      "scope": "Reflector RMS against FARO for each encoder-driven circular path. Case names give experiment, preload mode and payload (13.9 or 29.1 kg). The CI limit is 35 mm RMS and the recorded WASM baseline plus 0.5 mm.",
+      "scope": "Uncalibrated reflector RMS against FARO for each encoder-driven circular path using published XML geometry. Case names give experiment, preload mode and payload (13.9 or 29.1 kg). The CI limit is 35 mm RMS and the recorded WASM baseline plus 0.5 mm.",
       "evidence": [
         "circpath"
       ],
@@ -554,12 +688,12 @@
         "E1",
         "E2"
       ],
-      "menu": "Circle paths, per payload",
+      "menu": "Uncalibrated circle paths, per payload",
       "views": [
         {
           "id": "iso9283-circpath",
-          "title": "Circle paths: error per payload",
-          "note": "Each line averages four real runs with that payload. The runs differ only in the real robot's cable-preload setting. Each run is simulated on its own and compared with its own laser-tracker recording. CI fails any run above 35 mm.",
+          "title": "Uncalibrated circle paths: error per payload",
+          "note": "Each line averages four real runs with that payload using the untouched published XML geometry. CI fails any run above 35 mm.",
           "means": {
             "13.9 kg payload": ["20_Std_Load13900", "40_Apc_Load13900_V25", "41_Apc_Load13900_V50", "42_Apc_Load13900_V75"],
             "29.1 kg payload": ["10_Std_Load29100", "30_Apc_Load29100_V25", "31_Apc_Load29100_V50", "32_Apc_Load29100_V75"]
@@ -570,11 +704,11 @@
     },
     {
       "id": "iso9283-planea-pose",
-      "name": "PlaneA settled pose error, ISO 9283 P1–P5",
+      "name": "PlaneA settled pose error, ISO 9283 P1–P5 (uncalibrated)",
       "baseline": "1.7 mm at P1, 16–20 mm at P2–P5",
       "unit": "mm",
       "direction": "Lower is closer",
-      "scope": "Reflector RMS against FARO while the encoder-driven replay holds each ISO 9283 pose. The simulator settles within about 1 mm of the controller target while the real robot sat 16–20 mm away at P2–P5: an unmodelled static pose error.",
+      "scope": "Uncalibrated reflector RMS against FARO while the encoder-driven replay holds each ISO 9283 pose. The simulator settles within about 1 mm of the controller target while the real robot sat 16–20 mm away at P2–P5: an unmodelled static geometry mismatch.",
       "evidence": [
         "planea-replay"
       ],
@@ -586,9 +720,9 @@
         "E1",
         "E2"
       ],
-      "menu": "ISO 9283 test poses P1–P5",
-      "title": "Standing still at the ISO 9283 test poses",
-      "note": "How far the simulated tool is from the real one while the robot holds each test pose. The real robot sat 16–20 mm off target at P2–P5. The simulator doesn't reproduce that yet."
+      "menu": "Uncalibrated ISO 9283 test poses P1–P5",
+      "title": "Uncalibrated: standing still at the ISO 9283 test poses",
+      "note": "How far the uncalibrated simulated tool is from the real one while holding each test pose. The real robot sat 16–20 mm off target at P2–P5 due to frame geometry mismatch."
     },
     {
       "id": "robustness-clean",

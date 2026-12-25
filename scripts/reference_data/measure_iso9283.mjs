@@ -2,10 +2,11 @@
 //
 //   node scripts/reference_data/measure_iso9283.mjs RESULT.json [--wasm-source rebuilt|committed]
 //
-// CircPath: eight encoder-driven circular paths, reflector RMS against FARO (path accuracy).
-// PlaneA: one 13.9 kg STD cycle through ISO poses P1-P5, replayed from measured encoders and
-// from firmware commands; whole-trajectory RMS and the RMS during each settled pose.
-// The tests in tests/benchmark/copacabana_circpath.test.mjs and
+// Calibrated holdout: fit frame scale, home offset and encoder scale on one PlaneA run
+// (20_Std_Load13900) against the WASM solver, then score blind on the 7 other PlaneA runs
+// and all 8 CircPath runs. Uncalibrated CircPath and PlaneA replays remain recorded too.
+// The tests in tests/benchmark/copacabana_calibrated.test.mjs,
+// tests/benchmark/copacabana_circpath.test.mjs and
 // tests/js/hp-sim-3d/copacabanaPlaneAReplay.test.js enforce the same limits. This script
 // only records the values for the Physics Completion history; it exits non-zero on a crash.
 import fs from 'node:fs';
@@ -17,13 +18,22 @@ if (!output) throw Error('usage: measure_iso9283.mjs RESULT.json [--wasm-source 
 const wasmSource = rest[rest.indexOf('--wasm-source') + 1] ?? 'unspecified';
 const wasm = fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url));
 const result = { wasm_source: rest.includes('--wasm-source') ? wasmSource : 'unspecified',
-  wasm_sha256: createHash('sha256').update(wasm).digest('hex'), circpath: {}, planeA: {} };
+  wasm_sha256: createHash('sha256').update(wasm).digest('hex'), calibrated: {}, circpath: {}, planeA: {} };
 const save = () => fs.writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
 const reason = error => String(error?.message ?? error).split('\n')[0].slice(0, 300);
-// The two replays use different simulator APIs. Older revisions can support
-// one replay even if importing the other one fails.
+// The replays use different simulator APIs. Older revisions can support
+// one replay even if importing another one fails.
+const calibrated = await import('./calibrate_4614_copacabana.mjs').catch(error => ({ error }));
 const circPath = await import('./replay_4614_circpath.mjs').catch(error => ({ error }));
 const planeA = await import('./validate_4614_replay.mjs').catch(error => ({ error }));
+
+try {
+  if (calibrated.error) throw calibrated.error;
+  result.calibrated = calibrated.runCalibratedHoldout();
+} catch (error) {
+  result.calibrated = { error: reason(error) };
+}
+save();
 
 for (const spec of cases) {
   try {

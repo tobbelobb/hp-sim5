@@ -686,11 +686,27 @@ class ProgressMeasurementTests(unittest.TestCase):
         return accepted, [r for r in json.loads(history.read_text()) if r["attempt"] == attempt]
 
     def test_iso9283_rows_cover_every_case_and_pose_even_after_a_crash(self):
+        from collect_physics_measurements import CALIBRATED_PLANEA_HELD_OUT_CASES
+
         cases = [c["id"] for c in json.loads(
             (ROOT / "tests/fixtures/reference_data/circpath/cases.json").read_text())["cases"]]
         run = {"reflector_rms_mm": 16.0, "nominal_rms_mm": 27.0, "accepted": True,
                "settled": {p: 1.0 + i for i, p in enumerate(("P1", "P2", "P3", "P4", "P5"))}}
+        calibrated = {
+            "train_case": "20_Std_Load13900",
+            "params": {"anchor_scale": [0.96, 1.0, 0.96], "home_offset_m": [0.0, 0.0, -0.14], "encoder_scale": 0.984},
+            "train": {"reflector_rms_mm": 2.63},
+            "planeA_held_out": {
+                "rms_mm": 2.32, "accepted": True,
+                "cases": {c: {"reflector_rms_mm": 2.3, "accepted": True} for c in CALIBRATED_PLANEA_HELD_OUT_CASES},
+            },
+            "circpath_held_out": {
+                "mean_rms_mm": 6.46, "accepted": True,
+                "cases": {c: {"reflector_rms_mm": 6.5, "accepted": True} for c in cases},
+            },
+        }
         payload = {"wasm_source": "rebuilt", "wasm_sha256": "0" * 64,
+                   "calibrated": calibrated,
                    "circpath": {c: {"reflector_rms_mm": 25.0, "controller_pose_rms_mm": 30.0, "accepted": True}
                                 for c in cases},
                    "planeA": {"planeAEncoders": run, "planeATargets": dict(run, reflector_rms_mm=25.5)}}
@@ -699,6 +715,11 @@ class ProgressMeasurementTests(unittest.TestCase):
         by_metric = {}
         for row in rows:
             by_metric.setdefault(row["metric"], []).append(row)
+        holdout = {r["series"]: r["value"] for r in by_metric["iso9283-calibrated-holdout"]}
+        self.assertEqual(holdout, {"Held-out PlaneA (7 runs)": 2.32, "Held-out CircPath (8 runs)": 6.46})
+        self.assertEqual([r["series"] for r in by_metric["iso9283-calibrated-planea"]],
+                         list(CALIBRATED_PLANEA_HELD_OUT_CASES))
+        self.assertEqual([r["series"] for r in by_metric["iso9283-calibrated-circpath"]], cases)
         self.assertEqual([r["series"] for r in by_metric["iso9283-circpath"]], cases)
         self.assertEqual([r["series"] for r in by_metric["iso9283-planea-pose"]], ["P1", "P2", "P3", "P4", "P5"])
         trajectory = {r["series"]: r["value"] for r in by_metric["iso9283-trajectory"]}
@@ -707,8 +728,22 @@ class ProgressMeasurementTests(unittest.TestCase):
         self.assertTrue(all(r["context"]["artifact_sha256"] == "0" * 64 for r in by_metric["iso9283-circpath"]))
         crashed, rows = self.collect("iso9283", None, attempt="crash")
         self.assertFalse(crashed)
-        self.assertEqual(len(rows), len(cases) + 2 + 3 + 5)
+        expected_count = 2 + len(CALIBRATED_PLANEA_HELD_OUT_CASES) + len(cases) + len(cases) + 2 + 3 + 5
+        self.assertEqual(len(rows), expected_count)
         self.assertTrue(all(r["status"] == "error" and r["value"] is None and r["detail"] for r in rows))
+
+    def test_calibrated_holdout_is_the_iso9283_headline(self):
+        from generate_physics_dashboard import REPO, render
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        charts = measurement_charts(data, "iso9283", lambda c: None)
+        self.assertEqual(charts[0]["id"], "iso9283-calibrated-holdout")
+        self.assertEqual(charts[1]["id"], "iso9283-calibrated-circpath")
+        self.assertEqual(charts[2]["id"], "iso9283-calibrated-planea")
+        html = render(data, REPO, "../")
+        menu = json.loads(html.split('<script type="application/json" id="plot-menu">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual(menu[0]["id"], "iso9283")
+        self.assertEqual(menu[0]["plots"][0]["id"], "iso9283-calibrated-holdout")
 
     def test_robustness_rows_follow_thresholds(self):
         from autocal.tools.robustness_cases import ROBUSTNESS_MACHINES, VARIANTS
