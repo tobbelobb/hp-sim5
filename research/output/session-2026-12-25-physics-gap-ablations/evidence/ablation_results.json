@@ -1,0 +1,349 @@
+{
+  "print_baselines": {
+    "open_loop": {
+      "tracking_rms_mm": 0.03890141055673281,
+      "shape_rms_mm": 0.01818244990787682,
+      "contour_max_mm": 0.043863617722413734,
+      "missed_steps": 0,
+      "max_tilt_deg": 0.004039469038469538,
+      "rms_tilt_deg": 0.002997019833829064,
+      "rot_tip_rms_mm": 0.013076965960119532,
+      "rot_tip_max_mm": 0.01762550868476539,
+      "slack_step_fraction": 0,
+      "slack_strand_fraction": 0
+    },
+    "closed_loop_perfect": {
+      "tracking_rms_mm": 0.02922809435085596,
+      "shape_rms_mm": 0.016286711058120407,
+      "contour_max_mm": 0.036170473137234774
+    }
+  },
+  "print": {
+    "A8_rotation_and_slack": {
+      "gap": "A8",
+      "description": "Carriage rotation contribution to tip error and slack strand incidence on current HP4 Logo",
+      "tip_rms_mm": 0.013076965960119532,
+      "tip_max_mm": 0.01762550868476539,
+      "max_tilt_deg": 0.004039469038469538,
+      "slack_step_fraction": 0,
+      "slack_strand_fraction": 0
+    },
+    "noise_substeps_open_loop": {
+      "gap": "NOISE",
+      "description": "Numerical solver noise floor: 1 vs 4 physics substeps (open-loop HP4 Logo)",
+      "tip_rms_mm": 0.1996837800213632,
+      "tip_max_mm": 0.24208472107914406,
+      "body_rms_mm": 0.1997428861577173,
+      "body_max_mm": 0.2415951178062036,
+      "tracking_rms_mm": 0.1891703919797693,
+      "delta_tracking_rms_mm": 0.15026898142303646,
+      "missed_steps": 0,
+      "wall_s": 5.554065647
+    },
+    "noise_substeps_closed_loop": {
+      "gap": "NOISE",
+      "description": "Numerical solver noise floor: 1 vs 4 physics substeps (closed-loop perfect HP4 Logo)",
+      "tip_rms_mm": 0.18800450433994828,
+      "tip_max_mm": 0.2208687100510109,
+      "body_rms_mm": 0.1868756891246507,
+      "body_max_mm": 0.2198855892727432,
+      "tracking_rms_mm": 0.1963349429051638,
+      "delta_tracking_rms_mm": 0.16710684855430782,
+      "missed_steps": 0,
+      "wall_s": 5.119451014999998
+    },
+    "A24_raised_nozzle_contact_off": {
+      "gap": "A24",
+      "description": "Raised carriage (+150 mm) and longer nozzle vs lowered control, contact off",
+      "tip_rms_mm": 0.007846179574973564,
+      "tip_max_mm": 0.01057530518569092,
+      "body_rms_mm": 150.00000000001,
+      "body_max_mm": 150.00000000001066,
+      "tracking_rms_mm": 0.036023311754058665,
+      "delta_tracking_rms_mm": -0.002878098802674145,
+      "missed_steps": 0,
+      "wall_s": 2.2756183090000013
+    },
+    "A23_bed_bead_contact": {
+      "gap": "A23",
+      "description": "Bed and deposited-bead contact (E4) on vs off on HP4 Logo",
+      "tip_rms_mm": 0.00850590502555453,
+      "tip_max_mm": 0.16423241649476703,
+      "body_rms_mm": 0.006152521577659769,
+      "body_max_mm": 0.12022515212975635,
+      "tracking_rms_mm": 0.042203050116086355,
+      "delta_tracking_rms_mm": 0.0033016395593535447,
+      "missed_steps": 0,
+      "wall_s": 2.6589680309999966
+    },
+    "A10_windage_zero": {
+      "gap": "A10",
+      "description": "Motor windage (M5) set to 0 vs catalog default on open-loop HP4 Logo",
+      "tip_rms_mm": 0.0010200475175935505,
+      "tip_max_mm": 0.001871640421243293,
+      "body_rms_mm": 0.0010204474288787464,
+      "body_max_mm": 0.0018797407251545189,
+      "tracking_rms_mm": 0.03824674240681727,
+      "delta_tracking_rms_mm": -0.0006546681499155424,
+      "missed_steps": 0,
+      "wall_s": 2.391364283000003
+    },
+    "A10_pinhole_capstan_mu005": {
+      "gap": "A10",
+      "description": "Guide pinhole capstan friction (B2) mu=0.05 vs stock mu=0 on open-loop HP4 Logo",
+      "tip_rms_mm": 0.010071420791208261,
+      "tip_max_mm": 0.013129312077009934,
+      "body_rms_mm": 0.00971914953768339,
+      "body_max_mm": 0.012624511840749803,
+      "tracking_rms_mm": 0.04639202190148671,
+      "delta_tracking_rms_mm": 0.0074906113447539,
+      "missed_steps": 0,
+      "wall_s": 2.4384743420000015
+    },
+    "EX2_thermal_5K": {
+      "gap": "EX2",
+      "description": "Ambient thermal drift of +5 K (-50 ppm HMPE rest-length change) on open-loop HP4 Logo",
+      "tip_rms_mm": 0.08818263074995233,
+      "tip_max_mm": 0.0936079843234648,
+      "body_rms_mm": 0.08742468728696341,
+      "body_max_mm": 0.09230310237135397,
+      "tracking_rms_mm": 0.10472159930465799,
+      "delta_tracking_rms_mm": 0.06582018874792518,
+      "missed_steps": 0,
+      "wall_s": 2.4881059890000032
+    },
+    "EX3_odrive_servo": {
+      "gap": "EX3",
+      "description": "ODrive closed-loop servo (speedup=1) vs perfect tracking on HP4 Logo",
+      "tip_rms_mm": 5.952356531291234,
+      "tip_max_mm": 6.43526145445911,
+      "body_rms_mm": 5.952582727202302,
+      "body_max_mm": 6.435505848681358,
+      "tracking_rms_mm": 6.287417723447618,
+      "delta_tracking_rms_mm": 6.258189629096762,
+      "missed_steps": 0,
+      "wall_s": 1.5560606330000009
+    },
+    "EX3_stepper_windings": {
+      "gap": "EX3",
+      "description": "Open-loop stepper windings removed (ideal current source) vs catalog windings on HP4 Logo",
+      "tip_rms_mm": 0.0445325814529711,
+      "tip_max_mm": 0.05124995159201429,
+      "body_rms_mm": 0.04453437727382868,
+      "body_max_mm": 0.051256715083736776,
+      "tracking_rms_mm": 0.07734791344577856,
+      "delta_tracking_rms_mm": 0.03844650288904575,
+      "missed_steps": 0,
+      "wall_s": 1.5751628930000006
+    },
+    "A26_stepper_iron_losses": {
+      "gap": "A26",
+      "description": "Open-loop stepper core/iron losses (62 ohm) removed vs catalog on HP4 Logo",
+      "tip_rms_mm": 0.020025566351325907,
+      "tip_max_mm": 0.02274786449107226,
+      "body_rms_mm": 0.02002665255311555,
+      "body_max_mm": 0.022752755222747827,
+      "tracking_rms_mm": 0.030696441866477558,
+      "delta_tracking_rms_mm": -0.008204968690255252,
+      "missed_steps": 0,
+      "wall_s": 2.166433889
+    },
+    "EX7_motor_losses_catalog": {
+      "gap": "EX7",
+      "description": "Motor friction & cogging (M4/M6) set to 0 vs catalog defaults on open-loop HP4 Logo",
+      "tip_rms_mm": 0.003530636358825535,
+      "tip_max_mm": 0.00700838085316839,
+      "body_rms_mm": 0.0035370884603367903,
+      "body_max_mm": 0.0070313727610792605,
+      "tracking_rms_mm": 0.03830431823093168,
+      "delta_tracking_rms_mm": -0.0005970923258011296,
+      "missed_steps": 0,
+      "wall_s": 2.391738587
+    },
+    "EX7_motor_losses_stress4x": {
+      "gap": "EX7",
+      "description": "Motor friction 4x + catalog cogging (CI stress) vs catalog defaults on open-loop HP4 Logo",
+      "tip_rms_mm": 0.003039608236043511,
+      "tip_max_mm": 0.007561730055455451,
+      "body_rms_mm": 0.0030387815620596683,
+      "body_max_mm": 0.00756179956852593,
+      "tracking_rms_mm": 0.04060687956846989,
+      "delta_tracking_rms_mm": 0.0017054690117370777,
+      "missed_steps": 0,
+      "wall_s": 2.476095052999997
+    },
+    "A11_spring_length_2pct": {
+      "gap": "A11",
+      "description": "2% rope compliance error (omitted 85.5 mm effector-side reeving on HP5r) on HP4 Logo",
+      "tip_rms_mm": 0.0001832264035379398,
+      "tip_max_mm": 0.0011080017845221508,
+      "body_rms_mm": 0.0001817088917620907,
+      "body_max_mm": 0.0011148857523881383,
+      "tracking_rms_mm": 0.03889342708635361,
+      "delta_tracking_rms_mm": -7.983470379197e-06,
+      "missed_steps": 0,
+      "wall_s": 2.2216033069999974
+    },
+    "A5_layered_plus_flattening": {
+      "gap": "A5",
+      "description": "Layered spool (Q>0) with vs without radial flattening K=0.015 (cannot combine in firmware)",
+      "tip_rms_mm": 0.028097426291605044,
+      "tip_max_mm": 0.32952297088018595,
+      "body_rms_mm": 0.028110014418074997,
+      "body_max_mm": 0.32954022814140943,
+      "tracking_rms_mm": 0.5028856386704524,
+      "delta_tracking_rms_mm": 0.0024756784636336127,
+      "missed_steps": 0,
+      "wall_s": 2.0051692269999983
+    },
+    "A12_line_hysteresis_035": {
+      "gap": "A12",
+      "description": "Line hysteresis (L6, h=0.35, recovery=90 s) on vs off on open-loop HP4 Logo",
+      "tip_rms_mm": 0.0449209166481007,
+      "tip_max_mm": 0.07303164011003616,
+      "body_rms_mm": 0.04289933427616727,
+      "body_max_mm": 0.07036508279724803,
+      "tracking_rms_mm": 0.04586901353668076,
+      "delta_tracking_rms_mm": 0.0069676029799479525,
+      "missed_steps": 0,
+      "wall_s": 2.4372721050000035
+    },
+    "A15_prewind_20N": {
+      "gap": "A15",
+      "description": "Prewound storage tension (S6) 20 N vs 0 N on open-loop HP4 Logo",
+      "tip_rms_mm": 0.18258800694329907,
+      "tip_max_mm": 0.37687466798894836,
+      "body_rms_mm": 0.17791388248701104,
+      "body_max_mm": 0.3736654388832436,
+      "tracking_rms_mm": 0.20717261891565963,
+      "delta_tracking_rms_mm": 0.16827120835892684,
+      "missed_steps": 0,
+      "wall_s": 2.3584451599999956
+    },
+    "A2_worn_bearings_0002": {
+      "gap": "A2",
+      "description": "Pulley bearing friction (B1, 0.002 N*m on all wheels) vs 0 on open-loop HP4 Logo",
+      "tip_rms_mm": 0.020882576310888475,
+      "tip_max_mm": 0.02611724465801115,
+      "body_rms_mm": 0.019435455619945998,
+      "body_max_mm": 0.02474706579495542,
+      "tracking_rms_mm": 0.05350500786323726,
+      "delta_tracking_rms_mm": 0.01460359730650445,
+      "missed_steps": 0,
+      "wall_s": 2.921106258
+    },
+    "A9_structural_compliance_01": {
+      "gap": "A9",
+      "description": "Series structural compliance (L3, 0.1 mm/N per path) vs 0 on open-loop HP4 Logo",
+      "tip_rms_mm": 0.0079437526736099,
+      "tip_max_mm": 0.01601984119371239,
+      "body_rms_mm": 0.008419948999733473,
+      "body_max_mm": 0.016751171510152277,
+      "tracking_rms_mm": 0.04112508013653693,
+      "delta_tracking_rms_mm": 0.002223669579804119,
+      "missed_steps": 0,
+      "wall_s": 2.2475399860000036
+    },
+    "A25_lowered_cable_clearance_contact": {
+      "gap": "A25",
+      "description": "Lowered HP4 (-150 mm, pre-lift cable clearance) vs raised HP4 with bed/line contact on",
+      "tip_rms_mm": 49.10031064017316,
+      "tip_max_mm": 136.16081378527758,
+      "body_rms_mm": 157.40945319449008,
+      "body_max_mm": 197.65030631164885,
+      "tracking_rms_mm": 52.45961573242631,
+      "delta_tracking_rms_mm": 52.41741268231022,
+      "missed_steps": 180,
+      "wall_s": 3.0066493609999996
+    },
+    "A5_layered_plus_prewind_20N": {
+      "gap": "A5",
+      "description": "Layered spool (Q>0) with strained storage prewind 20 N vs 0 N (cannot combine Q and V in firmware)",
+      "tip_rms_mm": 0.35718386581754075,
+      "tip_max_mm": 2.0184272458598476,
+      "body_rms_mm": 0.3580360445454904,
+      "body_max_mm": 2.018449168803913,
+      "tracking_rms_mm": 0.326081929066161,
+      "delta_tracking_rms_mm": -0.1743280311406578,
+      "missed_steps": 0,
+      "wall_s": 2.362616270999999
+    }
+  },
+  "copacabana": {
+    "baseline": {
+      "planeA_held_out_rms_mm": 2.3205968301220694,
+      "circpath_held_out_mean_rms_mm": 6.458097751495299,
+      "wall_s": 25.250516546
+    },
+    "L1_rigid_rope_control": {
+      "gap": "L1",
+      "description": "Sanity control: make ropes 1000x stiffer (rigid) on COPacabana held-out benchmark",
+      "planeA_held_out_rms_mm": 18.835896608576892,
+      "circpath_held_out_mean_rms_mm": 31.43616147983857,
+      "wall_s": 76.602666488,
+      "delta_planeA_mm": 16.51529977845482,
+      "delta_circpath_mm": 24.978063728343272,
+      "abs_impact_mm": 24.978063728343272
+    },
+    "A9_structural_compliance_25um_per_N": {
+      "gap": "A9",
+      "description": "Add L3 series structural compliance (0.025 mm/N per cable, ~1x rope stretch) on COPacabana holdout",
+      "planeA_held_out_rms_mm": 4.342661201640266,
+      "circpath_held_out_mean_rms_mm": 8.684396193863451,
+      "wall_s": 53.73508253100001,
+      "delta_planeA_mm": 2.0220643715181965,
+      "delta_circpath_mm": 2.2262984423681518,
+      "abs_impact_mm": 2.2262984423681518
+    },
+    "S3_no_radial_flattening": {
+      "gap": "S3",
+      "description": "Disable S3 radial flattening (K=0 vs 3.06e-7 m/N) on COPacabana holdout",
+      "planeA_held_out_rms_mm": 2.3458095959644734,
+      "circpath_held_out_mean_rms_mm": 6.775190887255939,
+      "wall_s": 25.136864690999996,
+      "delta_planeA_mm": 0.02521276584240395,
+      "delta_circpath_mm": 0.3170931357606399,
+      "abs_impact_mm": 0.3170931357606399
+    },
+    "A15_S6_prewind_zero": {
+      "gap": "A15",
+      "description": "Set S6 initial storage tension Z=0 N (untracked slack-wound drum) vs Z=T on COPacabana holdout",
+      "planeA_held_out_rms_mm": 2.3205968301220694,
+      "circpath_held_out_mean_rms_mm": 8.49401299684425,
+      "wall_s": 25.332444766000002,
+      "delta_planeA_mm": 0,
+      "delta_circpath_mm": 2.03591524534895,
+      "abs_impact_mm": 2.03591524534895
+    },
+    "EX4_no_line_damping": {
+      "gap": "EX4",
+      "description": "Disable L5 viscous line damping (0 vs 5) on COPacabana holdout",
+      "planeA_held_out_rms_mm": 2.322728413203308,
+      "circpath_held_out_mean_rms_mm": 6.456861660569176,
+      "wall_s": 25.216904343000003,
+      "delta_planeA_mm": 0.0021315830812387304,
+      "delta_circpath_mm": -0.0012360909261230901,
+      "abs_impact_mm": 0.0021315830812387304
+    },
+    "A10_pinhole_friction_zero": {
+      "gap": "A10",
+      "description": "Disable B2 guide pinhole friction (mu=0 vs 0.005) on COPacabana holdout",
+      "planeA_held_out_rms_mm": 2.3205968301220694,
+      "circpath_held_out_mean_rms_mm": 6.458097751495299,
+      "wall_s": 24.879205998999996,
+      "delta_planeA_mm": 0,
+      "delta_circpath_mm": 0,
+      "abs_impact_mm": 0
+    },
+    "A12_line_hysteresis_035": {
+      "gap": "A12",
+      "description": "Inject L6 line hysteresis (h=0.35, recovery=90 s) on COPacabana holdout",
+      "planeA_held_out_rms_mm": 3.153672997182029,
+      "circpath_held_out_mean_rms_mm": 7.673118554289141,
+      "wall_s": 35.77584310699999,
+      "delta_planeA_mm": 0.8330761670599598,
+      "delta_circpath_mm": 1.215020802793842,
+      "abs_impact_mm": 1.215020802793842
+    }
+  }
+}
