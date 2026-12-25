@@ -453,8 +453,9 @@ def build(data, *, autocal_rows=None, coverage=None, dates=lambda commit: None):
     current = data["coverage"]
     return [
         {"id": "iso9283", "title": "Simulator vs COPacabana ISO 9283 runs", "tab": "Simulator vs real robot",
-         "intro": "Does the simulator put the robot where the real one went? We replay real COPacabana runs in "
-                  "the simulator and compare with laser-tracker measurements of the real robot. Lower is better.",
+         "intro": "How closely the simulator matches the real COPacabana robot. The headline fits frame and home "
+                  "geometry on one PlaneA run, then scores the simulator blind on 7 unseen PlaneA runs and 8 circle "
+                  "paths so physics changes stand out. Lower is better.",
          "charts": measurement_charts(data, "iso9283", dates)},
         {"id": "coverage", "title": "Phenomenon coverage", "tab": "Physics coverage",
          "intro": "How many physical effects PHYSICS.md lists, and how many each part of the software models.",
