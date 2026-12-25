@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 5c21e70127159d181a2a | 2026-12-25T22:31 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 5c21e70127159d181a2a | 2026-12-24T22:37 | 2/2 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 d99790076ed2b04ec0df | 2026-12-24T20:37 | 1/1 | 0.69 | 1.32 | 1098 | 1107 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 3c8e1d3ea13b7d83b3fb | 2026-12-24T14:25 | 2/2 | 0.69 | 1.32 | 1098 | 1107 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -178,6 +179,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 662cce53596c78b496cd | 2026-12-25T22:31 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 662cce53596c78b496cd | 2026-12-24T22:37 | 2/2 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 d212b850c6a4543d70d4 | 2026-12-24T20:37 | 1/1 | 0.82 | 1.88 | 988 | 998 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 6341367fc56871811036 | 2026-12-24T14:25 | 2/2 | 0.82 | 1.88 | 988 | 998 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -348,6 +350,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 f8b101dfbde4552977ff | 2026-12-25T22:31 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 f8b101dfbde4552977ff | 2026-12-24T22:37 | 2/2 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 7f36e8b67b2a6e6bb043 | 2026-12-24T20:37 | 1/1 | 0.34 | 0.49 | 822 | 834 | 8 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 7ff80a5365f82417f39e | 2026-12-24T14:25 | 2/2 | 0.34 | 0.49 | 822 | 834 | 8 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -518,6 +521,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 94bd0dbf7e26642ccc63 | 2026-12-25T22:31 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 94bd0dbf7e26642ccc63 | 2026-12-24T22:37 | 2/2 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 a3655800efaaee972add | 2026-12-24T20:37 | 1/1 | 0.57 | 0.59 | 757 | 768 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 8c661978caa9d43ba075 | 2026-12-24T14:25 | 2/2 | 0.57 | 0.59 | 757 | 768 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -688,6 +692,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 425b0e72d907e71b0c43 | 2026-12-25T22:31 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 425b0e72d907e71b0c43 | 2026-12-24T22:37 | 2/2 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 de0bb21c5846593f7388 | 2026-12-24T20:37 | 1/1 | 0.90 | 0.78 | 970 | 978 | 7 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 5ea3a82338b90f7bef34 | 2026-12-24T14:25 | 2/2 | 0.90 | 0.78 | 970 | 978 | 7 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -783,6 +788,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 b30260bdef07ddbf6fdc | 2026-12-25T22:31 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 b30260bdef07ddbf6fdc | 2026-12-24T22:37 | 2/2 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 76f0c8dbf3ff3ba62f46 | 2026-12-24T20:37 | 1/1 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 2aa23f0a43e20c9fa972 | 2026-12-24T14:25 | 2/2 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
@@ -878,6 +884,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2d8e274107 | v2 4df8ddbe73f42dc4bcf9 | 2026-12-25T22:31 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 4df8ddbe73f42dc4bcf9 | 2026-12-24T22:37 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 da6aa6e6a49549658be1 | 2026-12-24T20:37 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |
 | cb44447cdc | v2 27bcacea57c68d0cb209 | 2026-12-24T14:25 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #284 from tobbelobb/t3/realistic-odrive-servos |
