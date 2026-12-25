@@ -42,6 +42,25 @@ ISO_INPUTS = (
     "tests/fixtures/reference_data/circpath/cases.json",
     "tests/fixtures/reference_data/darus4614_planeA_cycle.csv",
 )
+CALIBRATED_ISO_INPUTS = (
+    ISO_SOURCE,
+    "scripts/reference_data/calibrate_4614_copacabana.mjs",
+    "scripts/reference_data/circpath_contract.mjs",
+    "scripts/reference_data/replay_4614_circpath.mjs",
+    "tests/fixtures/reference_data/darus4614_planeA.csv",
+    "tests/fixtures/reference_data/circpath/contract.json",
+    "tests/fixtures/reference_data/circpath/cases.json",
+)
+CALIBRATED_TRAIN_CASE = "20_Std_Load13900"
+CALIBRATED_PLANEA_HELD_OUT_CASES = (
+    "40_Apc_Load13900_V25",
+    "41_Apc_Load13900_V50",
+    "42_Apc_Load13900_V75",
+    "10_Std_Load29100",
+    "30_Apc_Load29100_V25",
+    "31_Apc_Load29100_V50",
+    "32_Apc_Load29100_V75",
+)
 ROBUSTNESS_SOURCE = "autocal/tools/robustness_benchmark.py"
 ROBUSTNESS_INPUTS = (ROBUSTNESS_SOURCE, "autocal/tools/robustness_cases.py", "autocal/tools/disturb_dataset.py")
 PLANE_A_REPLAYS = {"planeAEncoders": "encoder-driven", "planeATargets": "firmware-commanded"}
@@ -91,7 +110,54 @@ def iso_observations(values, root):
     values = values if isinstance(values, dict) else {}
     cases = json.loads((root / "tests/fixtures/reference_data/circpath/cases.json").read_text())["cases"]
     common = {"wasm_source": values.get("wasm_source", "unspecified"), "inputs_sha256": digests(root, ISO_INPUTS)}
+    cal_common = {
+        "wasm_source": values.get("wasm_source", "unspecified"),
+        "train_case": CALIBRATED_TRAIN_CASE,
+        "inputs_sha256": digests(root, CALIBRATED_ISO_INPUTS),
+    }
     context = {"artifact_sha256": values.get("wasm_sha256")}
+    calibrated = values.get("calibrated")
+    calibrated = calibrated if isinstance(calibrated, dict) else {}
+    cal_error = calibrated.get("error")
+    cal_context = {
+        **context,
+        "train_case": calibrated.get("train_case"),
+        "train_reflector_rms_mm": _number((calibrated.get("train") or {}).get("reflector_rms_mm"))
+        if isinstance(calibrated.get("train"), dict) else None,
+        "params": calibrated.get("params") if isinstance(calibrated.get("params"), dict) else None,
+    }
+    cal_plane = calibrated.get("planeA_held_out")
+    cal_plane = cal_plane if isinstance(cal_plane, dict) else {}
+    cal_circ = calibrated.get("circpath_held_out")
+    cal_circ = cal_circ if isinstance(cal_circ, dict) else {}
+    yield dict(metric="iso9283-calibrated-holdout", series="Held-out PlaneA (7 runs)", source=ISO_SOURCE,
+               value=_number(cal_plane.get("rms_mm")), accepted=cal_plane.get("accepted"),
+               detail=cal_error, context=cal_context,
+               protocol={**cal_common, "observable": "calibrated held-out reflector RMS vs FARO",
+                         "holdout": "7 PlaneA runs"})
+    yield dict(metric="iso9283-calibrated-holdout", series="Held-out CircPath (8 runs)", source=ISO_SOURCE,
+               value=_number(cal_circ.get("mean_rms_mm")), accepted=cal_circ.get("accepted"),
+               detail=cal_error, context=cal_context,
+               protocol={**cal_common, "observable": "calibrated held-out reflector mean RMS vs FARO",
+                         "holdout": "8 CircPath runs"})
+    cal_plane_cases = cal_plane.get("cases") if isinstance(cal_plane.get("cases"), dict) else {}
+    for case_id in CALIBRATED_PLANEA_HELD_OUT_CASES:
+        entry = cal_plane_cases.get(case_id)
+        entry = entry if isinstance(entry, dict) else {}
+        yield dict(metric="iso9283-calibrated-planea", series=case_id, source=ISO_SOURCE,
+                   value=_number(entry.get("reflector_rms_mm")), accepted=entry.get("accepted"),
+                   detail=cal_error, context=context,
+                   protocol={**cal_common, "observable": "calibrated held-out PlaneA reflector RMS vs FARO",
+                             "case": case_id})
+    cal_circ_cases = cal_circ.get("cases") if isinstance(cal_circ.get("cases"), dict) else {}
+    for spec in cases:
+        entry = cal_circ_cases.get(spec["id"])
+        entry = entry if isinstance(entry, dict) else {}
+        yield dict(metric="iso9283-calibrated-circpath", series=spec["id"], source=ISO_SOURCE,
+                   value=_number(entry.get("reflector_rms_mm")), accepted=entry.get("accepted"),
+                   detail=cal_error, context=context,
+                   protocol={**cal_common, "observable": "calibrated held-out CircPath reflector RMS vs FARO",
+                             "case": spec["id"]})
     circpath = values.get("circpath", {})
     for spec in cases:
         case = circpath.get(spec["id"], {})

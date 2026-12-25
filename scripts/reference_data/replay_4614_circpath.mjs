@@ -10,20 +10,43 @@ import { contract, readCase, score, checkLimits } from './circpath_contract.mjs'
 
 const root = new URL('../../', import.meta.url);
 const { axes } = contract;
+const XML_HOME_Z = 0.6;
 
-function initialScene(machine, drive) {
-  const stage = OpenText(fs.readFileSync(new URL(machine.scene, root), 'utf8'));
+export function applyCalibrationToStage(stage, calibration = null) {
   function attribute(name, key) {
     const prim = stage.GetPrimAtPath('/World/HangprinterScene/' + name);
     const attr = prim?.statements.find(item => item.reference === key);
     if (!attr) throw Error(`Missing COPacabana scene attribute ${name}.${key}`);
     return attr;
   }
+  if (!calibration) return attribute;
+  const scales = calibration.anchorScale ?? [1, 1, 1];
+  const payloadZ = attribute('Payload', 'xformOp:translate').value[2];
+  const xmlZOffset = XML_HOME_Z - payloadZ;
+  for (const axis of axes) {
+    const anchorPos = attribute('Anchor' + axis, 'xformOp:translate');
+    const spoolPos = attribute('Spool' + axis, 'xformOp:translate');
+    const oldAnchor = anchorPos.value.slice();
+    const newAnchor = [
+      scales[0] === 1 ? oldAnchor[0] : oldAnchor[0] * scales[0],
+      scales[1] === 1 ? oldAnchor[1] : oldAnchor[1] * scales[1],
+      scales[2] === 1 ? oldAnchor[2] : (oldAnchor[2] + xmlZOffset) * scales[2] - xmlZOffset,
+    ];
+    anchorPos.value = newAnchor;
+    spoolPos.value = spoolPos.value.map((value, k) => value + (newAnchor[k] - oldAnchor[k]));
+  }
+  return attribute;
+}
+
+function initialScene(machine, drive, calibration = null) {
+  const stage = OpenText(fs.readFileSync(new URL(machine.scene, root), 'utf8'));
+  const attribute = applyCalibrationToStage(stage, calibration);
+  const homeOffset = calibration?.homeOffsetM ?? [0, 0, 0];
   // Recording starts at the circle, away from home. Preserve reflector lever arm and
   // rigid geometry, then let the production scene baker derive the new rest lengths.
   for (const name of ['Payload', 'Reflector', ...axes.map(axis => 'Attach' + axis)]) {
     const position = attribute(name, 'xformOp:translate');
-    position.value = position.value.map((x, i) => x + drive.initialPosition[i]);
+    position.value = position.value.map((x, i) => x + drive.initialPosition[i] + homeOffset[i]);
   }
   attribute('Payload', 'physics:mass').value = drive.massKg;
   const radii = axes.map(axis => attribute('Spool' + axis, 'radius').value);
@@ -36,10 +59,11 @@ function initialScene(machine, drive) {
   return { source: serializeUsdaSceneAst(stage.ast), radii };
 }
 
-export function simulate(drive) {
+export function simulate(drive, calibration = null) {
   const rows = drive.samples;
   const machine = findMachine(contract.machine);
-  const { source, radii } = initialScene(machine, drive);
+  const encoderScale = calibration?.encoderScale ?? 1;
+  const { source, radii } = initialScene(machine, drive, calibration);
   const backend = new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(new URL('public/wasm/cable_solver.wasm', root))));
   try {
     const { world, remote, dt } = createHeadlessWorld(source, { cableSolverBackend: backend,
@@ -59,7 +83,8 @@ export function simulate(drive) {
         for (let step = 1; step <= steps; step++) {
           const command = { type: 'Move' };
           axes.forEach((axis, k) => {
-            const start = previous.payout[k], end = row.payout[k];
+            const start = previous.payout[k] * encoderScale;
+            const end = row.payout[k] * encoderScale;
             command[axis] = (start + (end - start) * step / steps) / radii[k];
           });
           remote.addCommand(command);

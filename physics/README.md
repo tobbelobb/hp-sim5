@@ -116,7 +116,7 @@ Coverage counts the phenomena each layer models. The dashboard splits every coun
 
 | Track | Data source |
 |---|---|
-| Simulator accuracy against COPacabana | `physics-benchmark-history` |
+| Simulator accuracy against COPacabana (headline: calibrated on one PlaneA run, scored blind on 7 PlaneA + 8 CircPath runs) | `physics-benchmark-history` |
 | Phenomenon coverage | Git history of the implementation map |
 | Autocal parameter accuracy | `benchmark-history` |
 | Autocal robustness | Both benchmark history branches |
