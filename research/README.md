@@ -103,4 +103,17 @@ Each worktree has its own `RRF/build`; see [architecture and build notes](archit
 
 ## Keep the evidence
 
-See the [research corpus](../.agents/skills/research-corpus/SKILL.md) for what findings and inputs to preserve and [portable handoffs](handoffs.md) for exporting saved evidence. Runtime state and credentials stay outside the corpus.
+Commit the report, abstract, provenance, small summary metrics and generated `raw-evidence.json`. Keep raw files in the investigation directory. Use [portable handoffs](handoffs.md) to share selected evidence.
+
+For automatic backups, [sign in to your own Drive](../human_docs/simulation-infrastructure.md#google-colab--drive-authentication) and enable once per clone. CI and other contributors need no access.
+
+```sh
+.venv/bin/python scripts/research_evidence.py enable
+.venv/bin/python scripts/research_evidence.py list research/output/SESSION
+.venv/bin/python scripts/research_evidence.py save research/output/SESSION
+.venv/bin/python scripts/research_evidence.py restore research/output/SESSION
+```
+
+The launcher backs up on session close. A pre-commit hook retries when you stage a report, abstract, provenance or summary and stages only the receipt. A failed upload keeps local files and stops that commit. Use `save` to retry or back up manual work, `disable` to opt out. Check `list` before storing sensitive data. Hidden files, symlinks, launcher state, scratch and nested investigations are skipped. Keep credentials outside research.
+
+The receipt pins the archive in `My Drive/hp-sim5-research/experiments/research-<sha256>/evidence.tar.gz`. It grants no access. Restore checks the hash and preserves local changes. For older reports without receipts, see the [legacy archive](../assets/README.md).

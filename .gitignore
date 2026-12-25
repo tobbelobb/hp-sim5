@@ -92,6 +92,9 @@ autocal/tools/experiment_progressive_fitting.py
 !/research/output/**/*.md
 !/research/output/**/provenance.json
 !/research/output/**/summary-metrics.json
+!/research/output/**/raw-evidence.json
+# Dated programs carry portable membership. Legacy program.json includes run logs.
+!/research/output/program-????-??-??-*/program.json
 # Generated catalog and launcher bookkeeping stay local even when .md.
 /research/output/index.md
 /research/output/topics.md

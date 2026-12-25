@@ -15,7 +15,7 @@ import warnings
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src/python'))
-from hp_sim5_research.archive import INVESTIGATION_DOCUMENTS, investigation_documents, render_index
+from hp_sim5_research.archive import INVESTIGATION_DOCUMENTS, investigation_documents, read_receipt, render_index
 
 LINK = re.compile(r'\]\(\s*(?:<([^>]+)>|([^\s)]+))|^\s*\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))', re.M)
 REVISION = re.compile(
@@ -118,6 +118,11 @@ def audit_corpus(root, files, investigation=None):
             errors.append(f'{path.relative_to(root)}: runtime state or credential file must not live in research/')
         if path.name == 'provenance.json':
             validate_provenance(root, path, files, errors)
+        if path.name == 'raw-evidence.json':
+            try:
+                read_receipt(path)
+            except (OSError, ValueError) as error:
+                errors.append(f'{path.relative_to(root)}: {error}')
     investigations = investigation_documents(root / 'research/output', files)
 
     for catalog in (root / 'research/catalog.md', root / 'research/archive/README.md'):
@@ -151,7 +156,9 @@ def audit_corpus(root, files, investigation=None):
             REVISION.search(markdown) for _, markdown in texts
         ):
             gaps.append(f'{relative}: missing source revision')
-        if not any(has_evidence(path, markdown, files) for path, markdown in texts):
+        if directory / 'raw-evidence.json' not in files and not any(
+            has_evidence(path, markdown, files) for path, markdown in texts
+        ):
             gaps.append(f'{relative}: missing evidence references')
 
     for identity, directories in sorted(identities.items()):
@@ -298,6 +305,23 @@ def test_corpus_audit_rejects_bad_provenance_and_runtime_files(tmp_path):
     assert any('invalid evidence_type' in e for e in errors)
     assert any('broken canonical_report' in e for e in errors)
     assert any('runtime state or credential file' in e for e in errors)
+
+
+def test_personal_evidence_receipt_is_audited_offline(tmp_path):
+    study = tmp_path / 'research/output/session-receipt'
+    study.mkdir(parents=True)
+    (tmp_path / 'research/archive').mkdir()
+    (tmp_path / 'research/catalog.md').touch()
+    (tmp_path / 'research/archive/README.md').touch()
+    (study / 'report.md').write_text('Source revision 123abcd.')
+    (study / 'abstract.md').write_text('Example')
+    receipt = study / 'raw-evidence.json'
+    receipt.write_text(json.dumps({'sha256': 'a' * 64, 'size_bytes': 123, 'file_count': 1}))
+    files = {path for path in tmp_path.rglob('*') if path.is_file()}
+    assert audit_corpus(tmp_path, files, study) == ([], [])
+    receipt.write_text('{}')
+    errors, _ = audit_corpus(tmp_path, files, study)
+    assert len(errors) == 1 and 'raw-evidence.json' in errors[0]
 
 
 if __name__ == '__main__':

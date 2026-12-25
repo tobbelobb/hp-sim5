@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "program-2026-12-11-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-f4d1f219",
+  "question": "Discover new, reproducible cases where hp-sim5 behaves incorrectly (physics, kinematics, firmware/sim integration, Autocal, research tooling). Do not fix them. For each, produce the smallest possible reproducer and quantitative evidence of the failure.",
+  "agents": [
+    {
+      "id": "session-2026-12-11-find-reproducible-violations-of-physical-invariants-in-the-simul-0200df0d",
+      "question": "Find reproducible violations of physical invariants in the simulator cable solver and world stepping (native vs Wasm parity, static equilibrium vs analytic statics, energy/passivity, symmetry under mirrored geometry, unit and sign conventions from the semantic registry). Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-violations-of-physical-invariants-in-the-simul-0200df0d"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-disagreements-between-the-kinematics-flex-tran-f86e2a55",
+      "question": "Find reproducible disagreements between the kinematics/flex transforms in RRF, Klipper and the simulator/JS/Python reference (forward/inverse round trips, parity across implementations, M666 parameter parsing and edge cases, spool buildup and flex compensation). Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-disagreements-between-the-kinematics-flex-tran-f86e2a55"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-incorrect-behaviour-in-autocal-as-of-pr-203-ob-2cb3f524",
+      "question": "Find reproducible incorrect behaviour in Autocal as of PR #203: observation-boundary leaks, legacy replay projection, winding reconstruction from command history, stopping/selection, and firmware application/rollback. Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-incorrect-behaviour-in-autocal-as-of-pr-203-ob-2cb3f524"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-cases-where-the-simulated-machine-does-not-rea-7150f3d5",
+      "question": "Find reproducible cases where the simulated machine does not realise what RRF commands, or reports observations (encoder, steps, torque/force mode, M114/M569 readbacks, research telemetry) that differ from what hardware would report under the semantic registry. Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-cases-where-the-simulated-machine-does-not-rea-7150f3d5"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-incorrect-behaviour-on-the-klipper-path-end-to-2dd3ac02",
+      "question": "Find reproducible incorrect behaviour on the Klipper path end to end: Klipper host + simulator bridge (steps, direction, microsteps, torque/force mode, encoder readback, kinematics with flex/buildup) compared with firmware semantics and with the RRF path. Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-incorrect-behaviour-on-the-klipper-path-end-to-2dd3ac02"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-inconsistencies-between-the-declared-machine-d-16d2f606",
+      "question": "Find reproducible inconsistencies between the declared machine definitions that should describe the same physical machine: USD scenes, firmware configs (RRF config_*.g, Klipper cfg), Autocal machine presets and headless presets, machines/ definitions, and the browser app versus the headless path. Smallest reproducer plus quantitative evidence of the resulting wrong behaviour; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-inconsistencies-between-the-declared-machine-d-16d2f606"
+    }
+  ]
+}

@@ -33,7 +33,7 @@ research/output/program-ID/
 .research-state/    # ignored local runtime and launcher metadata
 ```
 
-Keep useful findings in the [research corpus](../.agents/skills/research-corpus/SKILL.md). Reopen a committed program by directory on another host; `--agent-id` reconstructs investigation metadata. Stopped worlds and platform conversations are not restored by program resume.
+Commit `program.json` and the agenda. Each investigation has its own [evidence backup](../research/README.md#keep-the-evidence). Reopen a committed program by directory on another host; `--agent-id` reconstructs investigation metadata. Stopped worlds and platform conversations are not restored by program resume.
 
 ## Fixed evidence for review
 

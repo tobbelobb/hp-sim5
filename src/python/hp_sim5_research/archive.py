@@ -421,3 +421,14 @@ def read_handoff(directory):
     if not result['diagnostics']:
         result['integrity'] = 'verified_selected_files'
     return result
+
+
+def read_receipt(path):
+    """Validate a portable, account-independent research backup reference."""
+    import json
+    data = json.loads(path.read_text())
+    if (not isinstance(data, dict) or set(data) != {'sha256', 'size_bytes', 'file_count'}
+            or not isinstance(data['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', data['sha256'])
+            or any(type(data[k]) is not int or data[k] <= 0 for k in ('size_bytes', 'file_count'))):
+        raise ValueError(f'Invalid research evidence receipt: {path}')
+    return data

@@ -54,10 +54,9 @@ To audit report links against the complete archive without unpacking it,
 run `.venv/bin/python tests/python/test_research_corpus.py --archive output/assets/research-output-raw-evidence-2026-12-25.tar.gz`.
 The default audit sees only evidence included in the checkout's Git inventory.
 
-For new investigations keep the report, abstract, provenance and optional
-`summary-metrics.json` in Git. Upload raw evidence separately and record its
-URI, digest, size and access requirements in the report. Git ignores raw
-outputs and does not upload them.
+New investigations use [personal evidence backups](../research/README.md#keep-the-evidence).
+The historical Drive archive requires access from its owner. Signing in to
+your own Drive does not grant that access.
 
 The December 25 rewrite changed commit IDs. Keep original IDs in reports and
 use them with [archived comparisons](../human_docs/verify-change.md). When

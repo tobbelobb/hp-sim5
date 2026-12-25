@@ -38,7 +38,7 @@ For a batch of Autocal or sweep jobs with identical spec environments, the first
 | --- | --- |
 | `local:///path/to/store` | Local store (relative `local://output` resolves from working directory) |
 | `drivemount:///content/drive/MyDrive/hp-sim5-artifacts` | Mounted Drive |
-| `gdrive://hp-sim5-artifacts` | Shared Google Drive store |
+| `gdrive://hp-sim5-artifacts` | Folder in the authenticated user’s My Drive |
 
 New runs record the Git revision, dirty status, spec, outcome and available metrics. Headless manifests include available scene, firmware and solver hashes. Retain inputs or a patch if the revision alone cannot reproduce a run. Reuse run IDs and file checksums in reports; use a distinct ID for distinct runs. Legacy local aliases preserve historical evidence paths and should remain usable.
 

@@ -2,7 +2,8 @@
 
 Start with the topic notes for current understanding and use the linked reports
 for measured results, conditions, and limitations. For archived scripts, logs
-and raw results, [restore the investigation by name](../assets/README.md).
+and raw results, see [personal backups](README.md#keep-the-evidence) or the
+[legacy archive](../assets/README.md). Access depends on the owner.
 Historical revision IDs refer to the original checkouts.
 
 - [Physical phenomena and implementation map](../PHYSICS_implementation_map.md)

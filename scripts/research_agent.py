@@ -24,6 +24,7 @@ from hp_sim5_research.archive import write_index
 from hp_sim5_research.workspace import Sessions, lock, read_json, researcher_handoff, role, write_json
 from hp_sim5_research.services import process_identity, process_live
 from scripts.native_physics_gc import common_root, physics_build_lock
+from scripts import research_evidence
 
 
 ENV_FILE = ROOT / '.env'
@@ -470,6 +471,9 @@ def main():
                     time.sleep(.1)
                 if running_runtime(sessions, session):
                     raise RuntimeError('Runtime is still finalizing; inspect --runtime-status before retrying')
+                exit_file = Path(live['run_dir'], 'exit.json')
+                if exit_file.exists() and (errors := read_json(exit_file).get('cleanup_errors')):
+                    raise RuntimeError('; '.join(errors))
             print(json.dumps({'id': session['id'], 'running': bool(running_runtime(sessions, session)),
                               'runtime': live}, indent=2))
             return 0
@@ -648,6 +652,11 @@ def run_session(args, sessions, session, backend, client_args, prompt, instructi
                 close()
             except Exception as error:
                 errors.append(f'{name}: {error}')
+        if artifact.exists() and not args.preflight:
+            try:
+                research_evidence.finish(artifact)
+            except Exception as error:
+                errors.append(f'Backup failed: {error}. Retry .venv/bin/python scripts/research_evidence.py save {artifact}')
         write_json(run / 'exit.json', {'returncode': returncode, 'cleanup_errors': errors})
         current = sessions.state / 'runtime' / (session['id'] + '.json')
         if current.is_file() and not errors:

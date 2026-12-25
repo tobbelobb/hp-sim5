@@ -15,7 +15,7 @@ from conftest import ROOT
 def live_repo(repo):
     (repo/'scripts').mkdir()
     for name in ('research_agent.py', 'research_tools.py', 'research_runtime.py',
-                 'research_attach.py', 'hp_sim5_mcp.py', 'native_physics_gc.py'):
+                 'research_attach.py', 'hp_sim5_mcp.py', 'native_physics_gc.py', 'research_evidence.py', 'fetch_assets.py'):
         shutil.copyfile(ROOT/'scripts'/name,repo/'scripts'/name)
     # Use the real checkout's build inputs for the fixture's shared firmware.
     (repo/'scripts/build_test_artifacts.py').symlink_to(ROOT/'scripts/build_test_artifacts.py')
@@ -49,6 +49,8 @@ def tool(repo,connection,name,params=None):
 @pytest.mark.slow
 def test_two_real_researchers_have_isolated_optional_worlds_and_reopen(live_repo):
     repo=live_repo
+    subprocess.run(['git', '-C', str(repo), 'config', '--local', 'hpSim5.researchStore',
+                    'local://' + str(repo.parent / 'store')], check=True)
     first=agent(repo,'--prompt','First independent investigation')
     second=agent(repo,'--prompt','Second independent investigation')
     live=[]
@@ -68,6 +70,9 @@ def test_two_real_researchers_have_isolated_optional_worlds_and_reopen(live_repo
     finally:
         for session in (first,second):
             agent(repo,'--resume',session['id'],'--stop-runtime')
+    for session in (first, second):
+        receipt = json.loads((Path(session['session_dir']) / 'raw-evidence.json').read_text())
+        assert (repo.parent / 'store/experiments' / ('research-' + receipt['sha256']) / 'evidence.tar.gz').exists()
     restarted=agent(repo,'--resume',first['id'],'--start-runtime','--no-record')
     try:
         assert restarted['session_dir']==first['session_dir']
