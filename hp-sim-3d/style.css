@@ -45,7 +45,7 @@
 
 @font-face {
   font-family: Manrope;
-  src: url('../hangprinter-org/assets/fonts/Manrope-VariableFont_wght.ttf');
+  src: url('./assets/Manrope-VariableFont_wght.ttf');
   font-display: swap;
 }
 
