@@ -214,8 +214,9 @@ def load_registry(root, additional=None):
         for group, prefix in (("exceptions", "EX"), ("open_gaps", "A")):
             for ref in p[group]:
                 require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
-    # Milestones, their states and needs; readiness and blocking are derived.
-    data["dependencies"] = physics_dependencies.analyse(packages, data["gaps"], gaps_in_map, repository_path(root))
+    # Milestones, their states and needs; readiness, blocking and mm ranking are derived.
+    data["dependencies"] = physics_dependencies.analyse(packages, data["gaps"], gaps_in_map, repository_path(root),
+                                                        sources=sources)
     data["warnings"] = data["dependencies"].pop("warnings")
     data["terms"] = check_plain_words(data, {row["id"]: row["name"] for row in matrix.values()}, data["warnings"])
     seen = set()

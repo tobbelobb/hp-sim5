@@ -12,7 +12,7 @@ Our goals and modeling strategy are defined in [PHYSICS.md](../PHYSICS.md).
 | [Semantic registry](semantic_registry.md) | Physical meanings and conventions |
 | [Implementation map](../PHYSICS_implementation_map.md) | Models, coverage, evidence and gaps |
 | [Work packages](work_packages/) | Problems to solve and success criteria |
-| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence, milestones, their dependencies, gap importance and a glossary |
+| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence, milestones, their dependencies, measured gap ablations and a glossary |
 | [evidence.json](evidence.json) | Evidence and metric definitions |
 | [history.json](history.json) | Measurements recorded from research |
 
@@ -26,7 +26,7 @@ Each dashboard card answers these questions:
 |---|---|
 | Established | The `**Established:**` line under the work package title |
 | Remaining | The `**Remaining:**` line under the work package title |
-| Ready | Generated: the package's open milestones whose needs are all done, most important first |
+| Ready | Generated: the package's open milestones whose needs are all done, largest measured millimetre impact first |
 | Waiting on | Generated: unfinished milestones of other packages that this package's open milestones need |
 | Evidence | Generated from the package's `validation` states |
 
@@ -36,7 +36,7 @@ Issues and PRs are optional. Link them in the work package text when they help.
 
 ## Milestones and dependencies
 
-Each package in status.json lists its `milestones`. The dashboard opens with the milestones that are ready to work on, most important first. It then draws every milestone as a graph with one lane per package and an arrow from each milestone to the milestone that needs its result.
+Each package in status.json lists its `milestones`. The dashboard opens with the milestones that are ready to work on, largest measured error first. It then draws every milestone as a graph with one lane per package and an arrow from each milestone to the milestone that needs its result.
 
 ```json
 {"id": "worn-top-z", "title": "Worn pulleys: find the top anchor height within 1.15 mm from measured forces",
@@ -56,32 +56,37 @@ Each package in status.json lists its `milestones`. The dashboard opens with the
 
 One milestone may serve several gaps, and a gap may need several milestones. Do not split a simple gap into several milestones when one would do.
 
-### Gaps and importance
+### Gaps, measured ablations and stopping rule
 
 The `gaps` list in status.json has an entry for every open asymmetry finding (A) and explicit exception (EX) in the [implementation map](../PHYSICS_implementation_map.md), so the graph is exhaustive. Closed gaps need no entry; the map's heading names them.
 
 ```json
-{"id": "A16", "title": "Rope, frame and drum stiffness limits get mixed up", "importance": 4,
- "why": "Switching off one stiffness also switches off another on some paths. ..."}
+{"id": "A2", "title": "Worn pulleys distort the top anchor height",
+ "ablation": {
+   "status": "measured", "metric": "autocal_anchor_mm", "noise_mm": 0.50, "impact_mm": 2.33,
+   "basis": "HP5r worn bearings live trial top-Z error -2.334 mm vs +0.104 mm with true strand loads.",
+   "source": "b1-matched-contact"
+ },
+ "why": "With worn pulleys, the top anchor height was off by more than 2 mm in the last live trial."}
 ```
 
 | Field | Meaning |
 |---|---|
 | `title` | A plain name for the problem, at most 70 characters |
-| `importance` | Required while the gap is open. How much the problem matters if left as it is (see below) |
+| `ablation` | Required while the gap is open. Measures how much toggling or fixing the effect changes held-out error, print accuracy, or Autocal anchor error in millimetres against a declared noise floor (`status`: `"measured"` or `"unmeasured"`, `metric`, `noise_mm`, `impact_mm`, `basis`, `source` in `evidence.json`) |
 | `why` | Optional. One or two plain sentences saying why it matters. Keep the scientific meaning of the map text; do not add causes it does not establish |
 
-| Importance | Meaning |
-|---|---|
-| 5 Critical | Can make a normal setup give wrong results today |
-| 4 High | A known error of millimetres, or it blocks a main accuracy goal |
-| 3 Medium | A real error or blind spot in some setups |
-| 2 Low | A small, bounded or unknown effect that mainly needs evidence |
-| 1 Minor | Needs only a recorded decision or a tidy-up |
+| Benchmark metric | Noise floor | Basis |
+|---|---|---|
+| `held_out_error_mm` | `0.50 mm` | Calibrated held-out COPacabana RMS (PlaneA / CircPath); FARO repeat scatter is 0.40–0.70 mm and CI margin is 0.50 mm |
+| `print_accuracy_mm` | `0.10 mm` | Paired HP4 Print Logo nozzle-tip RMS; matches the approved EX1 payout bound and cross-firmware round-trip tolerance |
+| `autocal_anchor_mm` | `0.50 mm` | Autocal worst-anchor error (translates ~1:1 to print positioning); matches robustness pass margin and split-fit repeatability |
 
-Importance values are engineering judgements, not measured quantities. Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. Closing a gap in the map needs no change to its entry; its importance stops counting.
+**Stopping rule:** if a gap's measured impact is below its benchmark noise floor (`impact_mm < noise_mm`), defer its milestones and stop adding model granularity for it unless new evidence or a larger operating envelope pushes it above the noise floor. Below-noise gaps contribute `0 mm` to open-work ranking. Run [`scripts/reference_data/ablate_physics_gaps.mjs`](../scripts/reference_data/ablate_physics_gaps.mjs) to measure or refresh print-accuracy and COPacabana held-out ablations.
 
-A milestone's importance is the sum of the distinct open gaps it helps close, directly or through open milestones that wait on it. Each gap counts once, so splitting work into more milestones does not raise the score. Ties go to the milestone with more open work waiting on it. Deferred work adds nothing until it resumes. A prerequisite of important work therefore ranks high even if its own gap is minor, and a serious gap with no dependencies still ranks by its own importance.
+Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. Closing a gap in the map needs no change to its entry; its impact stops counting.
+
+A milestone's addressable impact (in mm) is the sum of the distinct above-noise open gaps it helps close, directly or through open milestones that wait on it. Each gap counts once, so splitting work into more milestones does not raise the score. Ties go to the largest single gap, then unmeasured gaps needing an ablation, then the milestone with more open work waiting on it. Deferred work adds nothing until it resumes. A prerequisite of a multi-millimetre gap therefore ranks by the error it unblocks, while work whose gaps are all below noise is deferred.
 
 The `glossary` list explains terms that titles cannot avoid: `{"term": "HP5r", "means": "..."}`. The page shows the explanation on hover or click.
 
@@ -89,11 +94,12 @@ The `glossary` list explains terms that titles cannot avoid: `{"term": "HP5r", "
 
 Only the milestone fields above and the gap entries are maintained by hand. The generator derives the rest:
 
-- **Ready:** open milestones whose needs are all done, ordered by importance, with maintainer decisions listed apart. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
+- **Ready:** open milestones whose needs are all done, ordered by measured millimetre impact, with maintainer decisions listed apart. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
 - **Blocked:** open milestones with an unfinished need. A deferred need blocks like any other.
 - **Waiting on another package:** unfinished milestones with an unfinished need in another package.
 - **Holding up other work:** unfinished milestones, including deferred ones, that other work needs. *Makes ready* lists the open milestones whose only unfinished need it is.
 - **Dependencies already met:** needs whose milestone is done.
+- **Deferred (below noise floor):** milestones stopped automatically under the stopping rule because every gap they serve measures below its benchmark noise floor.
 
 Add a need only when the milestone cannot be completed without the other result. Exploratory work that can use simulator truth or synthetic inputs does not need production observation. A deferred milestone keeps its genuine needs.
 
@@ -101,7 +107,7 @@ When a milestone is finished, set its state to `done` in the same change. Keep d
 
 Finishing milestones does not close a gap. A gap or exception closes when the evidence meets the acceptance criteria in its map row, or by a recorded maintainer decision. Until then it stays open and needs an unfinished milestone, which may mean adding one. A deferred evidence milestone, such as EX6 slack evidence, informs the decision without approving the exception.
 
-The generator enforces scientific consistency. It rejects unknown milestones and gaps, cycles, done milestones with unfinished needs, packages that list closed gaps, and open gaps without a package, an importance or an unfinished milestone. Planning and editorial quality only warns: unexplained codes in titles, `touches` paths that no longer exist, and open milestones that serve no open gap.
+The generator enforces scientific consistency. It rejects unknown milestones and gaps, retired 1–5 importance scores, cycles, done milestones with unfinished needs, packages that list closed gaps, and open gaps without a package, a valid ablation record or an unfinished milestone. Planning and editorial quality only warns: unexplained codes in titles, `touches` paths that no longer exist, open milestones that serve no open gap, and open non-decision milestones whose gaps are all below the noise floor.
 
 `scripts/generate_physics_dashboard.py --dependencies` prints the ready list, a Mermaid graph and the other lists locally.
 
