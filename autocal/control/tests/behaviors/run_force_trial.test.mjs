@@ -152,6 +152,13 @@ describe('runForceTrial', () => {
       return { reply: '' };
     };
 
+    // Advance only on sleep so the first encoder poll cannot be skipped
+    // when the runner is preempted between starting and checking the window.
+    send.simulationClock = {
+      now: () => nowMs,
+      sleep: async (ms) => { nowMs += Math.max(1, ms); },
+    };
+
     const result = await runForceTrial(send, {
       motorIds: ['40.0', '41.0', '42.0'],
       activeAnchor: 0,
@@ -160,8 +167,8 @@ describe('runForceTrial', () => {
       idleForce: 0.01,
       testForce: 1.0,
       speedup: 1,
-      sampleWindowMs: 1,
-      sampleIntervalMs: 1,
+      sampleWindowMs: 20,
+      sampleIntervalMs: 20,
       axes: ['X', 'Y', 'Z'],
       mmPerDeg: [1, 1, 1],
       feed: 1000,
@@ -169,13 +176,6 @@ describe('runForceTrial', () => {
         pollIntervalMs: 1,
         stableWindowMs: 2,
         vibrationWindowMs: 2,
-        sleepFn: async (ms) => {
-          nowMs += Math.max(1, ms);
-        },
-        nowFn: () => {
-          nowMs += 1;
-          return nowMs;
-        },
       },
       thresholds: {
         thetaActThr: 0.5,
