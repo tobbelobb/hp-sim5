@@ -65,6 +65,17 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
     candidates = generate_candidate_sweeps(num_anchors=n, dimensions=d, fixed_delta_values_mm=deltas,
                                           machine_type=machine, fixed_delta_bounds_by_anchor=bounds)
     candidates = available_sweeps(dataset, candidates, excluded=excluded, spacing_mm=min_fixed_delta_spacing_mm)
+    # After an unsuccessful coupling probe, prefer arcs where the first
+    # measurement bin can take up the collector's half-turn reserve in
+    # either direction. A shorter arc still competes if none qualify.
+    failed_probe = any(probe.get("accepted") is False
+                       for rejection in dataset.get("acquisition_rejections", [])
+                       for probe in (rejection.get("evidence") or {}).get("coupling_probes", []))
+    reserve = None
+    if failed_probe and dataset["config"].get("mm_per_degree") is not None:
+        line = dataset["config"].get("m666_before_data_collection") or {}
+        gearing = np.asarray(line.get("H", 1.)) / np.asarray(line.get("L", 1.))
+        reserve = 180. * gearing * np.asarray(dataset["config"]["mm_per_degree"])
     scores = []
     for cfg in candidates:
         curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
@@ -77,13 +88,19 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
             predicted[[0, 1, -2, -1], spare] = np.nan
         total = base + information(predicted, curve).sum(axis=0) + ridge
         loss = np.linalg.slogdet(total - groups)[1]
-        scores.append((np.linalg.slogdet(total)[1] + np.min(loss), cfg))
+        room = True
+        if reserve is not None:
+            for axis in (cfg.drive_anchor, cfg.sensor_anchor):
+                delta = predicted[:, axis] - np.linalg.norm(anchors[axis])
+                if np.ptp(travel.collector(delta, axis)) < count * reserve[axis]:
+                    room = False
+        scores.append(((room, np.linalg.slogdet(total)[1] + np.min(loss)), cfg))
     # Alternate the nominal target with a higher one on request. Count
     # actual profiles, so a failed move never consumes a contrast level.
     contrast = dataset["config"].get("force_contrast_enabled")
     profiled = sum(bool((s.get("metadata") or {}).get("sensor_force_profile")) for s in dataset["sweeps"])
     scales = (2., 1.) if contrast and profiled % 2 else (1.,)
-    for _, cfg in sorted(scores, key=lambda x: -x[0]):
+    for _, cfg in sorted(scores, key=lambda x: x[0], reverse=True):
         for scale in scales:
             try:
                 if write_sensor_force_profile(profile, dataset, anchors, [cfg], strand_tension_scale=scale, travel=travel):

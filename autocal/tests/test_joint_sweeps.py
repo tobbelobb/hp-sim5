@@ -131,6 +131,25 @@ def test_rejected_upper_excursion_brackets_other_lower_line_choices(tmp_path):
     assert _joint_grid(rough)[1][3][0] == -580.
 
 
+def test_failed_coupling_prefers_room_for_sensor_rewind_without_banning_short_arcs(tmp_path, monkeypatch):
+    rough, _ = measurements()
+    short = SweepConfig((0, 3), (-500., -400.), 1, 2)
+    wide = SweepConfig((0, 3), (360., 0.), 1, 2)
+    candidates = [short, wide]
+    monkeypatch.setattr("autocal.design.generate_candidate_sweeps", lambda **kwargs: candidates)
+    profile = tmp_path / "forces.json"
+    # The short path scores better for geometry, but its entire 84 mm
+    # sensor travel is less than a half-turn of the 30 mm drum.
+    assert design_profile(rough, ANCHORS, profile, 4) == short
+    rough["acquisition_rejections"] = [dict(
+        fixed_anchors=[2, 3], fixed_lengths=[200., 0.], drive_anchor=0, sensor_anchor=1,
+        evidence={"coupling_probes": [{"accepted": False, "reason": "hysteretic sensor return"}]},
+    )]
+    assert design_profile(rough, ANCHORS, profile, 4) == wide
+    candidates.remove(wide)
+    assert design_profile(rough, ANCHORS, profile, 4) == short
+
+
 def test_joint_acquisition_recovers_when_one_path_carries_a_direction(tmp_path, monkeypatch):
     rough, _ = measurements()
     # Omit the fourth rough path and only nine distinct poses remain for
