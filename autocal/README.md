@@ -114,6 +114,13 @@ a recording. Older profiled recordings can be replayed if they contain the
 required motor angles, commanded forces, encoder scale and stiffness inputs.
 Retired projected-angle and ellipse-only datasets may lack those observations.
 
+The default winding replay uses Python. Set `HP_KINEMATICS_REPLAY=native`
+to run the same encoder history through the [portable drum stack](../hp_kinematics/bindings/).
+The first call builds a host library with Make and a C99 compiler. The
+estimator still chooses the force station, prewind and candidate rope
+stiffness. The backend has no access to the printer or simulator. Leave the
+variable unset for the independent Python reference.
+
 The JSONL log records fit checks, path omissions, and the proposed commands.
 Headless simulation also writes `<dataset-stem>.headless/manifest.json`.
 Check its applied commands and final firmware readbacks to verify a run.

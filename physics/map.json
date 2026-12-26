@@ -269,7 +269,7 @@
       "fwd": "◐ read-only spool snapshot (`spool_snapshot.hpp`, `S5`), flex + K/V",
       "rrf": "◐ dual executed/planned LIFO stack (`spool_history.h`, 64-coil `float`), flex + K/V",
       "klipper": "◐ main-thread timeline LIFO stack (`spool_history.h`, 256-coil `double`), flex + K/V",
-      "autocal": "● LIFO coil stack (`SpoolStack`, 256-coil, `closest_rho` merge) behind one replay (`replay_spool_material`) for pose fit, VarPro and traced compliance probes; untraced probes use a bounded local fallback",
+      "autocal": "● `replay_spool_material` uses the independent Python stack or [portable C replay](hp_kinematics/bindings/). Both keep 256 coils and merge the closest adjacent ratios. Untraced probes use a bounded local fallback.",
       "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json), [RRF lifecycle](tests/python/test_rrf_spool_history.py), [Klipper winch](klipper/test/klippy/test_winch.py)",
       "links": "[A7](#a7), [A15](#a15)"
     },

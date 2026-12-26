@@ -15,6 +15,17 @@ build/test-cpp: tests/portable.c $(HEADERS)
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(WARNINGS) -x c++ -std=c++17 -fno-exceptions -fno-rtti -Iinclude $< -lm -o $@
 
+# Optional Python host bindings. Publish a complete shared object atomically
+# so independent test workers cannot dlopen a partially written library.
+.PHONY: bindings
+bindings: build/hp_host.so
+
+build/hp_host.so: bindings/host.c bindings/host.h include/spool_history.h include/hangprinter_homing.h Makefile
+	mkdir -p build
+	@set -e; temp="$@.$$$$"; trap 'rm -f "$$temp"' EXIT; \
+	$(CC) $(CPPFLAGS) -O2 $(CFLAGS) $(WARNINGS) -Wno-unused-function -std=c99 -fPIC -shared \
+		-Iinclude $< $(LDFLAGS) -lm -o "$$temp"; mv -f "$$temp" "$@"
+
 # Compile Flex once for both development drivers. The dependency files also
 # track changes to the portable headers and the included forward solver.
 FLEX := dev/flex

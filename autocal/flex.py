@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
@@ -599,6 +600,7 @@ class SpoolStack:
 
 ForceStation = Literal["direction_force", "proximal_strand"]
 ReplayStart = Literal["prewound", "unknown"]
+ReplayBackend = Literal["python", "native"]
 SPOOL_FORCE_STATIONS: Tuple[ForceStation, ...] = ("direction_force", "proximal_strand")
 SPOOL_REPLAY_STARTS: Tuple[ReplayStart, ...] = ("prewound", "unknown")
 
@@ -637,6 +639,7 @@ def replay_spool_material(
     *,
     force_station: ForceStation,
     start: ReplayStart = "prewound",
+    backend: Optional[ReplayBackend] = None,
 ) -> MaterialReplay:
     """Replay `(R, N)` encoder rows through one `SpoolStack` per axis and report material at `row_ends`.
 
@@ -654,29 +657,39 @@ def replay_spool_material(
       collector's trace starts in, so all history is known. `"unknown"` starts at each axis's first
       finite row on a drum of unknown history: payout past what the replay wound is counted in
       `unknown_payout_mm` and paid out 1:1.
+    - backend: `"python"` by default. Opt into the portable drum stack with
+      `"native"` or `HP_KINEMATICS_REPLAY=native`. Both use the same force
+      station conversion and candidate winding model above the replay loop.
     """
     if force_station not in SPOOL_FORCE_STATIONS:
         raise ValueError(f"force_station must be one of {SPOOL_FORCE_STATIONS}, got {force_station!r}")
     if start not in SPOOL_REPLAY_STARTS:
         raise ValueError(f"start must be one of {SPOOL_REPLAY_STARTS}, got {start!r}")
+    selected = os.environ.get("HP_KINEMATICS_REPLAY", "python") if backend is None else backend
+    if selected not in ("python", "native"):
+        raise ValueError(f"Unknown winding replay backend {selected!r}")
     lengths = np.asarray(lengths_mm, dtype=float)
     ends = np.asarray(row_ends, dtype=int)
     num_axes = lengths.shape[1] if lengths.ndim == 2 else 0
     shape = (ends.size, num_axes)
-    out_length, out_material, out_unknown = np.zeros(shape), np.zeros(shape), np.zeros(shape)
     if not lengths.size:
-        return MaterialReplay(out_length, out_material, out_unknown)
+        return MaterialReplay(np.zeros(shape), np.zeros(shape), np.zeros(shape))
     unknown_start = start == "unknown"
     if model.has_spool_physics:
         tensions = np.asarray(tensions_n, dtype=float)
         rho = (model.spool_rho_strand_matrix(tensions) if force_station == "proximal_strand"
                else model.spool_rho_matrix(tensions))
         rho_init = np.ones(num_axes) if unknown_start else model._arrays_for(num_axes)["rho_init"]
+        if selected == "native":
+            from hp_kinematics.bindings import replay
+
+            return MaterialReplay(*replay(lengths, rho, rho_init, ends, unknown_start=unknown_start))
     else:
         rho = np.ones_like(lengths)
         rho_init = np.ones(num_axes)
+    out_length, out_material, out_unknown = np.zeros(shape), np.zeros(shape), np.zeros(shape)
     stacks = [SpoolStack(r) for r in rho_init]
-    started = [not unknown_start] * num_axes
+    origin = [None if unknown_start else 0.] * num_axes
     unknown = np.zeros(num_axes)
     done = 0
     for index in np.argsort(ends, kind="stable"):
@@ -685,9 +698,9 @@ def replay_spool_material(
                 if not np.isfinite(lengths[row, axis]):
                     continue
                 target = float(lengths[row, axis])
-                if not started[axis]:
+                if origin[axis] is None:
                     stack.length_mm = stack.material_mm = target
-                    started[axis] = True
+                    origin[axis] = target
                     continue
                 if not model.has_spool_physics:
                     stack.length_mm = stack.material_mm = target
@@ -702,7 +715,11 @@ def replay_spool_material(
                         )
                     rho_val = stack.rho_init
                 if unknown_start and de > 0.0:
-                    unknown[axis] += max(de - sum(arc for arc, _ in stack.coils), 0.0)
+                    # Winding and unwinding within the observed travel range
+                    # only revisit known material. A new maximum pays out the
+                    # excess. Measuring it from the first reading avoids
+                    # classifying roundoff in a partially spent coil as unknown.
+                    unknown[axis] = max(unknown[axis], target - origin[axis])
                 stack.move(target, rho_val)
         done = max(done, ends[index])
         out_length[index] = [stack.length_mm for stack in stacks]
