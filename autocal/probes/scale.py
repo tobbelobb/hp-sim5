@@ -6,19 +6,19 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.flex import FlexModel
-from autocal.probes.material import _probe_rows, ProbeMaterial
+from autocal.probes.material import ProbeMaterial, _probe_rows
 from autocal.probes.mechanics import (
+    _MIN_STEP_SENSITIVITY_MM,
     _evaluate_step_compatibility,
     _line_description,
-    _MIN_STEP_SENSITIVITY_MM,
     _position_at_lengths,
     _step_model_inputs,
     _structural_compliance_array,
 )
 from autocal.probes.steps import (
+    _MIN_FORCE_STEP_N,
     _extract_row_transients,
     _group_antiphase_buckets,
-    _MIN_FORCE_STEP_N,
     _parse_estimator,
     _record_probe_steps,
     _select_level_pairs,
@@ -76,10 +76,11 @@ def _estimate_compliance_scale_at(
     num_transient_steps = 0
     has_struct_compliance = bool(np.any(structural_compliance > 0.0))
     for row, transients in zip(rows, row_transients):
-        (_, _, _, _, phase_role, _, _, sensor, held, forces, lengths, levels, mm_per_deg, _) = row
+        sensor, held = row.sensor, row.held
+        forces, lengths = row.forces_n, row.lengths_mm
+        levels = row.levels
         level_pairs = _select_level_pairs(
-            forces, lengths, levels, sensor, mm_per_deg,
-            pairs=pairs, est_mode=est_mode, branch=branch,
+            row, pairs=pairs, est_mode=est_mode, branch=branch,
             friction_reversal_filtered=friction_reversal_filtered,
         )
         probe_steps = []
@@ -114,7 +115,7 @@ def _estimate_compliance_scale_at(
             measured = float(material[j, sensor] - material[i, sensor])
             unknown_step = float(coords.unknown_payout_mm[j, sensor] - coords.unknown_payout_mm[i, sensor])
             fallback_unknown_payout_mm += unknown_step
-            if branch == "unloading" and phase_role != "antiphase":
+            if branch == "unloading" and row.phase_role != "antiphase":
                 unknown_winding_payout_mm += unknown_step
             creep_mm, creep_deg, used_transient = _transient_creep_for_step(
                 transients, i, j, d_force, use_transient=use_transient, branch=branch,

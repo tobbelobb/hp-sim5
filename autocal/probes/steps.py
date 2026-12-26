@@ -5,10 +5,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from autocal.compliance_sysid import fit_step_transient, is_antiphase_delta
 from autocal.flex import FlexModel
-from autocal.probes.material import ProbeCoordinates, ProbeMaterial
+from autocal.probes.material import ProbeCoordinates, ProbeMaterial, ProbeRow
 from autocal.probes.mechanics import _position_at_lengths, _step_terms
+from autocal.probes.transients import fit_step_transient, is_antiphase_delta
 
 _MIN_FORCE_STEP_N = 0.05
 
@@ -50,12 +50,7 @@ def _resolved_shortening(levels, lengths, sensor, mm_per_degree):
 
 
 def _extract_adjacent_transients(
-    levels: Sequence[dict],
-    forces: np.ndarray,
-    lengths: np.ndarray,
-    mm_per_deg: np.ndarray,
-    sensor: int,
-    held: Sequence[int],
+    row: ProbeRow,
     anchors_arr: np.ndarray,
     offsets: np.ndarray,
     stiffness: float,
@@ -73,6 +68,7 @@ def _extract_adjacent_transients(
     transition's endpoints), so reversals and crossings into storage of another winding density
     during settling are replayed rather than scaled by one effective density.
     """
+    levels, sensor = row.levels, row.sensor
     results: Dict[int, Dict[str, object]] = {}
     for m in range(1, len(levels)):
         if m not in coordinates.transients:
@@ -82,7 +78,7 @@ def _extract_adjacent_transients(
         angles_deg = trace.get("angles_deg") if isinstance(trace, dict) else None
         if not isinstance(t_ms, list) or not isinstance(angles_deg, list) or len(t_ms) != len(angles_deg) or len(t_ms) < 2:
             continue
-        d_force = float(forces[m] - forces[m - 1])
+        d_force = float(row.forces_n[m] - row.forces_n[m - 1])
         if abs(d_force) < _MIN_FORCE_STEP_N:
             continue
         try:
@@ -90,12 +86,12 @@ def _extract_adjacent_transients(
             ang = np.asarray(angles_deg, dtype=float)
         except (TypeError, ValueError):
             continue
-        if ang.ndim != 2 or ang.shape[1] != len(mm_per_deg):
+        if ang.ndim != 2 or ang.shape[1] != len(row.mm_per_deg):
             continue
         start, samples, end = coordinates.transients[m]
-        position = _position_at_lengths(anchors_arr, lengths[m - 1], offsets, swivel=swivel)
+        position = _position_at_lengths(anchors_arr, row.lengths_mm[m - 1], offsets, swivel=swivel)
         terms = _step_terms(
-            anchors_arr, position, sensor, held, d_force, end - start,
+            anchors_arr, position, sensor, row.held, d_force, end - start,
             stiffness, strands, advantage, extra,
             swivel=swivel, structural_compliance=structural_compliance,
         )
@@ -161,7 +157,7 @@ def _parse_estimator(
 
 
 def _extract_row_transients(
-    rows,
+    rows: Sequence[ProbeRow],
     anchors_arr: np.ndarray,
     offsets: np.ndarray,
     stiffness: float,
@@ -180,11 +176,9 @@ def _extract_row_transients(
     companion_rev_ratios: List[float] = []
     run_transient = bool(use_transient and branch != "unloading")
     for row in rows:
-        (_, _, _, _, phase_role, _, _, sensor, held, forces, lengths, levels, mm_per_deg, _) = row
         transients = (
             _extract_adjacent_transients(
-                levels, forces, lengths, mm_per_deg, sensor, held, anchors_arr, offsets,
-                stiffness, strands, advantage, extra,
+                row, anchors_arr, offsets, stiffness, strands, advantage, extra,
                 coordinates=probe_material.coordinates(material_model, row),
                 swivel=swivel, structural_compliance=structural_compliance,
             )
@@ -192,7 +186,7 @@ def _extract_row_transients(
             else {}
         )
         row_transients.append(transients)
-        if phase_role == "antiphase" and 1 in transients and 2 in transients:
+        if row.phase_role == "antiphase" and 1 in transients and 2 in transients:
             tr1, tr2 = transients[1], transients[2]
             if tr1["d_force"] > 0.0 and tr2["d_force"] > 0.0 and tr1["fit"]["has_trace"] and tr2["fit"]["has_trace"]:
                 k1, k2 = float(tr1["fit"]["k_el"]), float(tr2["fit"]["k_el"])
@@ -203,11 +197,7 @@ def _extract_row_transients(
 
 
 def _select_level_pairs(
-    forces: np.ndarray,
-    lengths: np.ndarray,
-    levels: Sequence[dict],
-    sensor: int,
-    mm_per_deg: np.ndarray,
+    row: ProbeRow,
     *,
     pairs: Optional[Sequence[Tuple[int, int]]],
     est_mode: str,
@@ -216,10 +206,11 @@ def _select_level_pairs(
 ) -> Sequence[Tuple[int, int]]:
     if pairs is not None:
         return pairs
+    forces = row.forces_n
     if est_mode == "continued":
         # The first pull may take up a static bearing difference. Require
         # two consecutive shortening motions at increasing commanded force.
-        shortening = _resolved_shortening(levels, lengths, sensor, mm_per_deg)
+        shortening = _resolved_shortening(row.levels, row.lengths_mm, row.sensor, row.mm_per_deg)
         return [(i, j) for i, j in _continuation_loading_pairs(forces) if shortening[i - 1] and shortening[j - 1]]
     if friction_reversal_filtered:
         cont = _continuation_loading_pairs(forces)
@@ -324,7 +315,7 @@ def _group_antiphase_buckets(
 
 
 def _record_probe_steps(
-    row,
+    row: ProbeRow,
     held_idx: Sequence[int],
     probe_steps: List[dict],
     pair_buckets: Dict[tuple, dict],
@@ -332,13 +323,12 @@ def _record_probe_steps(
 ) -> None:
     if not probe_steps:
         return
-    sweep_idx, probe_idx, direction, pair_id, phase_role, antiphase_verified, phase_levels, sensor, *_, period_deg = row
-    if pair_id is not None and (antiphase_verified or phase_levels is not None):
-        bucket_key = (sweep_idx, direction, str(pair_id), sensor, tuple(held_idx))
-        role = str(phase_role) if phase_role in ("primary", "antiphase") else f"probe_{probe_idx}"
-        bucket = pair_buckets.setdefault(bucket_key, {"roles": {}, "period_deg": period_deg})
+    if row.pair_id is not None and (row.antiphase_verified or row.phase_levels is not None):
+        bucket_key = (row.sweep_idx, row.direction, str(row.pair_id), row.sensor, tuple(held_idx))
+        role = row.phase_role if row.phase_role in ("primary", "antiphase") else f"probe_{row.probe_idx}"
+        bucket = pair_buckets.setdefault(bucket_key, {"roles": {}, "period_deg": row.period_deg})
         bucket["roles"].setdefault(role, []).extend(probe_steps)
-        if phase_levels is not None:
-            bucket["phase_levels"] = phase_levels
+        if row.phase_levels is not None:
+            bucket["phase_levels"] = row.phase_levels
     else:
-        ungrouped.extend((sweep_idx, sensor, (s,)) for s in probe_steps)
+        ungrouped.extend((row.sweep_idx, row.sensor, (s,)) for s in probe_steps)

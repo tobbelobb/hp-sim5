@@ -222,6 +222,8 @@
             "autocal/pose_fit.py",
             "autocal/closure_fit.py",
             "autocal/compliance.py",
+            "autocal/probes/material.py",
+            "autocal/probes/mechanics.py",
             "autocal/range_model.py"
           ]
         },
@@ -608,6 +610,9 @@
           ],
           "touches": [
             "autocal/compliance.py",
+            "autocal/probes/mechanics.py",
+            "autocal/probes/scale.py",
+            "autocal/probes/joint.py",
             "autocal/closure_fit.py"
           ]
         },
@@ -619,7 +624,10 @@
             "A17"
           ],
           "touches": [
-            "autocal/compliance.py",
+            "autocal/compliance_sysid.py",
+            "autocal/probes/material.py",
+            "autocal/probes/steps.py",
+            "autocal/probes/transients.py",
             "autocal/control/behaviors/sweep_data_collection.mjs"
           ]
         },

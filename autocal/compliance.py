@@ -14,16 +14,20 @@ import numpy as np
 from autocal.dataset_roles import has_compliance_probes
 from autocal.flex import FlexModel
 from autocal.probes.joint import _rope_and_structural_compliance_at
+from autocal.probes.material import ProbeCoordinates as ProbeCoordinates
 from autocal.probes.material import (
-    _default_forbidden_anchors,
-    _probe_material_lengths as _probe_material_lengths,
-    _probe_rows as _probe_rows,
-    ProbeCoordinates as ProbeCoordinates,
     ProbeMaterial,
+    _default_forbidden_anchors,
 )
-from autocal.probes.mechanics import _line_description as _line_description, _structural_compliance_array
-from autocal.probes.scale import _estimate_compliance_scale_at, _MAX_PLAUSIBLE_K, _MIN_PLAUSIBLE_K
-from autocal.probes.steps import _extract_adjacent_transients as _extract_adjacent_transients
+from autocal.probes.material import _probe_material_lengths as _probe_material_lengths
+from autocal.probes.material import _probe_rows as _probe_rows
+from autocal.probes.mechanics import _line_description as _line_description
+from autocal.probes.mechanics import _structural_compliance_array
+from autocal.probes.scale import (
+    _MAX_PLAUSIBLE_K,
+    _MIN_PLAUSIBLE_K,
+    _estimate_compliance_scale_at,
+)
 
 ADAPTIVE_MIN_STEPS = 8
 ADAPTIVE_MIN_EFFECTIVE_STEPS = 6.0

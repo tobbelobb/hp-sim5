@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 
@@ -36,7 +36,35 @@ def _cogging_period_deg(dataset: dict, probe: dict, sensor: int) -> float:
     return 1440.0 / steps
 
 
-def _probe_rows(dataset: dict):
+class ProbeRow(NamedTuple):
+    """One validated fixed-pose probe in acquisition order.
+
+    Lengths are encoder travel. ProbeMaterial reconstructs material lengths
+    at the estimated rope stiffness. The field order is retained for existing
+    tuple readers in experiment scripts.
+    """
+
+    sweep_idx: int
+    probe_idx: int
+    direction: int
+    pair_id: object
+    phase_role: Optional[str]
+    antiphase_verified: bool
+    phase_levels: Optional[List[dict]]
+    sensor: int
+    held: List[int]
+    forces_n: np.ndarray
+    lengths_mm: np.ndarray
+    levels: List[dict]
+    mm_per_deg: np.ndarray
+    period_deg: float
+
+    @property
+    def key(self) -> Tuple[int, int]:
+        return self.sweep_idx, self.probe_idx
+
+
+def _probe_rows(dataset: dict) -> Iterator[ProbeRow]:
     config = dataset.get("config") or {}
     mm_raw = config.get("mm_per_degree")
     num_anchors = int(dataset.get("num_anchors", 0))
@@ -80,7 +108,7 @@ def _probe_rows(dataset: dict):
                     )
                     if 0 <= a < num_anchors and a != sensor
                 )
-            yield (
+            yield ProbeRow(
                 sweep_idx,
                 probe_idx,
                 int(probe.get("direction", 0)),
@@ -194,14 +222,13 @@ class ProbeMaterial:
         self.traced = ProbeSpoolReplay(dataset, anchors=anchors, home_offsets_mm=home_offsets_mm)
         self._cache: Dict[tuple, ProbeCoordinates] = {}
 
-    def coordinates(self, model: FlexModel, row) -> ProbeCoordinates:
-        sweep_idx, probe_idx = row[0], row[1]
-        forces, lengths, levels, mm_per_deg = row[9], row[10], row[11], row[12]
-        lengths = np.asarray(lengths, dtype=float)
-        key = (sweep_idx, probe_idx, spool_model_key(model, lengths.shape[1]))
+    def coordinates(self, model: FlexModel, row: ProbeRow) -> ProbeCoordinates:
+        forces, lengths = row.forces_n, row.lengths_mm
+        levels, mm_per_deg = row.levels, row.mm_per_deg
+        key = (*row.key, spool_model_key(model, lengths.shape[1]))
         if key in self._cache:
             return self._cache[key]
-        traced = (sweep_idx, probe_idx) in self.traced.keys
+        traced = row.key in self.traced.keys
         if not model.has_spool_physics:
             transients = {}
             for m in range(1, len(levels)):
@@ -214,10 +241,10 @@ class ProbeMaterial:
             local_transients = {m: (local.material_mm[level_rows[m - 1]], local.material_mm[rows],
                                     local.material_mm[level_rows[m]]) for m, rows in sample_rows.items()}
             if traced:
-                replay = self.traced.replays(model)[(sweep_idx, probe_idx)]
+                replay = self.traced.replays(model)[row.key]
                 material = lengths + replay.correction_mm
                 transients = dict(local_transients)
-                for m, sample in self.traced.sample_replays(model).get((sweep_idx, probe_idx), {}).items():
+                for m, sample in self.traced.sample_replays(model).get(row.key, {}).items():
                     samples = _trace_samples(levels[m], mm_per_deg)
                     if samples is not None and samples.shape[0] == sample.length_mm.shape[0]:
                         transients[m] = (material[m - 1], samples + sample.correction_mm, material[m])

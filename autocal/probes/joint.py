@@ -6,19 +6,19 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.flex import FlexModel
-from autocal.probes.material import _probe_rows, ProbeMaterial
+from autocal.probes.material import ProbeMaterial, _probe_rows
 from autocal.probes.mechanics import (
-    _line_description,
     _MAX_STIFFNESS_COND,
     _MIN_STEP_SENSITIVITY_MM,
+    _line_description,
     _position_at_lengths,
     _structural_compliance_array,
 )
 from autocal.probes.scale import _MAX_RELATIVE_K_STD
 from autocal.probes.steps import (
+    _MIN_FORCE_STEP_N,
     _extract_row_transients,
     _group_antiphase_buckets,
-    _MIN_FORCE_STEP_N,
     _parse_estimator,
     _record_probe_steps,
     _select_level_pairs,
@@ -75,13 +75,14 @@ def _rope_and_structural_compliance_at(
     ungrouped: List[Tuple[int, int, Tuple[dict, ...]]] = []
     pair_buckets: Dict[tuple, dict] = {}
     for row, transients in zip(rows, row_transients):
-        (sweep_idx, probe_idx, _, _, _, _, _, sensor, held, forces, lengths, levels, mm_per_deg, _) = row
+        sensor, held = row.sensor, row.held
+        forces, lengths = row.forces_n, row.lengths_mm
+        levels = row.levels
         held_idx = list(held)
         if len(held_idx) < anchors_arr.shape[1] or sensor in held_idx:
             continue
         level_pairs = _select_level_pairs(
-            forces, lengths, levels, sensor, mm_per_deg,
-            pairs=None, est_mode=est_mode, branch=None,
+            row, pairs=None, est_mode=est_mode, branch=None,
             friction_reversal_filtered=friction_reversal_filtered,
         )
         probe_steps = []
@@ -113,7 +114,7 @@ def _rope_and_structural_compliance_at(
                 "unit": unit, "c_rope_unit": c_rope_unit,
                 "raw_dm_held": raw_dm_held, "raw_dm_s": raw_dm_s, "creep_mm": creep_mm,
                 "i": i, "j": j, "row": row,
-                "traced_probe": (sweep_idx, probe_idx) if (sweep_idx, probe_idx) in probe_material.traced.keys else None,
+                "traced_probe": row.key if row.key in probe_material.traced.keys else None,
                 "start_deg": float(levels[i]["mu_deg"][sensor]),
                 "el_end_deg": float(levels[j]["mu_deg"][sensor]) - creep_deg,
                 "used_transient": used_transient,
