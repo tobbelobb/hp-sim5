@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { formatCallSite, getDebugState, parseCallSite } from './debug_trace.mjs';
-import { resolveRrfSimulatorConfig } from './machine_type.mjs';
+import { resolveRrfSimulatorConfig, RRF_SIM_VSD_PATH } from './machine_type.mjs';
 import { STEP_CLOCK_HZ_RRF_HOST } from '../../../integrations/rrf/rrfFirmwareModel.js';
 export { waitForRrfSimulator } from '../../../integrations/rrf/rrf_http_bridge_cli_config.mjs';
 
@@ -8,7 +8,7 @@ export const DEFAULT_FEED = 2000;
 export const DEFAULT_RRF_PORT = 8081;
 export const DEFAULT_RRF_SERVER = `http://localhost:${DEFAULT_RRF_PORT}`;
 export const RRF_SIM_BINARY = './RRF/build/rrf_simulator';
-export const RRF_SIM_VSD_PATH = 'RRF/run/vsd';
+export { RRF_SIM_VSD_PATH };
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

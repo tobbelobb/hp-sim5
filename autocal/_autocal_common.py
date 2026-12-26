@@ -36,8 +36,10 @@ import machines
 
 DEFAULT_RRF_PORT = 8081
 RRF_SIM_VSD_PATH = "RRF/run/vsd"
-RRF_SIM_DEFAULT_CONFIG = "sys/config_slideprinter.g"
-RRF_SIM_LINE_LAYER_CONFIG = "sys/config_slideprinter_w_line_layers.g"
+RRF_SIM_DEFAULT_CONFIG, RRF_SIM_LINE_LAYER_CONFIG = (
+    str(Path(machines.line_layering_variant(machines.machine("slideprinter"), layered)["rrf_config"])
+        .relative_to(RRF_SIM_VSD_PATH)) for layered in (False, True)
+)
 
 FULL_AUTO_STOP_REASON_PATIENCE = "patience"
 STABLE_STOP_REASON = "stable-estimate"
@@ -51,17 +53,10 @@ NORMAL_STOP_REASONS = (
 # Two sessions join where one stopped reading its encoders and the next started.
 SPOOL_TRACE_JOIN_TOLERANCE_MM = 1.0
 
-_MACHINE_TYPE_ALIASES = {
-    "hp3": "hangprinter_3",
-    "hp4": "hangprinter_4",
-    "hp5": "hangprinter_5",
-    "hp5_pulley_reduced": "hangprinter_5_pulley_reduced",
-    "v3": "hangprinter_3",
-    "v4": "hangprinter_4",
-    "four_high_anchors": "skycam",
-    "cube_corners": "cubecorners",
-}
 MACHINE_TYPE_CHOICES = tuple(machine.value for machine in MachineType)
+_MACHINE_TYPE_ALIASES = {
+    alias: name for name in MACHINE_TYPE_CHOICES for alias in machines.machine(name)["nicknames"]
+}
 MACHINE_TYPE_INPUT_CHOICES = tuple(dict.fromkeys((*MACHINE_TYPE_CHOICES, *_MACHINE_TYPE_ALIASES.keys())))
 MACHINE_TYPE_CHOICES_STR = " | ".join(MACHINE_TYPE_INPUT_CHOICES)
 
