@@ -8,6 +8,7 @@
     "build:native": "node scripts/build_native_physics.mjs",
     "test:invariants": "cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test semantic_invariants && .venv/bin/python -m pytest -q tests/python/test_semantic_invariants.py",
     "test:journey": "node --test tests/print_journey.test.mjs",
+    "test:portable": "make -C hp_kinematics check && hp_kinematics/dev/flex/test.sh && hp_kinematics/dev/forward/test.sh",
     "test:kinematics": "scripts/test_kinematics.sh",
     "test:physics": "node --test tests/benchmark/hp4_logo_stability.test.mjs tests/benchmark/hp4_stability.test.mjs tests/benchmark/hp4_pretension.test.mjs",
     "test": "scripts/run_ci_tests.sh core",

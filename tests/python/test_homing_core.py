@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-HEADER = Path(__file__).resolve().parents[2] / 'forward-transform-dev/hangprinter-forward-transform'
+HEADER = Path(__file__).resolve().parents[2] / 'hp_kinematics/include'
 RUNNING, DONE, FAILED = range(3)
 BAD_CONFIG, NO_FIT, TOO_LATE = 1, 5, 7
 WEIGHT_N, MM_PER_TURN, ROTOR_KG = 10., 190., .06

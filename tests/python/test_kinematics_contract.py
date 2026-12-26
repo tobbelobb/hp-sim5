@@ -56,8 +56,8 @@ def test_autocal_against_plane_a_controller_targets(target):
 
 @pytest.fixture(scope="module")
 def forward_driver(tmp_path_factory):
-    flex = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
-    forward = ROOT / "forward-transform-dev/hangprinter-forward-transform"
+    flex = ROOT / "hp_kinematics/dev/flex"
+    forward = ROOT / "hp_kinematics/dev/forward"
     driver = tmp_path_factory.mktemp("forward") / "test_forward_driver"
     subprocess.run(["c++", "-std=c++20", "-I", flex, flex / "flex.cpp", flex / "flex_qp.cpp",
                     flex / "flex_tikhonov.cpp", forward / "test_forward_driver.cpp", "-o", driver],
@@ -82,8 +82,8 @@ def test_dev_forward_pose_from_reference_payout(forward_driver, poses, atol_mm):
 
 
 def test_forward_cli_freezes_contact_state_through_pose_queries(tmp_path):
-    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
-    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    flex = ROOT / 'hp_kinematics/dev/flex'
+    forward = ROOT / 'hp_kinematics/dev/forward'
     executable = tmp_path / 'quadratic'
     subprocess.run(['c++', '-std=c++20', '-DRUN_DATASET_CLI', '-I', flex, flex / 'flex.cpp',
                     flex / 'flex_qp.cpp', flex / 'flex_tikhonov.cpp',
@@ -111,8 +111,8 @@ def test_forward_cli_freezes_contact_state_through_pose_queries(tmp_path):
 
 
 def test_standalone_storage_defaults_keep_legacy_model(tmp_path):
-    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
-    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    flex = ROOT / 'hp_kinematics/dev/flex'
+    forward = ROOT / 'hp_kinematics/dev/forward'
     executable = tmp_path / 'spool_defaults'
     source = dedent("""\
         #include <cassert>
@@ -139,8 +139,8 @@ def test_standalone_storage_defaults_keep_legacy_model(tmp_path):
 
 
 def test_spool_history_reference_contract_across_layers(tmp_path):
-    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
-    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    flex = ROOT / 'hp_kinematics/dev/flex'
+    forward = ROOT / 'hp_kinematics/dev/forward'
     quadratic = tmp_path / 'quadratic_s5'
     subprocess.run(['c++', '-std=c++20', '-DRUN_DATASET_CLI', '-I', flex, flex / 'flex.cpp',
                     flex / 'flex_qp.cpp', flex / 'flex_tikhonov.cpp',

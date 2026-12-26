@@ -113,10 +113,10 @@ The preferred order of implementation is:
     To enforce that stopping rule, open gaps in [physics/status.json](physics/status.json) are ranked by measured millimetres from ablations on held-out error, print accuracy,
     or Autocal anchor error ([physics/README.md](physics/README.md#gaps-measured-ablations-and-stopping-rule)). Any effect whose measured impact falls below its benchmark noise floor is deferred rather than modeled further.
  4. Learn to simulate the phenomenon in hp-sim-3d so that it fits measured data.
- 5. Implement the translation step, ie the list-to-list transform, both forwards and inverse if needed, into relevant development subrepos such as
-    - forward-transform-dev/hangprinter-forward-transform/, and
-    - flex-compensation-dev/hangprinter-flex-compensation/
- 6. Then implement the new kinematics into klipper and RRF/ReprapFirmware subrepos.
+ 5. Implement the translation step, both forward and inverse as needed, in
+    [hp_kinematics](hp_kinematics/README.md). Exercise it with the
+    [Forward](hp_kinematics/dev/forward/) and [Flex](hp_kinematics/dev/flex/) development tools.
+ 6. Test the staged source in the Klipper and RRF host adapters, then export and verify both firmware distributions.
  7. Then learn to compensate for and find relevant parameters for the new kinematics in autocal/...
 
 

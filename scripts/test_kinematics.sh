@@ -23,7 +23,7 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
   tests/python/test_kinematics_contract.py \
   tests/python/test_semantic_invariants.py \
-  tests/python/test_swivel_pulleys.py::test_firmware_copies_of_the_geometry_header_are_identical \
+  tests/python/test_kinematics_distribution.py \
   tests/python/test_swivel_pulleys.py::test_klipper_fixed_sheave_state_and_autocal_range_inverse \
   tests/python/test_swivel_pulleys.py::test_klipper_sheave_wrappers_are_read_only \
   tests/python/test_swivel_pulleys.py::test_klipper_reference_payouts \

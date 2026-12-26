@@ -21,7 +21,7 @@ from autocal.spool_model import WinchSpoolModel
 from .kinematics_reference import FIXTURES, MACHINE, POSES, plane_a_targets
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'))
+sys.path.insert(0, str(ROOT / 'hp_kinematics/dev/flex'))
 from test_swivel import reference  # noqa: E402
 
 # COPacabana.xml entry points relative to PlaneA P0, and platform attachments (mm)
@@ -36,19 +36,6 @@ MOTOR = json.loads((FIXTURES / "motor_cases.json").read_text())
 
 def swivel_lengths(p):
     return np.array([reference(a, u, r, np.asarray(p, float))[0] for a, u, r in zip(ANCHORS, AXES, RADII)])
-
-
-def test_firmware_copies_of_the_geometry_header_are_identical():
-    dev = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h').read_bytes()
-    assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h').read_bytes() == dev
-    assert (ROOT / 'klipper/klippy/chelper/swivel_pulley.h').read_bytes() == dev
-    for header in ('sheave_route.h', 'spool_history.h', 'physics_state.h'):
-        canonical = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation' / header).read_bytes()
-        assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics' / header).read_bytes() == canonical
-        assert (ROOT / 'klipper/klippy/chelper' / header).read_bytes() == canonical
-    homing = (ROOT / 'forward-transform-dev/hangprinter-forward-transform/hangprinter_homing.h').read_bytes()
-    assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/hangprinter_homing.h').read_bytes() == homing
-    assert (ROOT / 'klipper/klippy/chelper/hangprinter_homing.h').read_bytes() == homing
 
 
 @pytest.fixture(scope='module')
@@ -356,7 +343,7 @@ def test_cross_layer_s5_s6_multi_reversal_trajectory(tmp_path, firmware_simulato
     klipper_seq = np.array(klipper_seq, dtype=float)
 
     # 3. Flex C++ library compiled with exact COPacabana config (match RRF/Klipper S5/S6)
-    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    flex_dir = ROOT / "hp_kinematics/dev/flex"
     flex_exe = tmp_path / "flex_copa"
     flex_src = tmp_path / "flex_copa.cpp"
     flex_src.write_text(r'''
@@ -854,7 +841,7 @@ def test_cross_layer_l1_l3_s4_parity(tmp_path, firmware_simulator, klipper_api):
     expected_motor = np.array([st.preview_enc(float(rest_payout[i]), float(rho_now[i])) for i, st in enumerate(stacks)])
 
     # 4. Flex C++ library via FlexConfig directly so spoolRadii=49 and ea=1e6 match COPacabana exactly.
-    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    flex_dir = ROOT / "hp_kinematics/dev/flex"
     probe_src = tmp_path / "flex_l3_probe.cpp"
     probe_src.write_text(r'''
 #include <iostream>

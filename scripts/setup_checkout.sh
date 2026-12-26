@@ -18,9 +18,7 @@ fi
 
 # The same submodules as in .github/workflows/nodejs.yml.
 for path in klipper RRF/ReprapFirmware RRF/RRFLibraries RRF/CANlib \
-    autocal/auto-calibration-simulation-for-hangprinter \
-    forward-transform-dev/hangprinter-forward-transform \
-    flex-compensation-dev/hangprinter-flex-compensation; do
+    autocal/auto-calibration-simulation-for-hangprinter; do
   [[ -z "$(ls -A "$path")" ]] || continue
   copy=()
   [[ ! -d "$git_dir/modules/$path" ]] || copy=(--reference "$git_dir/modules/$path" --dissociate)
