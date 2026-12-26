@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
 """
 Synthetic dataset test harness for the Hangprinter forward transforms.
-Reads the JSONL datasets, feeds them to the three solver binaries, and prints a brief report.
+Use --klipper to include the installed host solver alongside the three C++ drivers.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import random
 import statistics
 import subprocess
 import sys
+import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Sequence
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent
 DATASETS = ROOT / "datasets"
 BUILD = ROOT / "build"
 MAX_ANCHORS = 8  # solver supports up to CubeCorners
-MM_TO_DEG = 360.0 / (2.0 * math.pi * 75.0)  # approx conversion for 75 mm spool
 GEOMETRY_ORDER = ["HP5", "Slideprinter", "Spidercam", "CubeCorners"]
 # Treat solutions with larger error as failures in summary stats.
 MAX_SUCCESS_ERR_MM = 10.0
@@ -102,46 +103,6 @@ def load_samples(pattern: str) -> List[Sample]:
     return samples
 
 
-def add_gaussian_noise(samples: Sequence[Sample], sigma_mm: float, rng: random.Random) -> List[Sample]:
-    noisy: List[Sample] = []
-    sigma_deg = sigma_mm * MM_TO_DEG
-    for s in samples:
-        motors = [m + rng.gauss(0.0, sigma_deg) for m in s.motor_deg]
-        noisy.append(
-            Sample(
-                anchors=s.anchors,
-                motor_deg=motors,
-                gt=s.gt,
-                geometry=s.geometry,
-                dataset=s.dataset,
-                anchor_set=s.anchor_set,
-                config=s.config,
-                unsupported=s.unsupported,
-            )
-        )
-    return noisy
-
-
-def add_bias(samples: Sequence[Sample], biases_mm: Sequence[float]) -> List[Sample]:
-    biases_deg = [b * MM_TO_DEG for b in biases_mm]
-    biased: List[Sample] = []
-    for s in samples:
-        motors = [m + biases_deg[i % len(biases_deg)] for i, m in enumerate(s.motor_deg)]
-        biased.append(
-            Sample(
-                anchors=s.anchors,
-                motor_deg=motors,
-                gt=s.gt,
-                geometry=s.geometry,
-                dataset=s.dataset,
-                anchor_set=s.anchor_set,
-                config=s.config,
-                unsupported=s.unsupported,
-            )
-        )
-    return biased
-
-
 DEFAULT_CONFIG = {
     "spool_buildup_factor": 0.043003,
     "spool_r_in_origin": [75.0],
@@ -149,6 +110,7 @@ DEFAULT_CONFIG = {
     "motor_gear_teeth": 20.0,
     "mechanical_advantage": [2.0, 2.0, 2.0, 2.0, 4.0],
     "lines_per_spool": [1.0],
+    "lines_per_axis": [1.0],
     "min_force": 3.0,
     "max_force": 120.0,
     "spring_k_per_unit_length": 20000.0,
@@ -179,51 +141,70 @@ def _broadcast_array(value: Any, count: int, default: Any) -> List[float]:
     return [float(x) for x in arr]
 
 
+def resolve_config(cfg: Dict[str, Any], count: int) -> dict:
+    """Resolve the same per-axis settings for injection and both host interfaces."""
+    params = {**DEFAULT_CONFIG, **cfg}
+    if cfg.get("spool_r_in_origin") is None:
+        params["spool_r_in_origin"] = cfg.get("spool_r")
+    for key in ("spool_r_in_origin", "mechanical_advantage", "lines_per_spool",
+                "lines_per_axis", "min_force", "max_force", "guy_wire_lengths"):
+        params[key] = _broadcast_array(params[key], count, DEFAULT_CONFIG[key])
+    for key in ("spool_gear_teeth", "motor_gear_teeth", "spool_buildup_factor"):
+        params[key] = float(params[key])
+        if not math.isfinite(params[key]) or (key != "spool_buildup_factor" and params[key] <= 0):
+            raise ValueError(f"Invalid {key}")
+    for key in ("spool_r_in_origin", "mechanical_advantage", "lines_per_spool", "lines_per_axis"):
+        if any(not math.isfinite(v) or v <= 0 for v in params[key]):
+            raise ValueError(f"Invalid {key}")
+    return params
+
+
+def perturb_ranges(sample: Sample, errors_mm: Sequence[float]) -> Sample:
+    """Add signed effector range errors at the measured angles, before motion rounding."""
+    if len(errors_mm) != len(sample.motor_deg) or len(sample.motor_deg) != len(sample.anchors):
+        raise ValueError("Expected one range error and one motor angle per anchor")
+    cfg = resolve_config(sample.config, len(sample.anchors))
+    gear = cfg["spool_gear_teeth"] / cfg["motor_gear_teeth"]
+    motors = []
+    for i, (motor, error) in enumerate(zip(sample.motor_deg, errors_mm)):
+        # Invert the change from the current radius. The direct difference
+        # of two absolute angles loses precision for very small buildup.
+        u = cfg["mechanical_advantage"][i]
+        scale = 360 * gear * u / math.tau
+        slope = -u * cfg["lines_per_spool"][i] * cfg["spool_buildup_factor"]
+        radius = cfg["spool_r_in_origin"][i] + motor * slope / (2 * scale)
+        square = radius * radius + error * slope
+        if not (radius > 0 and math.isfinite(square) and square >= 0):
+            raise ValueError(f"Axis {i} leaves the physical drum branch")
+        motors.append(motor + 2 * scale * error / (radius + math.sqrt(square)))
+    return replace(sample, motor_deg=motors)
+
+
+def add_gaussian_noise(samples: Sequence[Sample], sigma_mm: float, rng: random.Random) -> List[Sample]:
+    return [perturb_ranges(s, [rng.gauss(0., sigma_mm) for _ in s.motor_deg]) for s in samples]
+
+
+def add_bias(samples: Sequence[Sample], biases_mm: Sequence[float]) -> List[Sample]:
+    if len(biases_mm) == 0:
+        raise ValueError("Expected at least one bias")
+    return [perturb_ranges(s, [biases_mm[i % len(biases_mm)] for i in range(len(s.motor_deg))])
+            for s in samples]
+
+
 def make_config_header(cfg: Dict[str, Any], num_anchors: int) -> str:
-    spool_buildup = float(cfg.get("spool_buildup_factor", DEFAULT_CONFIG["spool_buildup_factor"]))
-    spring_k = float(cfg.get("spring_k_per_unit_length", DEFAULT_CONFIG["spring_k_per_unit_length"]))
-    mover_weight = float(cfg.get("mover_weight", DEFAULT_CONFIG["mover_weight"]))
-    spool_gear = float(cfg.get("spool_gear_teeth", DEFAULT_CONFIG["spool_gear_teeth"]))
-    motor_gear = float(cfg.get("motor_gear_teeth", DEFAULT_CONFIG["motor_gear_teeth"]))
-    steps_per_rev = 360.0  # motor_samples are in degrees
-    use_flex = bool(cfg.get("use_flex", True))
-    ignore_gravity = bool(cfg.get("ignore_gravity", False))
-    ignore_pretension = bool(cfg.get("ignore_pretension", False))
-    lambda_reg = float(cfg.get("lambda_reg", DEFAULT_CONFIG["lambda_reg"]))
-    tol = float(cfg.get("tol", DEFAULT_CONFIG["tol"]))
-    max_iters_target = int(cfg.get("max_iters_target", DEFAULT_CONFIG["max_iters_target"]))
-    g = float(cfg.get("g", DEFAULT_CONFIG["g"]))
-
-    spool_r = _broadcast_array(cfg.get("spool_r_in_origin") or cfg.get("spool_r"), num_anchors, DEFAULT_CONFIG["spool_r_in_origin"])
-    mech_adv = _broadcast_array(cfg.get("mechanical_advantage"), num_anchors, DEFAULT_CONFIG["mechanical_advantage"])
-    lines = _broadcast_array(cfg.get("lines_per_spool"), num_anchors, DEFAULT_CONFIG["lines_per_spool"])
-    min_force = _broadcast_array(cfg.get("min_force"), num_anchors, DEFAULT_CONFIG["min_force"])
-    max_force = _broadcast_array(cfg.get("max_force"), num_anchors, DEFAULT_CONFIG["max_force"])
-    guy_wires = _broadcast_array(cfg.get("guy_wire_lengths"), num_anchors, DEFAULT_CONFIG["guy_wire_lengths"])
-
-    def fmt(val: float) -> str:
-        return f"{val:.9g}"
-
-    parts = [
-        "CFG",
-        str(num_anchors),
-        fmt(spool_buildup),
-        fmt(spring_k),
-        fmt(mover_weight),
-        fmt(spool_gear),
-        fmt(motor_gear),
-        fmt(steps_per_rev),
-        "1" if use_flex else "0",
-        "1" if ignore_gravity else "0",
-        "1" if ignore_pretension else "0",
-        fmt(lambda_reg),
-        fmt(tol),
-        str(max_iters_target),
-        fmt(g),
-    ]
-    for arr in (spool_r, mech_adv, lines, min_force, max_force, guy_wires,
-                _broadcast_array(cfg.get("lines_per_axis"), num_anchors, 1.0)):
-        parts.extend(fmt(v) for v in arr)
+    params = resolve_config(cfg, num_anchors)
+    parts = ["CFG", str(num_anchors)]
+    parts.extend(f"{params[key]:.9g}" for key in (
+        "spool_buildup_factor", "spring_k_per_unit_length", "mover_weight",
+        "spool_gear_teeth", "motor_gear_teeth"))
+    parts.append("360")  # motor samples are in degrees
+    parts.extend(("1" if cfg.get("use_flex", True) else "0",
+                  "1" if cfg.get("ignore_gravity") else "0",
+                  "1" if cfg.get("ignore_pretension") else "0"))
+    parts.extend(f"{params[key]:.9g}" for key in ("lambda_reg", "tol", "max_iters_target", "g"))
+    for key in ("spool_r_in_origin", "mechanical_advantage", "lines_per_spool",
+                "min_force", "max_force", "guy_wire_lengths", "lines_per_axis"):
+        parts.extend(f"{v:.9g}" for v in params[key])
     return " ".join(parts)
 
 
@@ -244,18 +225,86 @@ def make_input_lines(samples: Sequence[Sample], use_flex: bool) -> tuple[List[st
     return lines, idx_map, skipped
 
 
+def klipper_ffi():
+    """Load the same C helper as the installed winch kinematics on explicit request."""
+    klippy = ROOT.parents[2] / "klipper/klippy"
+    if not (klippy / "chelper/__init__.py").is_file():
+        raise FileNotFoundError("Initialize the Klipper submodule to use --klipper")
+    sys.path.insert(0, str(klippy))
+    try:
+        import chelper
+        return chelper.get_ffi()
+    finally:
+        sys.path.pop(0)
+
+
+def klipper_inputs(ffi, lib, sample: Sample, use_flex: bool):
+    """Prepare a fresh, stateless comparison for point anchors and one line per drum."""
+    n = len(sample.anchors)
+    cfg = resolve_config(sample.config, n)
+    if any(v != 1 for v in cfg["lines_per_spool"]):
+        raise ValueError("Klipper supports one wound line per drum")
+    if not 1 <= n <= MAX_ANCHORS:
+        raise ValueError(f"Expected 1 to {MAX_ANCHORS} anchors")
+    if len(sample.motor_deg) != n or any(len(anchor) != 3 for anchor in sample.anchors):
+        raise ValueError("Expected one angle and one XYZ position per anchor")
+
+    def integers(name):
+        values = cfg[name]
+        if any(not v.is_integer() for v in values):
+            raise ValueError(f"Klipper requires integer {name}")
+        return ffi.new("int[]", list(map(int, values)))
+
+    wf = lib.winch_flex_alloc()
+    if wf == ffi.NULL:
+        raise MemoryError("Could not allocate the Klipper winch state")
+    wf = ffi.gc(wf, lib.winch_flex_free)
+    anchors = ffi.new("double[]", [v for a in sample.anchors for v in a])
+    lib.winch_flex_configure(
+        wf, n, anchors, ffi.new("double[]", 3 * n),
+        cfg["spool_buildup_factor"], cfg["mover_weight"], cfg["spring_k_per_unit_length"],
+        ffi.new("double[]", cfg["min_force"]), ffi.new("double[]", cfg["max_force"]),
+        ffi.new("double[]", cfg["guy_wire_lengths"]), 1,  # bounded QP
+        int(cfg.get("ignore_gravity", False)), int(cfg.get("ignore_pretension", False)),
+        integers("mechanical_advantage"), integers("lines_per_axis"), 0., 0)
+    lib.winch_flex_set_enabled(wf, int(use_flex))
+    degrees_per_drum_turn = 360 * cfg["spool_gear_teeth"] / cfg["motor_gear_teeth"]
+    motor_mm = ffi.new("double[]", n)
+    for i, angle in enumerate(sample.motor_deg):
+        distance = math.tau * cfg["spool_r_in_origin"][i] / cfg["mechanical_advantage"][i]
+        lib.winch_flex_set_spool_params(wf, i, distance, degrees_per_drum_turn)
+        motor_mm[i] = angle * distance / degrees_per_drum_turn
+    return wf, motor_mm
+
+
+def run_klipper(samples: Sequence[Sample], use_flex: bool) -> List[SolverResult]:
+    ffi, lib = klipper_ffi()
+    results = []
+    for sample in samples:
+        if sample.unsupported:
+            results.append(SolverResult(False, [0.] * 3, 0, 0., 0., unsupported=True))
+            continue
+        wf, motor_mm = klipper_inputs(ffi, lib, sample, use_flex)
+        pos, cost, iters = ffi.new("double[3]"), ffi.new("double *"), ffi.new("int *")
+        start = time.perf_counter()
+        ok = lib.winch_forward_solve(wf, motor_mm, ffi.NULL, 1e-3, 1e-3, 3, 30, pos, cost, iters)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        results.append(SolverResult(bool(ok), list(pos), iters[0], cost[0], elapsed_ms))
+    return results
+
+
 def run_solver(samples: Sequence[Sample], solver_key: str, use_flex: bool) -> List[SolverResult]:
+    if solver_key == "klipper":
+        return run_klipper(samples, use_flex)
     solver = SOLVERS[solver_key]
     exe = solver["path"]
     if not exe.exists():
         raise FileNotFoundError(f"Solver binary missing: {exe}")
 
     grouped: Dict[str, List[int]] = defaultdict(list)
-    headers: Dict[str, str] = {}
     for idx, sample in enumerate(samples):
         header = make_config_header(dict(sample.config, use_flex=use_flex), len(sample.anchors))
         grouped[header].append(idx)
-        headers[header] = header
 
     results = [
         SolverResult(ok=False, pos=[0.0, 0.0, 0.0], iterations=0, cost=0.0, runtime_ms=0.0, unsupported=s.unsupported)
@@ -264,16 +313,16 @@ def run_solver(samples: Sequence[Sample], solver_key: str, use_flex: bool) -> Li
 
     for header, indices in grouped.items():
         subset = [samples[i] for i in indices]
-        lines, idx_map, skipped = make_input_lines(subset, use_flex)
+        lines, idx_map, _ = make_input_lines(subset, use_flex)
         if not lines:
             continue
-        payload = [header] + lines if header else lines
+        payload = [header] + lines
         proc = subprocess.run(
             [str(exe)],
             input="\n".join(payload) + "\n",
             text=True,
             capture_output=True,
-            check=False,
+            check=True,
         )
         output_lines = [l for l in proc.stdout.splitlines() if l.strip()]
         if len(output_lines) != len(idx_map):
@@ -281,9 +330,9 @@ def run_solver(samples: Sequence[Sample], solver_key: str, use_flex: bool) -> Li
 
         for raw, subset_idx in zip(output_lines, idx_map):
             parts = raw.strip().split()
-            if len(parts) < 7:
-                continue
-            status, x, y, z, iters, cost, runtime = parts[:7]
+            if len(parts) != 7 or parts[0] not in ("ok", "fail"):
+                raise RuntimeError(f"{solver_key} produced a malformed result: {raw!r}")
+            status, x, y, z, iters, cost, runtime = parts
             ok = status == "ok"
             sample_idx = indices[subset_idx]
             results[sample_idx] = SolverResult(
@@ -385,6 +434,18 @@ def run_suite(name: str, sample_patterns: Iterable[str], use_flex: bool = True, 
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--klipper", action="store_true", help="include the pinned Klipper winch helper")
+    parser.add_argument("--dataset", metavar="PATTERN", help="compare only matching JSONL files once")
+    args = parser.parse_args()
+    if args.klipper:
+        SOLVERS["klipper"] = {"supports_no_flex": True}
+    if args.dataset:
+        samples = load_samples(args.dataset)
+        if not samples:
+            parser.error(f"No samples matching {args.dataset!r}")
+        run_suite(args.dataset, [], samples=samples)
+        return 0
     rng = random.Random(42)
     baseline_patterns = [
         "clean_baseline_*.jsonl",
@@ -402,11 +463,11 @@ def main() -> int:
     clean_samples = load_samples("clean_baseline_*.jsonl")
     for sigma in noise_levels:
         noisy = add_gaussian_noise(clean_samples, sigma_mm=sigma, rng=rng)
-        run_suite(f"Noise σ={sigma} mm", [], samples=noisy)
+        run_suite(f"Range noise σ={sigma} mm", [], samples=noisy)
 
     bias_pattern = [5.0, -5.0, 2.5, -2.5, 0.0]
     biased = add_bias(clean_samples, bias_pattern)
-    run_suite("Per-line bias (+/-5 mm)", [], samples=biased)
+    run_suite("Range bias (+/-5 mm)", [], samples=biased)
 
     # Compare every solver with flex enabled/disabled.
     flex_summaries = {}

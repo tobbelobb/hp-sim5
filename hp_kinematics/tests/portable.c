@@ -20,6 +20,7 @@
 #endif
 #include "hangprinter_homing.h"
 #include "line_transforms.h"
+#include "drum_transform.h"
 #ifdef HP_TEST_KLIPPER
 #define HP_EQ_MAX_AXES 26
 #define HP_FORWARD_MAX_AXES 26
@@ -29,6 +30,32 @@
 #include "axis_prediction.h"
 #include "physics_state.h"
 #include "sheave_route.h"
+
+static void check_drum(void)
+{
+    const hp_drum linear = hp_drum_model(30, 1800, 2, 1, 0, 1e-9f);
+    assert(linear.units_per_mm == 60 && linear.k2 == 0);
+    assert(hp_drum_payout(&linear, -15) == -0.25);
+    assert(hp_drum_motor(&linear, 5, HP_DRUM_REJECT) == 300);
+    const hp_drum tiny = hp_drum_model(30, 1800, 2, 1, 1e-12f, 1e-9f);
+    assert(tiny.k0 == 0 && tiny.k2 == 0);
+
+    // Two reeved spans and two lines sharing the drum remove 0.5 mm²
+    // of squared radius per mm paid out. After 7200 units the radius
+    // changes by 1 mm, so the two payout magnitudes differ by 4 mm.
+    const hp_drum drum = hp_drum_model(30, 1800, 2, 2, 0.125f, 1e-9f);
+    assert(drum.units_per_mm == 60 && drum.k2 == -0.5);
+    assert(hp_drum_payout(&drum, 7200) == 118);
+    assert(hp_drum_payout(&drum, -7200) == -122);
+    assert(hp_drum_motor(&drum, 118, HP_DRUM_REJECT) == 7200);
+    assert(hp_drum_motor(&drum, -122, HP_DRUM_REJECT) == -7200);
+    const hp_line_scalar small = 1e-6f;
+    assert(fabs(hp_drum_payout(&drum, hp_drum_motor(&drum, small, HP_DRUM_REJECT))
+                - small) < 1e-12);
+    assert(hp_drum_motor(&drum, 1800, HP_DRUM_REJECT) == 216000);
+    assert(hp_drum_motor(&drum, 1801, HP_DRUM_CLAMP) == 216000);
+    assert(isnan(hp_drum_motor(&drum, 1801, HP_DRUM_REJECT)));
+}
 
 static void check_equilibrium(void)
 {
@@ -177,6 +204,7 @@ static void check_forward(void)
 
 int main(void)
 {
+    check_drum();
     check_equilibrium();
     check_axis_prediction();
     check_forward();

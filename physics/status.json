@@ -477,7 +477,9 @@
         "autocal/tests/test_joint_sweeps.py",
         "autocal/tests/test_closure_history.py",
         "autocal/control/tests/behaviors/joint_reversal.test.mjs",
-        "tests/python/test_rrf_raw_motion_limits.py"
+        "tests/python/test_rrf_raw_motion_limits.py",
+        "hp_kinematics/dev/forward/test_range_errors.py",
+        "tests/python/test_comparison_ranges.py"
       ],
       "evidence": [
         "probe",
@@ -487,6 +489,7 @@
         "force-contract",
         "semantic-audit",
         "semantic-counterexamples",
+        "comparison-ranges",
         "shared-compliance-pilot",
         "a3-force-station",
         "a3-simulator-readings",
@@ -578,13 +581,25 @@
         {
           "id": "benchmark-conversion",
           "title": "Use the real per-axis motor conversion in encoder comparison tests",
-          "state": "open",
+          "state": "done",
           "gaps": [
             "A6"
           ],
           "touches": [
             "hp_kinematics/dev/forward",
             "klipper"
+          ]
+        },
+        {
+          "id": "encoder-noise",
+          "title": "Measure how encoder noise and resolution affect fitted anchor positions",
+          "state": "open",
+          "gaps": [
+            "A6"
+          ],
+          "touches": [
+            "autocal/tests/test_spool_model.py",
+            "autocal/tests/test_pose_fit.py"
           ]
         },
         {
@@ -1316,15 +1331,15 @@
     },
     {
       "id": "A6",
-      "title": "Encoder comparison tests use the wrong motor conversion",
-      "why": "The comparison tests convert encoder angles 1:1, which is wrong on geared, reeved machines. Their results can mislead.",
+      "title": "Encoder noise can affect the fitted anchor positions",
+      "why": "The comparison tests now apply the requested range errors. The full calibration still needs a check with realistic encoder noise and resolution.",
       "ablation": {
-        "status": "measured",
+        "status": "unmeasured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 4.9,
-        "basis": "Comparison runners apply a 1:1 angle conversion, injecting 0.098-0.196 mm instead of the requested 5.0 mm perturbation on geared, reeved axes (4.90 mm error).",
-        "source": "semantic-counterexamples"
+        "impact_mm": null,
+        "basis": "The old 4.9 mm discrepancy measured an error in the test input. The new comparison recovers a requested 5 mm range change. Its effect on fitted anchors under realistic encoder noise has yet to be measured.",
+        "source": "comparison-ranges"
       }
     },
     {

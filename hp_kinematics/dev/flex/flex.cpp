@@ -18,14 +18,12 @@ void Flex::Recalc() {
   for (size_t i = 0; i < numAnchors; ++i) attachmentRadiusSq += fsquare(norm(attachments[i]));
   invAttachmentRadius = attachmentRadiusSq > 1e-9F ? std::sqrt(numAnchors / attachmentRadiusSq) : 0.0F;
 
-  float stepsPerUnitTimesRTmp[HANGPRINTER_MAX_ANCHORS] = {0.0F};
   for (size_t i = 0; i < numAnchors; ++i) {
-    stepsPerUnitTimesRTmp[i] =
+    const float stepsTimesRadius =
         ((float)(mechanicalAdvantage[i]) * fullStepsPerMotorRev[i] * microsteps * spoolGearTeeth[i]) / (2.0F * Pi * motorGearTeeth[i]);
 
-    k2[i] = -(float)(mechanicalAdvantage[i] * linesPerSpool[i]) * spoolBuildupFactor;
-    stepsPerMmAtOrigin[i] = stepsPerUnitTimesRTmp[i] / spoolRadii[i];
-    k0[i] = std::abs(k2[i]) <= 1e-9F ? 0.0F : 2.0F * stepsPerUnitTimesRTmp[i] / k2[i];
+    drums[i] = hp_drum_model(spoolRadii[i], stepsTimesRadius, mechanicalAdvantage[i],
+                             linesPerSpool[i], spoolBuildupFactor, 1e-9F);
     const auto span = SpanModel(i);
     homeFlex[i] = hp_span_at_distance(&span, distancesOrigin[i], homeTension[i]);
   }
@@ -140,7 +138,6 @@ void Flex::ApplyConfig(FlexConfig const &cfg, size_t numAnchorsOverride) {
     size_t const idx = clampIdx(i);
     sheaveRoutes[i] = cfg.sheaveRoutes[idx];
     spoolRadii[i] = cfg.spoolRadii[idx];
-    spoolRadiiSq[i] = spoolRadii[i] * spoolRadii[i];
     mechanicalAdvantage[i] = cfg.mechanicalAdvantage[idx];
     linesPerSpool[i] = cfg.linesPerSpool[idx];
     minPlannedForce[i] = cfg.minPlannedForce[idx];
@@ -243,19 +240,12 @@ Flex::EvaluateMotorCommand(const float machinePos[3], ssize_t motorPos[],
 }
 
 float Flex::MotorStepsToRelativePayout(const float motorPos, size_t axis) const noexcept {
-  if (std::abs(k2[axis]) <= 1e-9F) return motorPos / stepsPerMmAtOrigin[axis];
-  const float deltaRadius = motorPos / k0[axis];
-  return deltaRadius * (2.0F * spoolRadii[axis] + deltaRadius) / k2[axis];
+  return hp_drum_payout(&drums[axis], motorPos);
 }
 
 float Flex::RelativePayoutToMotorSteps(float payout, size_t i) const noexcept
 {
-  if (std::abs(k2[i]) <= 1e-9F)
-  {
-    return payout * stepsPerMmAtOrigin[i];
-  }
-  const float radius = fastSqrtf(spoolRadiiSq[i] + payout * k2[i]);
-  return payout * (k0[i] * k2[i]) / (radius + spoolRadii[i]);
+  return hp_drum_motor(&drums[i], payout, HP_DRUM_REJECT);
 }
 
 void Flex::RoutedLengths(const float pos[3], float lengths[]) const noexcept

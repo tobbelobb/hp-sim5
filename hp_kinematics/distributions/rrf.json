@@ -3,6 +3,7 @@
     "ForwardWorkspace.h": "50ba9083be3ae354f6088d1b950ec28ed80b6bf00bede4af1b4e5635bc934e19",
     "SwivelPulley.h": "06bf36a1dc039d12842f5b05a8d320a8fb35fdf1c9d957a5d4d26c3e6e115b10",
     "axis_prediction.h": "fd1c2c4429c61d137990749c218fa14402e4da644f70b03f68d1761ce73faf95",
+    "drum_transform.h": "54d37403e9c87f454a41a4857e3c159c0b6e83aea5325d8ef9f7a51fc582679a",
     "equilibrium.h": "c5cacb5e4bc0d6a96fb8c9837cf5b1b307b9e42f2ee7aea8e3338e74f3073f1e",
     "forward_solver.h": "1cf23f8ed2ccb470e077974a25510bfe76ae78a5ed7fb4f22d38f116518a6c35",
     "hangprinter_homing.h": "5c3821f3de64d6be4b20a7c932ce04e5616396684eb4672eec8ce53f0780b9c9",
@@ -12,5 +13,5 @@
     "sheave_route.h": "1bd956f4d6f7081aa1628121d5523a384a586ec7e919d917f9c863c25a8de301",
     "spool_history.h": "3b49a763aa6688462f6ca2ec4bca731d5ece6672f27efd8ee00056d540a8eb4a"
   },
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

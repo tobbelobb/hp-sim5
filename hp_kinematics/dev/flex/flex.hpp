@@ -7,6 +7,7 @@
 #include "../../include/line_geometry.h"
 #include "../../include/line_transforms.h"
 #include "../../include/axis_prediction.h"
+#include "../../include/drum_transform.h"
 #include "../../include/physics_state.h"
 
 struct hp_forward_result;
@@ -169,7 +170,7 @@ private:
       {{0.0f, -1900.0f, 0.0f}, {1645.448f, 949.99999f, 0.0f}, {-1645.448f, 949.99999f, 0.0f}}};
   // Most defaults are set in the constructor
   std::array<float, HANGPRINTER_MAX_ANCHORS> spoolRadii = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> spoolRadiiSq = { 0.0F };
+  std::array<hp_drum, HANGPRINTER_MAX_ANCHORS> drums{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> mechanicalAdvantage = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> fullStepsPerMotorRev = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> spoolGearTeeth = { 0.0F };
@@ -186,8 +187,6 @@ private:
   std::array<float, HANGPRINTER_MAX_ANCHORS> maxPlannedForce = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> distancesOrigin = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> guyWireLengths = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> k0 = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> k2 = { 0.0F };
   bool ignoreGravity{false};
   bool ignorePretension{false};
   float lambdaReg{1e-3F};
@@ -206,7 +205,6 @@ private:
   // Stretch present at the origin because of homeTension
   std::array<float, HANGPRINTER_MAX_ANCHORS> homeFlex{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> linesPerAxis{};
-  std::array<float, HANGPRINTER_MAX_ANCHORS> stepsPerMmAtOrigin{};
   bool flexEnabled = true;
   bool useTikhonov = false;
   float spoolFlattening = 0.0F;
@@ -282,7 +280,6 @@ public:
       }
       size_t const idx = i < defaultSpoolR.size() ? i : defaultSpoolR.size() - 1;
       spoolRadii[i] = defaultSpoolR[idx];
-      spoolRadiiSq[i] = spoolRadii[i] * spoolRadii[i];
       size_t const advIdx = i < defaultMechanicalAdvantage.size() ? i : defaultMechanicalAdvantage.size() - 1;
       mechanicalAdvantage[i] = defaultMechanicalAdvantage[advIdx];
       fullStepsPerMotorRev[i] = 25;

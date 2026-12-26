@@ -315,7 +315,12 @@ int main() {
   return 0;
 }
 #else
-int main() {
+int main(int argc, char **argv) {
+  const bool showPayouts = argc == 2 && std::string(argv[1]) == "--payouts";
+  if (argc != 1 && !showPayouts) {
+    std::cerr << "Usage: solver_quadratic [--payouts]\n";
+    return 2;
+  }
   std::ios::sync_with_stdio(false);
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -355,6 +360,12 @@ int main() {
     Flex const flex = makeFlex(numAnchors);
     const auto steps = motorDegreesToSteps(motorPos, g_stepsPerDegree, numAnchors);
     const auto linePositions = motorStepsToRelativePayouts(flex, steps, numAnchors);
+    if (showPayouts) {
+      std::cout.precision(std::numeric_limits<float>::max_digits10);
+      for (size_t i = 0; i < numAnchors; ++i)
+        std::cout << linePositions[i] << (i + 1 == numAnchors ? '\n' : ' ');
+      continue;
+    }
 
     float seed[3] = {0.0F, 0.0F, 0.0F};
     auto const start = std::chrono::steady_clock::now();

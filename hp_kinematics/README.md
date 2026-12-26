@@ -41,6 +41,7 @@ RAM, stack, flash or real-time budgets on a Duet board.
 | [equilibrium.h](include/equilibrium.h) | Bounded and soft-target static tension solvers for force and moment balance |
 | [line_transforms.h](include/line_transforms.h) | Relative payout, span extension and storage correction |
 | [axis_prediction.h](include/axis_prediction.h) | One frozen prediction from routed length and direction force to motor payout |
+| [drum_transform.h](include/drum_transform.h) | Fractional encoder readings and payout on constant and changing radius drums |
 | [spool_history.h](include/spool_history.h) | Bounded winding stack for one axis |
 | [physics_state.h](include/physics_state.h) | Preview, commit, rebase and uncertainty across axes |
 | [hangprinter_homing.h](include/hangprinter_homing.h) | Encoder-driven homing with caller-supplied time |
@@ -68,6 +69,21 @@ travel, preserves uncertainty across a rebase and reconciles interruptions.
 Configuration, step rounding, planning and device I/O stay in each adapter.
 The Rust simulator and Autocal fits can use different models and parameters.
 Compare them using independent [fixtures](../tests/fixtures/kinematics/).
+
+## Convert an encoder reading
+
+Construct an `hp_drum` per axis from the origin radius, the encoder scale
+times that radius, reeving, lines sharing the drum and buildup. For steps,
+the scale times radius is `U × steps per drum revolution / (2π)`. For motor
+degrees, use `360 × spool teeth / motor teeth` steps per drum revolution.
+Multiple lines on one drum only affect buildup. Lines on separate drums
+sharing the same load affect span mechanics.
+
+Call `hp_drum_payout` for a fractional encoder reading. The inverse,
+`hp_drum_motor`, takes the nonnegative radius branch. RRF and Flex request
+`HP_DRUM_REJECT` for a payout beyond the physical limit. Klipper requests
+`HP_DRUM_CLAMP` and converts back to nominal stepper millimetres. Each
+adapter keeps its own threshold for switching to a constant radius.
 
 ## Trace a prediction
 
