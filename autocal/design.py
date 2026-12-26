@@ -27,8 +27,8 @@ MAX_PATH_ERROR_MM = .15
 
 def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_count=7,
                    delta_min=None, delta_max=None, min_fixed_delta_spacing_mm=0.,
-                   regularization=1e-6, use_noise_mean=True):
-    """Maximize geometric information in the least constrained leave-one-path-out fit."""
+                   regularization=1e-6, use_noise_mean=True, target_precision=False):
+    """Rank paths by information, or by worst anchor variance when only precision remains."""
     machine = dataset["machine_type"]
     n, d = anchors.shape
     travel = JointTravel.from_dataset(dataset)
@@ -94,7 +94,13 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
                 delta = predicted[:, axis] - np.linalg.norm(anchors[axis])
                 if np.ptp(travel.collector(delta, axis)) < count * reserve[axis]:
                     room = False
-        scores.append(((room, np.linalg.slogdet(total)[1] + np.min(loss)), cfg))
+        # Overall information can keep growing without resolving the least
+        # certain anchor coordinate. The trailing n-d columns are home
+        # offsets. Marginalize over them, but never rank their variance.
+        worst = 0.
+        if target_precision:
+            worst = np.max(np.diag(np.linalg.inv(total))[:len(total) - (n - d)])
+        scores.append(((room, -worst, np.linalg.slogdet(total)[1] + np.min(loss)), cfg))
     # Alternate the nominal target with a higher one on request. Count
     # actual profiles, so a failed move never consumes a contrast level.
     contrast = dataset["config"].get("force_contrast_enabled")
@@ -268,6 +274,7 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
     if force_contrast:
         profiles["config"] = dict(rough["config"], force_contrast_enabled=True)
     excluded = []
+    options = dict(planning_options or {})
     for index in range(1, max_steps + 1):
         if stop_file.exists():
             raise ValueError("Joint calibration interrupted before validation")
@@ -277,8 +284,8 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
             from autocal.stage_artifacts import write_stage_artifact
             write_stage_artifact(stage_artifacts / f"joint_{index:03d}.plan.json", "joint_plan",
                                  dict(dataset=combined, anchors=seed, count=count, excluded=excluded,
-                                      planning_options=planning_options or {}))
-        cfg = design_profile(combined, seed, profile, count, excluded, **(planning_options or {}))
+                                      planning_options=options))
+        cfg = design_profile(combined, seed, profile, count, excluded, **options)
         write_bootstrap_state(path, "collecting_joint", sweep=index)
         announce(f"; joint calibration path {index}: {cfg}")
         probe = probe_decision(combined, len(profiles["sweeps"]) + 1) if probe_decision else False
@@ -299,6 +306,7 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
                                      compliance_estimator=compliance_estimator, stiffness_provenance=stiffness_provenance,
                                      stage_artifacts=stage_artifacts)
         except RecoverableFitError as error:
+            options.pop("target_precision", None)
             log({"timestamp": datetime.now().isoformat(), "dataset": str(path),
                  "event": "joint_fit_deferred", "attempt": index,
                  "profiled_paths": len(profiles["sweeps"]), "reason": str(error)})
@@ -315,5 +323,6 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
                                                      compliance_estimator=compliance_estimator,
                                                      stiffness_provenance=stiffness_provenance))
             return plan, checks
+        options["target_precision"] = checks["failed_checks"] == ["geometry uncertainty"]
         announce("; Additional measurements needed for " + ", ".join(checks["failed_checks"]))
     raise JointBudgetExhausted("Measurement budget exhausted without a validated joint fit")

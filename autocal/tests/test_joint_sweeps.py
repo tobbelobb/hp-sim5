@@ -150,6 +150,40 @@ def test_failed_coupling_prefers_room_for_sensor_rewind_without_banning_short_ar
     assert design_profile(rough, ANCHORS, profile, 4) == short
 
 
+def test_planner_targets_worst_coordinate_when_only_precision_fails(tmp_path, monkeypatch):
+    from autocal.stage_artifacts import read_stage_artifact
+
+    rough, profiles = measurements()
+    initial = dataset_sweep_configs(profiles)[:3]
+    cli._write_json(tmp_path / "sweeps.rough_bootstrap.json", rough)
+    events = []
+
+    def design(dataset, anchors, profile, count, excluded, **options):
+        if len(excluded) < len(initial):
+            return initial[len(excluded)]
+        return design_profile(dataset, anchors, profile, count, excluded, **options)
+
+    def collect(cfg, tag, **kwargs):
+        if cfg in initial:
+            sweep = profiles["sweeps"][initial.index(cfg)]
+        else:
+            sweep = ideal_sweep(cfg, 8, profiled=True, min_share=.18)
+        return dict(profiles, sweeps=[sweep])
+
+    # The first three paths leave 0.344 mm uncertainty. Ranking only by
+    # determinant gives 0.298 mm after four paths, above the requested limit.
+    monkeypatch.setattr("autocal.design.design_profile", design)
+    _, checks = collect_joint_paths(
+        rough, ANCHORS, tmp_path / "sweeps.json", collect=collect, count=4, max_steps=4, precision_mm=.29,
+        use_noise_mean=True, stop_file=tmp_path / "stop", log=events.append, announce=lambda _: None,
+        stage_artifacts=tmp_path,
+    )
+    assert events[0]["checks"]["failed_checks"] == ["geometry uncertainty"]
+    assert checks["accepted"] and checks["max_std_mm"] <= .29
+    saved = read_stage_artifact(tmp_path / "joint_004.plan.json", expected_kind="joint_plan")
+    assert saved["payload"]["planning_options"]["target_precision"] is True
+
+
 def test_joint_acquisition_recovers_when_one_path_carries_a_direction(tmp_path, monkeypatch):
     rough, _ = measurements()
     # Omit the fourth rough path and only nine distinct poses remain for
