@@ -146,11 +146,27 @@ describe('reference G-code arcs (G2/G3) as RRF executes them', () => {
       expect(parsed.segments).toEqual([{ start: [10, 0, 0], end: [10, 5, 0], extrusion: 1, feedRate: null, length: 5 }]);
     }
   });
+});
 
-  test('Klipper, whose shipped configs lack [gcode_arcs], rejects arcs and keeps its position', () => {
-    // Absolute E: the rejected arc never reached E1, so the next move extrudes 2 mm.
+describe('reference G-code arcs as Klipper executes them', () => {
+  test('G18 turns in XZ and counts the helical travel in the segment length', () => {
+    const { segments } = parseGcodeText('G18\nG1 X10\nG3 X0 Y12 Z10 I-10 K0 E1', { firmware: 'klipper' });
+    expect(segments).toHaveLength(Math.floor(Math.hypot(5 * Math.PI, 12)));
+    expect(segments[0].end[2]).toBeGreaterThan(0);
+    expect(segments.at(-1).end).toEqual([0, 12, 10]);
+  });
+
+  test('Klipper uses 1 mm arc segments and follows absolute E through the next line', () => {
     const parsed = parseGcodeText('G1 X10 Y0\nG3 X0 Y10 I-10 J0 E1\nG1 X10 Y5 E2', { firmware: 'klipper' });
-    expect(parsed.segments).toEqual([{ start: [10, 0, 0], end: [10, 5, 0], extrusion: 2, feedRate: null, length: 5 }]);
+    expect(parsed.segments).toHaveLength(16);
+    expect(parsed.segments.at(-1)).toMatchObject({ start: [0, 10, 0], end: [10, 5, 0], extrusion: 1 });
+    expect(totalE(parsed)).toBeCloseTo(2, 9);
+  });
+
+  test('Klipper rejects R arcs and relative arc moves', () => {
+    for (const line of ['G2 X10 R5 E1', 'G91\nG3 X10 I5 E1']) {
+      expect(parseGcodeText(line, { firmware: 'klipper' }).segments).toEqual([]);
+    }
   });
 });
 

@@ -47,6 +47,9 @@ fi
 
 if [[ "${1:-all}" != core ]]; then
   echo ""
+  echo "== Catalogue print journeys through both firmwares and physics backends =="
+  (cd "$ROOT" && npm run test:journey)
+
   echo "== Python research, service and integration tests =="
   (cd "$ROOT" && .venv/bin/python -m pytest "${PYTEST_PARALLEL[@]}" -rs tests/python research-program/tests)
 

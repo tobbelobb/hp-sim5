@@ -66,8 +66,16 @@ def compile_klipper(gcode, klipper_config, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         timing, packets = Path(tmp) / 'timing', Path(tmp) / 'packets'
+        config = ROOT / klipper_config
+        # Slideprinter reserves a GPIO bank for live Linux MCU use. Batch
+        # output only needs a valid pin name in the simulated MCU dictionary.
+        source = config.read_text()
+        placeholder = 'gpiochipREPLACE_ME_WITH_FAKE_GPIO_CHIP_NUMBER/'
+        if placeholder in source:
+            config = Path(tmp) / 'printer.cfg'
+            config.write_text(source.replace(placeholder, 'gpiochip1/'))
         subprocess.run([sys.executable, str(ROOT / 'scripts/klipper_file.py'), str(timing),
-                        str(ROOT / klipper_config), '-i', str(Path(gcode).resolve()),
+                        str(config), '-i', str(Path(gcode).resolve()),
                         '-o', str(packets), '-d', str(KLIPPER_DICT)], cwd=ROOT, check=True)
         if timing.stat().st_size:
             with timing.open('ab') as output, packets.open('rb') as source:

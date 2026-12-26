@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Jest and pytest files that can reach the changes since a base revision.
-
-This is a quick first check. It follows imports and literal file names, so it
-misses effects that pass through compiled physics, scenes or data. The complete
-suites still decide.
-"""
+"""Select Jest and pytest files by dependency and boundary suites by input path."""
 import argparse
 import ast
 from collections import defaultdict
@@ -15,7 +10,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOTS = ('autocal/tests/', 'tests/python/', 'research-program/tests/')
-ENGINE = ('src/wasm/', 'src/js/cable_joints_3d/', 'public/usd_scenes/', 'hp-sim-3d/app/headlessWorld.js')
+ENGINE = ('src/wasm/', 'src/js/cable_joints_3d/', 'public/wasm/cable_solver.wasm',
+          'public/usd_scenes/', 'hp-sim-3d/app/headlessWorld.js')
+INVARIANTS = ENGINE + ('autocal/closure_fit.py', 'autocal/range_model.py', 'autocal/flex.py',
+                       'tests/python/test_semantic_invariants.py')
+JOURNEY = ENGINE + ('tests/print_journey.test.mjs', 'machines/', 'integrations/', 'hp-sim-3d/app/',
+                    'public/klipper/', 'RRF/', 'klipper', 'scripts/compile_gcode.py', 'scripts/klipper_file.py')
 FILE_NAME = re.compile(r'[\w./-]*[\w-]+\.(?:py|mjs|js|sh)\b')
 
 
@@ -87,6 +87,13 @@ def python_tests(changed):
                   if path.startswith(TEST_ROOTS) and Path(path).name.startswith('test_'))
 
 
+def boundary_suites(changed):
+    # Imports cannot trace a solver change through compiled engines, firmware
+    # packets or scene data. Run these checks even on a Rust-only diff.
+    return [suite for suite, inputs in [('test:invariants', INVARIANTS), ('test:journey', JOURNEY)]
+            if any(path.startswith(inputs) for path in changed)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', default='origin/main')
@@ -94,10 +101,17 @@ def main():
     args = parser.parse_args()
     changed = changed_files(args.base)
     scripts = [path for path in changed if path.endswith(('.js', '.mjs', '.cjs')) and (ROOT / path).is_file()]
+    suites = boundary_suites(changed)
     tests = python_tests(changed)
+    if 'test:invariants' in suites:
+        tests = [path for path in tests if path != 'tests/python/test_semantic_invariants.py']
     print(f'{len(changed)} changed files select {len(tests)} Python test files and '
           f'the Jest tests related to {len(scripts)} JavaScript files.', flush=True)
     status = 0
+    for suite in suites:
+        print(f'npm run {suite}', flush=True)
+        if not args.list:
+            status |= subprocess.run(['npm', 'run', suite], cwd=ROOT).returncode
     # Never test against a missing engine or one built for another branch. Quick when it is current.
     if not args.list and (scripts or tests):
         subprocess.run([sys.executable, 'scripts/build_test_artifacts.py', 'native'], cwd=ROOT, check=True)

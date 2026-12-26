@@ -44,11 +44,18 @@ direction are collected by default. Choose a count of at least three with
 `--sweep-points` or use `--dense-sweeps` for ten. The estimator and validation
 are the same at every density.
 
+When a coupling probe fails, the planner favors paths with enough predicted
+travel to rewind the sensor spool half a turn in the first measurement bin
+in both directions. The collector still checks the actual encoder motion.
+
 After at least three profiled paths, Autocal checks range consistency and
 estimates the effect of omitting each whole path. `--precision` sets the
 geometry uncertainty limit in millimetres. Omitting a path must keep estimated
 uncertainty within three times that limit and coordinate shift within twice
 that limit. The omitted path median cable error must also be at most 0.15 mm.
+If only the geometry uncertainty check fails, the planner ranks the next
+paths by the largest predicted anchor coordinate variance. Acceptance still
+uses the full fit to the measured paths.
 `--max-steps` sets the profiled path attempt budget (eight by default).
 An interrupted run or a run that exhausts this budget without a validated fit
 keeps the measurements and exits before application. Successful RRF application

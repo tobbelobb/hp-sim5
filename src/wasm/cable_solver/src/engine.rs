@@ -3218,10 +3218,6 @@ impl PhysicsWorld {
             let stiction = or(e[ent::STICTION_TORQUE], 0.003 * e[ent::HOLDING_TORQUE]);
             let stribeck = or(e[ent::STICTION_SPEED], 1.0);
             let (cog, periods) = (or(e[ent::COGGING_TORQUE], 0.01 * e[ent::HOLDING_TORQUE]), or(e[ent::COGGING_PERIODS], e[ent::POLE_PAIRS]));
-            let drag = |w: f64| {
-                let smooth = w / (w.abs() + 1e-3);
-                (-windage * w * w.abs(), -(coulomb + stiction * (-w.abs() / stribeck).exp()) * smooth)
-            };
             // The drive's torque k_t·I and, in position modes, its stiffness
             // ∂τ/∂θ, which the spool's step and the cable solve both treat
             // implicitly. The servo's current limit is applied below.
@@ -3305,21 +3301,27 @@ impl PhysicsWorld {
             };
             let (delta, drive) = if torque_mode {
                 self.entities[id][ent::DRIVE_TORQUE] = drive;
-                let (windage, friction) = drag(omega);
-                let cogging = -cog * sin(periods * angle);
-                let drive = drive + windage + friction + cogging;
-                // The velocity limit's damping acts at the step's end speed.
-                let held = drive + limiting * omega;
-                let delta = if e[ent::CABLE_LOAD_STIFFNESS] > 0.0 && valid_dt {
-                    let spring = e[ent::CABLE_LOAD_TORQUE] + e[ent::CABLE_LOAD_DAMPING] * omega;
-                    (omega + (dt / inertia) * (held + spring))
-                        / (1.0 + dt * (e[ent::CABLE_LOAD_DAMPING] + limiting) / inertia + dt * dt * e[ent::CABLE_LOAD_STIFFNESS] / inertia)
-                        - omega
-                } else if limiting > 0.0 && valid_dt {
-                    (omega + (dt / inertia) * (held + e[ent::CABLE_LOAD_TORQUE])) / (1.0 + dt * limiting / inertia) - omega
-                } else {
-                    (drive + e[ent::CABLE_LOAD_TORQUE]) / inertia * dt
-                };
+                let drive = drive - cog * sin(periods * angle);
+                // The cable, velocity limit and windage are implicit in the
+                // end speed. Freeze only the Stribeck magnitude, never the
+                // sign of the drag: its work must be non-positive even if
+                // the motor stops or the load reverses it within one step.
+                let stiffness = e[ent::CABLE_LOAD_STIFFNESS].max(0.0);
+                let damping = if stiffness > 0.0 { e[ent::CABLE_LOAD_DAMPING] } else { 0.0 };
+                let torque = drive + e[ent::CABLE_LOAD_TORQUE] + (damping + limiting) * omega;
+                let drag = windage * omega.abs();
+                let effective = inertia + dt * (damping + limiting + drag + dt * stiffness);
+                let free = (inertia * omega + dt * torque) / effective;
+                let dry = coulomb + if stribeck > 0.0 { stiction * (-omega.abs() / stribeck).exp() } else { 0.0 };
+                // Solve x + (dt/effective) dry x/(x + eps) = |free|.
+                // Use the conjugate root near rest to avoid cancellation.
+                let eps = 1e-3;
+                let b = eps + dt * dry / effective - free.abs();
+                let root = (b * b + 4.0 * eps * free.abs()).sqrt();
+                let speed = if b > 0.0 { 2.0 * eps * free.abs() / (root + b) } else { (root - b) * 0.5 };
+                let end = speed.copysign(free);
+                let delta = end - omega;
+                let drive = drive - (drag + dry / (speed + eps)) * end - limiting * delta;
                 if let Some(s) = servo_drive {
                     // The current the step ends with, and the drive's mean torque.
                     let (command, _) = servo_torque_command(&s, e[ent::TARGET_TORQUE], omega + delta);

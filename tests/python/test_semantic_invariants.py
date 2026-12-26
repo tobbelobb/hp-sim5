@@ -298,3 +298,75 @@ def test_rigid_rope_preserves_independent_s3_flattening_and_l3_structural_compli
     expected_s3 = max(1.0 - k_flat * t_strand / (r_mm * r_mm), 0.5)
     assert rho == pytest.approx(expected_s3, abs=1e-11)
     assert rho < 1.0
+
+
+@pytest.mark.parametrize("u,n", [(1, 1), (2, 2)])
+@pytest.mark.parametrize("limit", ["rope", "flattening", "support"])
+@pytest.mark.parametrize("strained", [False, True])
+def test_winding_and_loaded_range_are_continuous_at_independent_limits(u, n, limit, strained):
+    """A16. Hold the other effects on and include the exact zero-compliance endpoint."""
+    force = 40.
+    strand = force / (u * n)
+    for fraction in (1., 1e-2, 1e-5, 1e-9, 0.):
+        inv_ea = (fraction if limit == "rope" else 1.) / 20000.
+        k = .015 * (fraction if limit == "flattening" else 1.)
+        support = .05 * (fraction if limit == "support" else 1.)
+        # Firmware settings require a finite S. Take the exact rigid endpoint
+        # on the model after importing the independent K, V and support terms.
+        model = FlexModel.from_m666(dict(S=1. / inv_ea if inv_ea else 20000., U=u, N=n, Y=400.,
+                                         R=30., K=k, V=int(strained)), num_axes=1,
+                                    structural_compliance_mm_per_n=[support])
+        assert model is not None
+        if not inv_ea:
+            model = model.with_rope_stiffness(math.inf)
+        # Wind under load, then release half the coil. Compare material, then
+        # invert the resulting span against the independent forward law.
+        replay = replay_spool_material(model, np.array([[0.], [-100.], [-50.]]),
+                                       np.full((3, 1), strand), np.array([3]), force_station="proximal_strand")
+        payout = replay.material_mm.item()
+        rho = (1. - k * strand / 30.**2) / (1. + strand * inv_ea if strained else 1.)
+        assert payout == pytest.approx(-50. * rho, abs=1e-10)
+        material = 1500. + payout
+        loaded = model.corrected_distance_matrix(np.array([[material]]), np.array([[force]])).item()
+        extension = force * (support + (u * loaded + 400.) * inv_ea / (u * u * n))
+        assert loaded - material == pytest.approx(extension, abs=1e-10)
+
+
+@pytest.mark.parametrize("machine,lower,u,n", [("hangprinter_3", 3, 1, 1), ("hangprinter_5", 4, 2, 2)])
+def test_loaded_home_range_and_joint_stiffness_column_are_ea_invariant(machine, lower, u, n):
+    """A13. A change of EA cannot move the zero of an already loaded encoder."""
+    from autocal.closure_fit import closure_system
+    from autocal.closure_history import ClosureHistory
+    from autocal.range_model import fit_point_positions
+
+    angles = 2 * np.pi * np.arange(lower) / lower
+    anchors = np.vstack([np.column_stack([1900 * np.sin(angles), -1900 * np.cos(angles),
+                                          np.full(lower, -280.)]), [0., 0., 1900.]])
+    home = np.linalg.norm(anchors, axis=1)
+    # Equal pulls around the ring cancel horizontally. The top line balances
+    # their downward components and the weight.
+    loads = [12.] * lower + [1. + lower * 12. * 280. / home[0]]
+    offsets = np.linspace(-.4, .4, len(home))
+    lengths = -offsets[None, :]
+
+    def evaluate(ea, scale=1.):
+        model = FlexModel.from_m666(dict(S=ea, U=u, N=n, Y=400., T=loads, Z=35., V=1, R=30.),
+                                    num_axes=len(home), structural_compliance_mm_per_n=.02)
+        current = scale * np.array([loads])
+        stretch = dict(model=model, sensors=[0], forces=current[:, 0], known=current,
+                       weight=scale, passive=0., swivel=None)
+        _, ranges = fit_point_positions(anchors, lengths, offsets, stretch=stretch)
+        _, jac, _ = closure_system(anchors, offsets, lengths, stretch, machine, .1, ClosureHistory())
+        # No optional history terms, so the shared relative stiffness column is last.
+        return ranges[0], jac[0, :, -1]
+
+    for ea in (5000., 20000., 1e8):
+        ranges, column = evaluate(ea)
+        np.testing.assert_allclose(ranges, home, rtol=0., atol=1e-9)
+        np.testing.assert_allclose(column, 0., atol=1e-9)
+        derivative = (evaluate(ea + 1.)[0] - evaluate(ea - 1.)[0]) / 2.
+        np.testing.assert_allclose(derivative, 0., atol=1e-11)
+    # With a different current load the response must remain observable.
+    changed, column = evaluate(20000., 1.5)
+    assert np.linalg.norm(changed - home) > .1
+    assert np.linalg.norm(column) > .1
