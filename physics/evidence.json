@@ -1,6 +1,18 @@
 {
   "sources": [
     {
+      "id": "solver-invariants",
+      "kind": "analytic and simulated checks",
+      "path": "src/wasm/cable_solver/tests/semantic_invariants.rs",
+      "scope": "Free shaft energy, a kicked 10 N torque hold at 2 ms and 31.25 µs, and independent span and winding limits at fixed load. These checks do not measure full calibration performance."
+    },
+    {
+      "id": "range-invariants",
+      "kind": "analytic and synthetic range checks",
+      "path": "tests/python/test_semantic_invariants.py",
+      "scope": "Drum material and loaded span inversion at independent stiffness limits for direct and reeved lines. Four and five anchor fits check the range derivative and projected stiffness response at equal nonzero home and current load."
+    },
+    {
       "id": "physics-gap-ablations",
       "kind": "simulation and hardware-replay ablation",
       "path": "research/output/session-2026-12-25-physics-gap-ablations/report.md",

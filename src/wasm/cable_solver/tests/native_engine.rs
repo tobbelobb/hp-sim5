@@ -255,7 +255,7 @@ fn held_rotor_does_not_creep_and_a_stiff_one_does_not_chatter() {
 }
 
 #[test]
-fn torque_mode_is_unchanged_and_reads_back_its_electric_torque() {
+fn torque_mode_balances_losses_and_reads_back_its_electric_torque() {
     for omega in [-50.0, -0.3, 0.0, 2e-4, 7.0] {
         let mut e = motor(1e-3);
         e[ent::TORQUE_MODE] = 1.0;
@@ -264,12 +264,13 @@ fn torque_mode_is_unchanged_and_reads_back_its_electric_torque() {
         let mut w = world(vec![e], vec![]);
         w.step(DT).unwrap();
         let e = w.entities[0];
-        // The model from before A3: torque mode's own losses, defaulted
-        // from the holding torque, with the angle the step started from.
+        // Check the impulse balance using the measured end speed. Electric
+        // torque readback must exclude the passive losses.
+        let end = e[ent::ANGULAR_VELOCITY + 2];
         let angle = omega * DT;
         let electric = 0.2 * (1.0 - omega.abs() / 600.0) - 0.5 / 600.0 * omega;
-        let windage = -0.02 * 1e-3 * omega * omega.abs();
-        let stribeck = -(0.001 + 0.0015 * (-omega.abs()).exp()) * (omega / (omega.abs() + 1e-3));
+        let windage = -0.02 * 1e-3 * end * omega.abs();
+        let stribeck = -(0.001 + 0.0015 * (-omega.abs()).exp()) * (end / (end.abs() + 1e-3));
         let cogging = -0.005 * (50.0 * angle).sin();
         let expected = omega + (electric + windage + stribeck + cogging) / 1e-3 * DT;
         assert!((e[ent::ANGULAR_VELOCITY + 2] - expected).abs() < 1e-12 * (1.0 + omega.abs()), "{} != {expected}", e[ent::ANGULAR_VELOCITY + 2]);

@@ -212,7 +212,12 @@ def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change, r
 
 
 @pytest.mark.parametrize('command', ['G2', 'G3', 'M600'])
-def test_klipper_reports_unregistered_commands(tmp_path, capfd, command, request):
+def test_klipper_reports_unregistered_commands(tmp_path, capfd, command, request, monkeypatch):
+    # Exercise the fallback for a custom profile without Klipper's arc module.
+    machine = machines.machine(compile_gcode.DEFAULT_MACHINE)
+    config = tmp_path / 'no-arcs.cfg'
+    config.write_text((ROOT / machine['klipper_config']).read_text().replace('[gcode_arcs]', ''))
+    monkeypatch.setitem(machine, 'klipper_config', str(config))
     require(request, 'klipper')
     job = tmp_path / 'job.gcode'
     job.write_text(f'G28\nG1 X10 F600\n{command} X20 I5\n')

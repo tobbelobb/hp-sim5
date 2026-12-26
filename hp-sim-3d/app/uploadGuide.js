@@ -92,7 +92,7 @@ function firmwareSteps({ firmware, gcodeName, machine }) {
           ? `Writes ${output} next to your G-code. Adjust the path if it isn't in Downloads.`
           : `Writes ${output} next to your G-code. Your scene isn't in the machine catalogue: `
             + `swap ${machine.nickname} for the closest machine from --list.`)
-          + (rrf ? '' : ' Turn off arc fitting in your slicer. Bundled Klipper configs reject G2/G3 arcs.'),
+          + (rrf ? '' : ' For Klipper arcs, use absolute coordinates and centre offsets (I, J, K).'),
         commands: [`${python} scripts/compile_gcode.py ${gcodePath} --machine ${machine.nickname} --firmware ${firmware}`],
       },
       {
@@ -141,7 +141,7 @@ export function buildUploadGuide({ kind, fileName, machine = null, conflicts = [
       before: `When ${firmwares.rrf.output} or ${firmwares.klipper.output} plays, turn on `,
       setting: 'Show Reference Path',
       after: ` in Settings to compare the print with ${fileName}. Kept until you reload the page. `
-        + 'Arcs (G2/G3) are not drawn, so turn off arc fitting in your slicer for an exact path.',
+        + 'The reference includes G2/G3 arcs.',
       action: 'Draw it now',
     }
     : null;

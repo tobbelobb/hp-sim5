@@ -674,7 +674,7 @@
     },
     {
       "id": "A13",
-      "finding": "**G5/G6 home-reference handoff.** The source investigation distinguishes legacy HP3 measurement extension, per-point correction, X1 epoch, fitted range intercept and S6. Loaded-home VarPro linearisation omits the home-rope term and probe pose reconstruction uses a geometric proxy.",
+      "finding": "**G5/G6 home-reference handoff.** The source investigation distinguishes legacy HP3 measurement extension, per-point correction, X1 epoch, fitted range intercept and S6. The exact range and joint fit now subtract the loaded home extension. Probe pose reconstruction still uses a geometric proxy.",
       "owner": "Autocal · [S5/S6](physics/work_packages/S5-S6.md) · [#160](https://github.com/tobbelobb/hp-sim5/issues/160)",
       "close_when": "On the shared material replay ([A14](#a14), closed), carry one home reference through fit, probe and VarPro. Test matched home/current load with different EA, independent intercept and encoder rebase, and once-only measurement extension. Future home-load, slack and print-datum evidence informs EX6."
     },
@@ -722,9 +722,9 @@
     },
     {
       "id": "A21",
-      "finding": "**Torque-mode friction can speed up a shaft.** A 2 ms explicit drag step reversed a free shaft and raised its speed from 0.001 to 0.398 rad/s. An end-speed drag prototype removed the steady-hold oscillation.",
+      "finding": "**Closed 2026-12-26. Torque-mode friction dissipates energy.** The explicit update reversed a free shaft at 2 ms. Drag now opposes the end speed. [Regression tests](src/wasm/cable_solver/tests/semantic_invariants.rs) check free decay in both directions and a loaded hold against a 64-fold finer step.",
       "owner": "Sim · [M4/M6 package](physics/work_packages/M4-M6.md#torque-mode-drag)",
-      "close_when": "Verify that torque-mode drag dissipates energy on a free shaft and agrees with a refined-step reference under load."
+      "close_when": "Reopen if passive drag adds energy or the loaded hold diverges from its refined reference. HP3 stress calibration remains separate under [A22](#a22)."
     },
     {
       "id": "A22",

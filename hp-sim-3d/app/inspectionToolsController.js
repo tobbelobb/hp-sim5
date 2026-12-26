@@ -26,12 +26,12 @@ export function readBeadDimensions(text) {
 // RRF: every shipped RRF/run/*/sys/config*.g sets M83 and the job inherits it;
 // RRF executes G2/G3 arcs, honours G20 inches and checks line checksums.
 // RRF's G90/G91 set only X, Y and Z; E follows M82/M83 alone (GCodes2.cpp).
-// Klipper: absolute E by default; no shipped printer cfg enables [gcode_arcs]
-// (scripts/klipper_file.py rejects G2/G3) and Klipper rejects G20. Its G91 makes
+// Klipper: absolute E by default, [gcode_arcs] with 1 mm resolution in
+// catalogue profiles. Klipper rejects G20. Its G91 makes
 // E relative too, and G90 restores the M82/M83 choice (extras/gcode_move.py).
 export const GCODE_FIRMWARE_DIALECTS = Object.freeze({
   rrf: Object.freeze({ extrusionAbsolute: false, relativeAxesMakeExtrusionRelative: false, arcs: true, inches: true, checksums: true }),
-  klipper: Object.freeze({ extrusionAbsolute: true, relativeAxesMakeExtrusionRelative: true, arcs: false, inches: false, checksums: false }),
+  klipper: Object.freeze({ extrusionAbsolute: true, relativeAxesMakeExtrusionRelative: true, arcs: true, inches: false, checksums: false }),
 });
 export const DEFAULT_GCODE_FIRMWARE = 'rrf';
 
@@ -61,7 +61,10 @@ const ARC_PLANE_FIRST_AXIS = [0, 2, 1];
 
 // Points after `start` along a G2/G3 arc, ending at the commanded end, or null
 // where RRF rejects the arc and leaves the position unchanged.
-function interpolateArc(start, words, { clockwise, plane, positionAbsolute, unitScale, feedRateMmPerMin }) {
+function interpolateArc(start, words, { clockwise, plane, positionAbsolute, unitScale, feedRateMmPerMin, klipper }) {
+  // Klipper uses XZ rather than ZX in G18 and only accepts centre offsets in G90.
+  if (klipper && (!positionAbsolute || 'R' in words)) return null;
+  if (klipper && plane === 1) clockwise = !clockwise;
   const a0 = ARC_PLANE_FIRST_AXIS[plane];
   const a1 = (a0 + 1) % 3;
   const a2 = 3 - a0 - a1;
@@ -97,7 +100,7 @@ function interpolateArc(start, words, { clockwise, plane, positionAbsolute, unit
     if (i === 0 && j === 0) return null;
     radius = Math.hypot(i, j);
     const finalRadius = Math.hypot(end[a0] - start[a0] - i, end[a1] - start[a1] - j);
-    if (Math.abs(finalRadius - radius) > ARC_MAX_RADIUS_ERROR_MM) return null;
+    if (!klipper && Math.abs(finalRadius - radius) > ARC_MAX_RADIUS_ERROR_MM) return null;
   }
   const c0 = start[a0] + i;
   const c1 = start[a1] + j;
@@ -113,7 +116,9 @@ function interpolateArc(start, words, { clockwise, plane, positionAbsolute, unit
     segmentLength = Math.min(segmentLength, feedRateMmPerMin / 60 / ARC_MAX_SEGMENTS_PER_SEC);
   }
   segmentLength = Math.min(ARC_MAX_SEGMENT_MM, Math.max(ARC_MIN_SEGMENT_MM, segmentLength));
-  const count = Math.max(1, Math.floor((radius * totalArc) / segmentLength + 0.8));
+  const count = klipper
+    ? Math.max(1, Math.floor(Math.hypot(radius * totalArc, end[a2] - start[a2])))
+    : Math.max(1, Math.floor((radius * totalArc) / segmentLength + 0.8));
   const step = (clockwise ? -totalArc : totalArc) / count;
   const points = [];
   for (let k = 1; k < count; k++) {
@@ -203,6 +208,7 @@ export function parseGcodeText(text, { includeTravel = false, firmware = DEFAULT
     let points;
     if (arc) {
       points = interpolateArc(startPos, words, {
+        klipper: firmware === 'klipper',
         clockwise: code === 2,
         plane: state.plane,
         positionAbsolute: state.positionAbsolute,

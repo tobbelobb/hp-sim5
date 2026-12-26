@@ -1,4 +1,4 @@
-from scripts.test_changed import affected
+from scripts.test_changed import affected, boundary_suites
 
 
 def test_selection_follows_imports_path_mentions_and_fixtures():
@@ -21,3 +21,10 @@ def test_selection_follows_imports_path_mentions_and_fixtures():
     assert tests('scripts/player.mjs') == {'test_player.py'}
     assert tests('tests/python/conftest.py') == {'test_tool.py', 'test_player.py', 'test_other.py'}
     assert tests('README.md') == set()
+
+
+def test_solver_and_firmware_changes_cross_compiled_boundaries():
+    assert boundary_suites(['src/wasm/cable_solver/src/engine.rs']) == ['test:invariants', 'test:journey']
+    assert boundary_suites(['autocal/range_model.py']) == ['test:invariants']
+    assert boundary_suites(['machines/catalog.json', 'scripts/compile_gcode.py']) == ['test:journey']
+    assert boundary_suites(['README.md']) == []

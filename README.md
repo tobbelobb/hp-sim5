@@ -218,9 +218,28 @@ fixtures. For all presets and production builds, also run
 `npm run check` runs `npm run lint` and then the Jest and pytest files that
 import or name the files you changed since `origin/main`. It first rebuilds the
 native engine if needed, for example after a branch switch. Use
-`npm run test:changed -- --list` to see the selection. It cannot follow effects
-through compiled physics or data, so run the main local suite before relying on
-a change.
+`npm run test:changed -- --list` to see the selection. Engine changes also run
+both suites below, including changes confined to Rust. The main local suite
+covers additional effects that import tracing misses.
+
+### Check the boundaries between firmware, simulation and calibration
+
+- `npm run test:invariants` checks the Rust solver and Python range model.
+  It includes a torque hold and a free rotor, independent rope, support and
+  drum limits, and the loaded-home range and joint fit stiffness derivative.
+- `npm run test:journey` compiles a short print with both firmwares, then runs
+  every catalog scene with layering on and off in native and Wasm physics.
+  The command builds missing artifacts and shares recordings only between
+  cases with the same firmware configuration and input. COPacabana has
+  zero cable width, so both settings use its fixed-radius profile.
+  Batch G28 sets the origin at the scene's home. The separate live homing
+  tests cover encoder search from slack lines.
+
+The print traces two opposite semicircles and a straight line. The test
+compares the nozzle with the expected position at each increment of filament
+and checks bed clearance, the full 3.3 mm of extrusion, queue drain and a
+separate final travel move. CI runs the invariants in the core suite and the
+print matrix in the firmware suite.
 
 `npm run lint` checks the working tree,
 including new files, and runs in CI on pull requests, merge groups and pushes

@@ -286,3 +286,106 @@ fn rigid_rope_limit_converges_and_keeps_s3_and_l3_independent() {
         wound_rest / turn
     );
 }
+
+#[test]
+fn torque_mode_drag_cannot_reverse_a_free_rotor_or_add_energy() {
+    // A21: at a 2 ms step the old explicit loss impulse accelerated this
+    // shaft from -0.001 to +0.398 rad/s with no drive or cable work.
+    let inertia = 5e-5;
+    for dt in [0.002, 0.000125] {
+        for start in [-0.001_f64, 0.001, -1.0, 1.0, 0.0] {
+            let mut rotor = wheel(0, [0.; 3], 0.03, 0., inertia, None);
+            rotor[ent::COMPONENTS] += f64::from(comp::MOTOR);
+            rotor[ent::TORQUE_MODE] = 1.;
+            rotor[ent::CLOSED_LOOP] = 1.;
+            rotor[ent::ANGULAR_VELOCITY + 2] = start;
+            rotor[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[1e-4, 0.008, 0.012, 1., 0., 1.]);
+            let mut w = world(vec![rotor], vec![]);
+            w.options[opt::SERVO_SPEEDUP] = f64::INFINITY;
+            let mut previous = start;
+            for step in 0..100 {
+                w.step(dt).unwrap();
+                let speed = w.entities[0][ent::ANGULAR_VELOCITY + 2];
+                let energy = |omega: f64| 0.5 * inertia * omega.powi(2);
+                assert!(energy(speed) <= energy(previous) + 1e-24 && speed * previous >= -1e-20,
+                        "dt={dt} step={step}: {previous} -> {speed} rad/s");
+                previous = speed;
+            }
+            assert!(previous.abs() < 1e-8, "free rotor failed to stop: {previous}");
+        }
+    }
+}
+
+#[test]
+fn torque_hold_dissipates_a_kick_and_matches_a_refined_step() {
+    // At 10 N preload the 0.3 Nm drive cancels the cable torque. Subtract
+    // the constant drive work from the spring energy by measuring extension
+    // about that equilibrium. No cogging, gravity, or other source of work.
+    let r = 0.03;
+    let inertia = 5e-5;
+    let run = |dt: f64| {
+        let mut spool = wheel(0, [0.; 3], r, 0., inertia, None);
+        spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+        spool[ent::TORQUE_MODE] = 1.;
+        spool[ent::CLOSED_LOOP] = 1.;
+        spool[ent::TARGET_TORQUE] = 10. * r;
+        spool[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0., 0.008, 0.012, 1., 0., 1.]);
+        let anchor = fixed(1, [1., r, 0.], 0.);
+        let segs = [Seg { a: 0, b: 1, rest: 0.999, pa: [0., r, 0.], pb: [1., r, 0.] }];
+        let links = [(HYBRID, false, 1.), (ATTACHMENT, false, 0.)];
+        let mut w = world(vec![spool, anchor], vec![path(&links, &segs, 1e4, 50.)]);
+        w.options[opt::SERVO_SPEEDUP] = f64::INFINITY;
+        w.options[opt::GRAVITY + 1] = 0.;
+        w.step(dt).unwrap();
+        w.entities[0][ent::ANGULAR_VELOCITY + 2] = 0.1;
+        let initial = 0.5 * inertia * 0.1_f64.powi(2);
+        for i in 0..(0.1 / dt) as usize {
+            w.step(dt).unwrap();
+            let speed = w.entities[0][ent::ANGULAR_VELOCITY + 2];
+            let displacement = rest(&mut w, 0, 0) - 0.999;
+            let energy = 0.5 * (inertia * speed.powi(2) + 1e4 * displacement.powi(2));
+            assert!(energy <= initial + 1e-12, "dt={dt} step={i}: {energy} J > {initial} J");
+            if i as f64 * dt > 0.05 {
+                assert!(speed.abs() < 1e-4, "hold oscillation at dt={dt}: {speed} rad/s");
+            }
+        }
+        tension(&mut w, 0, 0)
+    };
+    let reference = run(0.002 / 64.);
+    let coarse = run(0.002);
+    // The torque update follows the cable solve. Before the first braking
+    // impulse, one coarse tick of the kick can stretch the line by r·ω·dt.
+    let one_tick = 1e4 * r * 0.1 * 0.002;
+    assert!((reference - 10.).abs() < 0.01 && (coarse - reference).abs() < one_tick, "{coarse} vs {reference} N");
+}
+
+#[test]
+fn span_and_winding_converge_independently_at_their_rigid_limits() {
+    // At fixed tension, changing support compliance must never change drum
+    // storage. Approach each endpoint with the other two effects active.
+    let r = 0.03;
+    let load = 20.;
+    for f in [1., 1e-2, 1e-5, 1e-9, 0.] {
+        for (inverse_ea, kr, support) in [
+            (f / 20000., 1e-4, 2e-4),
+            (1. / 20000., f * 1e-4, 2e-4),
+            (1. / 20000., 1e-4, f * 2e-4),
+        ] {
+            let spool = wheel(0, [0.; 3], r, 0.5, 1e6, None);
+            let anchor = fixed(1, [1., r, 0.], 0.);
+            let rest = 1. - load * (inverse_ea + support);
+            let segs = [Seg { a: 0, b: 1, rest, pa: [0., r, 0.], pb: [1., r, 0.] }];
+            let links = [(HYBRID, false, 1.), (ATTACHMENT, false, 0.)];
+            let mut w = world(vec![spool, anchor], vec![path(&links, &segs, 1. / inverse_ea, 0.)]);
+            w.options[opt::GRAVITY + 1] = 0.;
+            w.set_cable_series_compliance(0, support);
+            w.set_cable_spool_params(0, kr, true, 0.);
+            w.step(0.001).unwrap();
+            let force = tension(&mut w, 0, 0);
+            let wound = w.predict_spool_stored_after_rotation(0, 0, 0.1, false) - stored(&mut w, 0, 0);
+            let expected = 0.1 * (r - kr * load) / (1. + load * inverse_ea);
+            assert!((force - load).abs() < 1e-5, "1/EA={inverse_ea}, C={support}: {force} N");
+            assert!((wound - expected).abs() < 1e-10, "1/EA={inverse_ea}, K={kr}, C={support}: {wound} vs {expected} m");
+        }
+    }
+}
