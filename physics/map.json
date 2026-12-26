@@ -28,14 +28,14 @@
     },
     {
       "id": "G3",
-      "name": "Guy wires and spring length (Y)",
+      "name": "Guy wires, effector returns and spring length",
       "evidence": "S",
       "sim": "● geometry",
       "flex": "●",
       "fwd": "●",
       "rrf": "●",
       "klipper": "●",
-      "autocal": "● cfg",
+      "autocal": "◐ guy only",
       "tests": "T0",
       "links": "[A11](#a11)"
     },
@@ -569,7 +569,7 @@
       "rrf": "—",
       "klipper": "—",
       "autocal": "◇ measures encoder noise",
-      "tests": "T0 synthetic",
+      "tests": "[T0 signed range errors](tests/python/test_comparison_ranges.py)",
       "links": "[A6](#a6)"
     },
     {
@@ -632,9 +632,9 @@
     },
     {
       "id": "A6",
-      "finding": "**Encoder validation envelope.** Recorded-sweep perturbations and independent Forward tests exist. The older Forward and Klipper comparison runners inject a 1:1 angular scale under mm labels on geared, reeved machines. The native full-autocal encoder noise envelope remains open.",
-      "owner": "Forward and Klipper comparison runners · [M8/X3 package](physics/work_packages/M8-X3.md) · [#162](https://github.com/tobbelobb/hp-sim5/issues/162)",
-      "close_when": "Reuse the per-axis motor conversion or retire the duplicated runners in favour of equivalent independent tests. Recover the requested 5 mm range perturbation on axes with unequal reeving and known gearing. Sim retains the separate P6 noise envelope, including resolution and step quantisation."
+      "finding": "**Encoder validation envelope.** The [comparison harness](hp_kinematics/dev/forward/) applies signed errors in range at each recorded angle. Forward, Klipper and Autocal recover a requested 5 mm change on geared and reeved axes. The old 4.9 mm discrepancy was in the injected range. It did not measure fitted anchor error.",
+      "owner": "Calibration and simulator · [M8/X3 package](physics/work_packages/M8-X3.md) · [#162](https://github.com/tobbelobb/hp-sim5/issues/162)",
+      "close_when": "Measure fitted anchor error across realistic encoder noise, resolution and step quantisation in full Autocal runs under P6."
     },
     {
       "id": "A7",
@@ -668,9 +668,9 @@
     },
     {
       "id": "A11",
-      "finding": "**Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error).",
-      "owner": "Flex · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md)",
-      "close_when": "A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%."
+      "finding": "**HP5r profiles omit the extra free rope on the effector.** Flex, Forward, RRF and Klipper now accept it separately. The [unlayered replay](tests/python/test_line_transforms.py) matches stretch at realised tension within 0.075% with 85.512 mm per lower path. The default of zero leaves a 1.96% error on these paths.",
+      "owner": "Controller profiles · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md)",
+      "close_when": "The configured return passes the 0.5% target. Check the actual routing and guy lengths of each profile before enabling the setting. The ordinary Autocal input contract excludes this controller setting."
     },
     {
       "id": "A13",

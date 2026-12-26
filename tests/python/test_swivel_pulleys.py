@@ -21,7 +21,7 @@ from autocal.spool_model import WinchSpoolModel
 from .kinematics_reference import FIXTURES, MACHINE, POSES, plane_a_targets
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'))
+sys.path.insert(0, str(ROOT / 'hp_kinematics/dev/flex'))
 from test_swivel import reference  # noqa: E402
 
 # COPacabana.xml entry points relative to PlaneA P0, and platform attachments (mm)
@@ -36,19 +36,6 @@ MOTOR = json.loads((FIXTURES / "motor_cases.json").read_text())
 
 def swivel_lengths(p):
     return np.array([reference(a, u, r, np.asarray(p, float))[0] for a, u, r in zip(ANCHORS, AXES, RADII)])
-
-
-def test_firmware_copies_of_the_geometry_header_are_identical():
-    dev = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h').read_bytes()
-    assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h').read_bytes() == dev
-    assert (ROOT / 'klipper/klippy/chelper/swivel_pulley.h').read_bytes() == dev
-    for header in ('sheave_route.h', 'spool_history.h', 'physics_state.h'):
-        canonical = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation' / header).read_bytes()
-        assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics' / header).read_bytes() == canonical
-        assert (ROOT / 'klipper/klippy/chelper' / header).read_bytes() == canonical
-    homing = (ROOT / 'forward-transform-dev/hangprinter-forward-transform/hangprinter_homing.h').read_bytes()
-    assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/hangprinter_homing.h').read_bytes() == homing
-    assert (ROOT / 'klipper/klippy/chelper/hangprinter_homing.h').read_bytes() == homing
 
 
 @pytest.fixture(scope='module')
@@ -175,6 +162,9 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
                              flattening, strained)
     lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
     storage_init = np.zeros(n) if case.get("zero_initial_storage") else HOME
+    extra = np.array(case.get("return_mm", [0] * n))
+    if "return_mm" in case:
+        assert lib.winch_flex_set_effector_reeving_lengths(wf, d(extra))
     lib.winch_flex_set_initial_storage_tension(wf, d(storage_init))
     lib.winch_flex_set_anchor_mode(wf, 3)
     lib.winch_flex_set_enabled(wf, int(elastic))
@@ -182,7 +172,9 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     rotation_distance = 2 * np.pi * radius / ma
     drums = [WinchSpoolModel.from_firmware(base_radius=radius, buildup_factor=buildup,
              spool_to_motor_gearing_factor=1, mechanical_advantage=u, lines_per_spool=1) for u in ma]
-    model = FlexModel.from_m666({"S": EA, "U": ma.tolist(), "N": lines.tolist(), "Y": GUY,
+    # In this frictionless oracle all free segments have the same tension.
+    # Combine their fixed lengths for the independent inverse range calculation.
+    model = FlexModel.from_m666({"S": EA, "U": ma.tolist(), "N": lines.tolist(), "Y": (GUY + extra).tolist(),
                                  "R": radius, "T": HOME.tolist(), "Z": storage_init.tolist(),
                                  "Q": buildup, "K": flattening, "V": strained}, num_axes=n)
     for i in range(n):
@@ -193,9 +185,10 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     def axes(values):
         return ':'.join(map(str, values))
 
+    returns = f'M666.1 L{axes(extra)}\n' if "return_mm" in case else ''
     gcode = (f'M666 K{flattening} V{strained} Q{buildup} Z{axes(storage_init)}\n'
              f'M666 U{axes(ma)} N{axes(lines)} I{axes(force)} X{axes(force)}\n'
-             f'G28\nM666 F{int(elastic)}\n')
+             f'{returns}G28\nM666 F{int(elastic)}\n')
     # Raw moves do not count as reeling in the stretch, so let a normal move do that first.
     raw_moves = gcode + 'G1 X1 F1200\nG1 X0\n'
     for x, y, z in poses:
@@ -226,8 +219,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
 
         rho_now = model.spool_rho_matrix(force[None, :])[0]
         if elastic:
-            home_extension = HOME * (home * ma + GUY) / (EA * ma**2 * lines)
-            extension = force * (routed * ma + GUY) / (EA * ma**2 * lines)
+            home_extension = HOME * (home * ma + GUY + extra) / (EA * ma**2 * lines)
+            extension = force * (routed * ma + GUY + extra) / (EA * ma**2 * lines)
             rest_payout = rest_payout + home_extension - extension
 
         # Advance Klipper via trapq + winching timeline flush along straight segment prev_pose -> target.
@@ -356,7 +349,7 @@ def test_cross_layer_s5_s6_multi_reversal_trajectory(tmp_path, firmware_simulato
     klipper_seq = np.array(klipper_seq, dtype=float)
 
     # 3. Flex C++ library compiled with exact COPacabana config (match RRF/Klipper S5/S6)
-    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    flex_dir = ROOT / "hp_kinematics/dev/flex"
     flex_exe = tmp_path / "flex_copa"
     flex_src = tmp_path / "flex_copa.cpp"
     flex_src.write_text(r'''
@@ -567,11 +560,15 @@ def test_rrf_applies_autocal_cube_corner_anchors(tmp_path, firmware_simulator):
 
 @pytest.mark.parametrize('config', ['config_copacabana.g', 'config_hp4.g'])
 def test_rrf_saved_parameters_reload(tmp_path, config, firmware_simulator):
-    direct = rrf(f'G28\nM500\n{MOVE}', tmp_path, firmware_simulator, config)
+    lengths = '85.512:0:72:0' if config == 'config_hp4.g' else '0:0:0:0:0:0:0:0'
+    direct = rrf(f'M666.1 L{lengths}\nG28\nM500\n{MOVE}', tmp_path, firmware_simulator, config)
     override = (tmp_path / 'sys/config-override.g').read_text()
     assert max(map(len, override.splitlines())) < 256
     # Reload the saved parameters over neutral geometry before the same move.
     scrambled = 'M669 A0:-2000:-100 B2000:1000:-100 C-2000:1000:-100 D0:0:3000'
+    if config == 'config_hp4.g':
+        assert 'M666.1 L85.512:0.000:72.000:0.000' in override
+        scrambled += '\nM666.1 L0:0:0:0'
     if 'copacabana' in config:
         scrambled += '\nM669 R' + ':'.join(['0'] * 8) + '\nM666 T' + ':'.join(['0'] * 8) + '\nM666 Z' + ':'.join(['0'] * 8)
     reloaded = rrf(f'{scrambled}\nM98 P"config-override.g"\nG28\n{MOVE}', tmp_path, firmware_simulator, config)
@@ -854,7 +851,7 @@ def test_cross_layer_l1_l3_s4_parity(tmp_path, firmware_simulator, klipper_api):
     expected_motor = np.array([st.preview_enc(float(rest_payout[i]), float(rho_now[i])) for i, st in enumerate(stacks)])
 
     # 4. Flex C++ library via FlexConfig directly so spoolRadii=49 and ea=1e6 match COPacabana exactly.
-    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    flex_dir = ROOT / "hp_kinematics/dev/flex"
     probe_src = tmp_path / "flex_l3_probe.cpp"
     probe_src.write_text(r'''
 #include <iostream>

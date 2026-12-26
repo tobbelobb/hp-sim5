@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "hp5r-spring-length",
+      "kind": "simulated free-span and firmware checks",
+      "path": "tests/python/test_line_transforms.py",
+      "scope": "Unlayered HP5r, 12 routes and 32 steps with fixed drums and no damping. Home spring length matches the sum of free spans within 0.05 mm. Worst extension error at realised strand tension was 0.07484% with an 85.512 mm return on each lower path. Omitting it gave 1.962% to 1.966% error on those paths. The test isolates span compliance and uses no hardware measurements."
+    },
+    {
       "id": "solver-invariants",
       "kind": "analytic and simulated checks",
       "path": "src/wasm/cable_solver/tests/semantic_invariants.rs",
@@ -233,6 +239,12 @@
       "kind": "synthetic reference",
       "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/results.json",
       "scope": "Adapter probes and independent perturbations of force basis, state and rest payout. A16 includes radial-only and support-only contrasts, ideal reduced reeving, and an authored/derived scene-baker rest-length contrast. The separate optical winding-load comparison reuses the imported DaRUS-5171 fixture."
+    },
+    {
+      "id": "comparison-ranges",
+      "kind": "analytic and controller regression",
+      "path": "tests/python/test_comparison_ranges.py",
+      "scope": "Decode signed 5 mm errors and seeded Gaussian samples through the production Klipper helper and Autocal at two gear ratios and three buildup factors. The Forward harness checks fractional encoder readings in the C++ driver. Covers the injected ranges only."
     },
     {
       "id": "a16-scene-initialization",

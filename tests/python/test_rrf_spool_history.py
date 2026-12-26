@@ -535,3 +535,36 @@ def test_rrf_m666_1_rebase_g92_and_g28_consistent_with_motion(firmware_simulator
     assert steps_a[2] == steps_b[1]
     assert st_a[3]['spoolCoils'] == st_b[1]['spoolCoils']
     assert st_a[3]['spoolCorrection'] == pytest.approx(st_b[1]['spoolCorrection'], abs=1e-4)
+
+
+@pytest.mark.slow
+def test_rrf_mover_reeving_is_an_independent_elastic_length(firmware_simulator):
+    # Uniform strand tension makes an extra free mm on the effector and
+    # one on the guy equivalent. A routed contact breaks that symmetry.
+    setup = ('M666 S10000 Q0 K0 V0 T80:80:80:80 D1\n'
+             'M666 Y500:500:500:400\nM666 F1\n')
+    move = 'G28\nG1 X130 Y-90 Z250 F6000\nM400\nM114\n'
+    baseline = _run_gcode(firmware_simulator, setup + move)[1][0]
+    pos, counts, output = _run_gcode(
+        firmware_simulator, setup + 'M666.1 L85.512:85.512:85.512:0\nM666.1\n' + move)
+    assert 'L85.512:85.512:85.512:0.000' in output
+    assert pos[0] == pytest.approx((130., -90., 250.), abs=.1)
+    assert counts[0] != baseline
+    equivalent = _run_gcode(
+        firmware_simulator, setup + 'M666 Y585.512:585.512:585.512:400\n' + move)[1][0]
+    assert counts[0] == pytest.approx(equivalent, abs=1)
+
+    _, _, output = _run_gcode(
+        firmware_simulator,
+        'M666 S20000 Q0 V1 D1\nM666 F1\nG28\nG1 X300 Y-250 Z150 F6000\nM400\n'
+        'M409 K"move.kinematics"\nM666.1 C0.1:0:0:0 L85.512:0:12:0\n'
+        'M400\nM409 K"move.kinematics"\n')
+    before, after = _extract_kinematics_status(output)
+    assert before['effectorReevingLengths'] == [0] * 4
+    assert after['effectorReevingLengths'] == pytest.approx([85.512, 0, 12, 0], abs=1e-3)
+    assert after['structuralCompliance'] == pytest.approx([.1, 0, 0, 0])
+    assert any(before['spoolCoils'])
+    for field in ('spoolCoils', 'spoolCorrection', 'spoolUncertain'):
+        assert before[field] == after[field]
+    _, _, output = _run_gcode(firmware_simulator, 'M666.1 C0:0:0:0 L0:-1:0:0\n', expect_error=True)
+    assert 'Effector reeving length L must be finite and >= 0' in output

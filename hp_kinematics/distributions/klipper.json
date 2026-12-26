@@ -1,0 +1,17 @@
+{
+  "sha256": {
+    "axis_prediction.h": "0f6e2f8812d807b7086119448efc50e4eda4b59394ae947fea6270dad7eeafaa",
+    "drum_transform.h": "54d37403e9c87f454a41a4857e3c159c0b6e83aea5325d8ef9f7a51fc582679a",
+    "equilibrium.h": "358e668954614fe9043e0eeae69d44010caceeebbf75b0976e3aa82e742b79c9",
+    "forward_solver.h": "b1eefd12d6740b7d41c145425739619db91ffa7c77ac316a65313702310878ff",
+    "forward_workspace.h": "d82f4b1c866b8e96b49c0fd57ba41238a660bf064d878bafab2264b714e32438",
+    "hangprinter_homing.h": "5c3821f3de64d6be4b20a7c932ce04e5616396684eb4672eec8ce53f0780b9c9",
+    "line_geometry.h": "6531dc9197f8c0d5b36f91a371e5e7ba83e9b7db48208bd2d80ca0a66bbc21f7",
+    "line_transforms.h": "e8a46e6f78a13e3ab3bc9b2d6f3cf2d2947f9e82983d28bad4f32576bb549d83",
+    "physics_state.h": "d4ab906ea8a9aa653873ea2193abf09ff6d71faeeedf8f2dff2feb76dac9c59e",
+    "sheave_route.h": "a41e2f06e1156e1632b2b1ef2e6345a5a05501cdf38c7dd82c497760f52d99b9",
+    "spool_history.h": "10950186be0dc812b5449e999be773982ff23c7e96d2f604e1e9fc53d4492c38",
+    "swivel_pulley.h": "c28b961be75e9a0864abc3373c40cf6e20a89b7a3e6a789ef4b94f72b94e560b"
+  },
+  "version": "0.4.1"
+}

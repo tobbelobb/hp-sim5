@@ -16,7 +16,7 @@ from autocal.swivel_pulley import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "flex-compensation-dev/hangprinter-flex-compensation"))
+sys.path.insert(0, str(ROOT / "hp_kinematics/dev/flex"))
 from test_swivel import reference as swivel_reference  # noqa: E402
 
 # COPacabana (DaRUS-4614) anchors, swivel axes, pulley radii, and home tensions (mm / N)

@@ -316,6 +316,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         from generate_physics_dashboard import REPO, markdown, render
 
         def ready_milestones(milestones, _packages):
+            milestones["M8-X3"]["benchmark-conversion"]["state"] = "open"
             for key in ("scene-initialization", "independent-limits", "reeving-conversion"):
                 node = milestones["L1-L3-S3-S4"][key]
                 node["state"] = "open"

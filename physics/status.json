@@ -273,7 +273,7 @@
           ],
           "touches": [
             "autocal/flex.py",
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "hp_kinematics/dev/flex/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/chelper/kin_winch.c"
           ]
@@ -479,7 +479,9 @@
         "autocal/tests/test_joint_sweeps.py",
         "autocal/tests/test_closure_history.py",
         "autocal/control/tests/behaviors/joint_reversal.test.mjs",
-        "tests/python/test_rrf_raw_motion_limits.py"
+        "tests/python/test_rrf_raw_motion_limits.py",
+        "hp_kinematics/dev/forward/test_range_errors.py",
+        "tests/python/test_comparison_ranges.py"
       ],
       "evidence": [
         "probe",
@@ -489,6 +491,7 @@
         "force-contract",
         "semantic-audit",
         "semantic-counterexamples",
+        "comparison-ranges",
         "shared-compliance-pilot",
         "a3-force-station",
         "a3-simulator-readings",
@@ -580,13 +583,25 @@
         {
           "id": "benchmark-conversion",
           "title": "Use the real per-axis motor conversion in encoder comparison tests",
+          "state": "done",
+          "gaps": [
+            "A6"
+          ],
+          "touches": [
+            "hp_kinematics/dev/forward",
+            "klipper"
+          ]
+        },
+        {
+          "id": "encoder-noise",
+          "title": "Measure how encoder noise and resolution affect fitted anchor positions",
           "state": "open",
           "gaps": [
             "A6"
           ],
           "touches": [
-            "forward-transform-dev/hangprinter-forward-transform",
-            "klipper"
+            "autocal/tests/test_spool_model.py",
+            "autocal/tests/test_pose_fit.py"
           ]
         },
         {
@@ -787,6 +802,7 @@
         "A11"
       ],
       "tests": [
+        "tests/fixtures/kinematics/hp5r_spring_replay.mjs",
         "src/wasm/cable_solver/tests/semantic_invariants.rs",
         "tests/python/test_semantic_invariants.py",
         "tests/python/test_line_transforms.py",
@@ -803,6 +819,7 @@
         "semantic-audit",
         "semantic-counterexamples",
         "a16-scene-initialization",
+        "hp5r-spring-length",
         "sag",
         "spool-lab",
         "unified-cable-solver",
@@ -836,7 +853,7 @@
           "touches": [
             "src/wasm/cable_solver/src/engine.rs",
             "autocal/flex.py",
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "hp_kinematics/dev/flex/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/kinematics/winch.py"
           ]
@@ -861,14 +878,27 @@
         {
           "id": "spring-length",
           "title": "Include effector-side rope in the firmware's stretch length",
+          "state": "done",
+          "gaps": [
+            "A11"
+          ],
+          "touches": [
+            "hp_kinematics/include/axis_prediction.h",
+            "hp_kinematics/dev/flex/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/chelper/kin_winch.c"
+          ]
+        },
+        {
+          "id": "reeving-presets",
+          "title": "Check the extra rope on the effector for each standard machine setup",
           "state": "deferred",
           "gaps": [
             "A11"
           ],
           "touches": [
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
-            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
-            "klipper/klippy/kinematics/winch.py"
+            "machines/catalog.json",
+            "tests/python/test_line_transforms.py"
           ]
         },
         {
@@ -1309,15 +1339,15 @@
     },
     {
       "id": "A6",
-      "title": "Encoder comparison tests use the wrong motor conversion",
-      "why": "The comparison tests convert encoder angles 1:1, which is wrong on geared, reeved machines. Their results can mislead.",
+      "title": "Encoder noise can affect the fitted anchor positions",
+      "why": "The comparison tests now apply the requested range errors. The full calibration still needs a check with realistic encoder noise and resolution.",
       "ablation": {
-        "status": "measured",
+        "status": "unmeasured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 4.9,
-        "basis": "Comparison runners apply a 1:1 angle conversion, injecting 0.098-0.196 mm instead of the requested 5.0 mm perturbation on geared, reeved axes (4.90 mm error).",
-        "source": "semantic-counterexamples"
+        "impact_mm": null,
+        "basis": "The old 4.9 mm discrepancy measured an error in the test input. The new comparison recovers a requested 5 mm range change. Its effect on fitted anchors under realistic encoder noise has yet to be measured.",
+        "source": "comparison-ranges"
       }
     },
     {
@@ -1366,8 +1396,8 @@
     },
     {
       "id": "A11",
-      "title": "Firmware stretch uses a rope length that is too short",
-      "why": "Firmware leaves out the effector-side rope, about 85 mm per rope on HP5r. That is a 2% stretch error.",
+      "title": "Standard machine settings leave out rope on the effector",
+      "why": "On HP5r each lower rope has about 85 mm of extra length. Entering this in the controller reduces the simulated stretch error from about 2% to below 0.08%.",
       "ablation": {
         "status": "measured",
         "metric": "print_accuracy_mm",
