@@ -20,6 +20,7 @@ import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../src/js/cable_joints_3d/native_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
 import { applyLegacySolverIterations, parseLegacySolverIterations } from './legacy_solver_iterations.mjs';
+import { cableRustSources } from './cable_wasm_sources.mjs';
 import { scheduledStepCount } from '../integrations/shared/scheduledCommands.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -239,8 +240,8 @@ async function main() {
   sourceFiles.add('scripts/legacy_solver_iterations.mjs');
   for (const file of ['src/js/cable_joints_3d/wasm_physics_engine.js',
     'src/js/cable_joints_3d/rust_physics_engine.js', 'src/js/cable_joints_3d/native_physics_engine.js',
-    'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs', 'src/wasm/cable_solver/src/solver.rs',
-    'src/wasm/cable_solver/Cargo.toml', 'scripts/build_cable_wasm.mjs']) sourceFiles.add(file);
+    ...cableRustSources().map(file => `src/wasm/cable_solver/${file}`),
+    'src/wasm/cable_solver/Cargo.toml', 'src/wasm/cable_solver/Cargo.lock', 'scripts/build_cable_wasm.mjs']) sourceFiles.add(file);
   for (const file of ['src/wasm/cable_solver/native/node_bridge.c', 'scripts/build_native_physics.mjs', 'scripts/train_native_physics.mjs']) sourceFiles.add(file);
   const sourceHash = createHash('sha256');
   for (const file of [...sourceFiles].sort()) sourceHash.update(file).update('\0').update(fs.readFileSync(path.join(root, file)));

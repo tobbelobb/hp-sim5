@@ -11,6 +11,8 @@
 //! how far its ends can move before it can touch, and until then costs one
 //! comparison per end and step.
 use super::print_relief::{Relief, CELL, GIVE};
+use super::routing::internal;
+use super::sheave::{FREE, LEFT, RIGHT};
 use super::*;
 
 /// Lines closer to a surface than this are not lifted out of it (m).

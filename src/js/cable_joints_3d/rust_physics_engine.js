@@ -7,7 +7,7 @@ import { SERVO_KEYS, StepperMotorComponent } from '../../../hp-sim-3d/app/hangpr
 
 // See engine.rs. Only scene preparation crosses this boundary; live numeric
 // components are views of persistent Rust records, including interactive edits.
-// See `Row` in lib.rs (built in engine.rs) for how the per-unit-length cable
+// See `Row` in lib.rs (built in engine/constraints.rs) for how the per-unit-length cable
 // properties become per-row XPBD compliance and damping.
 // Packed record layouts (entity, path header, link, segment): src/wasm/cable_solver/src/layout.rs.
 // How many times faster and stronger closed-loop servos are than their drive
@@ -188,7 +188,7 @@ export class RustPhysicsEngine {
     }
   }
   // Apply per-cable spool parameters (falling back to world resources). Runtime parameter-change
-  // semantics match engine.rs: intended for setup/between runs; toggling off clears coil history.
+  // semantics follow engine/spool.rs. Disabling storage between runs clears coil history.
   applyCableSpoolParams(world = this.world) {
     if (!world || !this.pathIds?.length || !this.transport.setCableSpoolParams) return;
     const worldKrRaw = world.getResource('spoolRadialFlattening');
