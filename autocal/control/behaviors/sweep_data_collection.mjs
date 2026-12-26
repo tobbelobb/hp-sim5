@@ -725,6 +725,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     ? sensorForceAt(sensorForceProfile, target)
     : resolveCollectionForce({ forceMid, forceMax, sensorCollectionForce: constantSensorForce }));
 
+  // The return to the start is a commanded move too. Allow the same
+  // firmware step quantization as on the outward move, on the drive only.
+  const trackingTol = DEFAULT_FIXED_TOLERANCE_MM + (stepMmByAnchor[driveAnchor] ?? 0);
   let reserveForceActive = null;
   const moveForReserve = async (target, sensorForce = forceAt(target)) => {
     if (reserveForceActive !== sensorForce) {
@@ -746,7 +749,6 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     const current = await getCurrentLengths(sendFn, motorIds, mmPerDeg);
     const delta = target - current[driveAnchor];
     if (Math.abs(delta) > 1e-6) await runMoveWithWait(sendFn, `G1 H2 ${driveAxis}${delta.toFixed(3)} F${feed}`, speedup, { axes });
-    const trackingTol = DEFAULT_FIXED_TOLERANCE_MM + (stepMmByAnchor[driveAnchor] ?? 0);
     let stable = await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
     const correction = target - stable.anglesDeg[driveAnchor] * mmPerDeg[driveAnchor];
     if (Number.isFinite(correction) && Math.abs(correction) > trackingTol && (Math.abs(delta) <= 1e-6 || Math.abs(correction) < Math.abs(delta) * 0.5)) {
@@ -872,7 +874,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
         const radius = Math.min(initialStepMm, Math.abs(target - driveEndPointMm), Math.abs(target - driveStartPointMm)) / 2;
         const { sample: returned, ...evidence } = await probeSpoolInterval((v) => moveForReserve(v, force), {
           startSample: sample, start: target, away: target + stepDirection * radius, toward: target - stepDirection * radius,
-          driveAnchor, sensorAnchor, mmPerDeg, sigmaFloorDeg: noiseSigmaFloorDeg,
+          driveAnchor, sensorAnchor, mmPerDeg, sigmaFloorDeg: noiseSigmaFloorDeg, driveToleranceMm: trackingTol,
         });
         reserveProbe = { ...evidence, sensor_force_n: force };
         couplingProbes.push(reserveProbe);

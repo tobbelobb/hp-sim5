@@ -74,13 +74,15 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
         send('M400')
         moved = encoders()
 
-        # Position-hold A/B/I and hold C at constant torque while D loads,
-        # continues loading, and returns to its starting torque.
+        # RRF M569.4 takes line force in N. With 2:1 reeving and a 30 mm
+        # drum, a 5 N change gives 0.075 Nm, enough to reverse even against
+        # the stress fixture's 0.020 Nm dry friction and 0.010 Nm cogging.
+        # Hold A/B/I in position and C at 5 N throughout D's load cycle.
         windows = []
-        for torque_nm in (0.25, 0.35, 0.45, 0.25):
-            send(f'M569.4 P40.0:41.0:42.0:43.0:44.0 T0:0:0.125:{torque_nm}:0')
-            # With stick-slip the shaft keeps moving at constant torque. Allow
-            # the initial transient, then sample the last second of each hold.
+        for force_n in (10, 15, 20, 10):
+            reply = send(f'M569.4 P40.0:41.0:42.0:43.0:44.0 T0:0:5:{force_n}:0')
+            assert f'-0.075000 Nm, {-0.015 * force_n:.6f} Nm' in reply, reply
+            # Allow the initial transient, then sample the last second of each hold.
             service.request('advance', seconds=0.5)
             samples = []
             for _ in range(20):

@@ -9,7 +9,7 @@ function movingPullout({
   sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false,
   pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false,
   sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null,
-  firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false,
+  firstMoveElasticRelaxMm = 0, probeReturnErrorMm = 0, driveScale = 1, matchedPairs = false,
 } = {}) {
   let now = 0;
   let modes = preparationDrift ? [0, 2.4, 2.4, 0] : [0, 0, 0, 0];
@@ -37,6 +37,7 @@ function movingPullout({
       const relax = driveMovesSeen === 1 ? firstMoveElasticRelaxMm : 0;
       // Firmware moves whole steps; truncation can leave almost one step short.
       angles[1] += (driveStepMm ? Math.trunc(requested / driveStepMm) * driveStepMm : requested) - relax;
+      if (driveMovesSeen === 3) angles[1] += probeReturnErrorMm;
       if (!(forceLosesCoupling && modes[2] > 2.5)) angles[2] -= sensorGain * requested;
       if (extraGain !== null && modes[4] > 0.1) angles[4] += extraGain * requested;
     }
@@ -232,6 +233,17 @@ test('settles preload once and uses the initial noise batch for each local probe
     expect(point.clock_time_ms).toBeGreaterThanOrEqual(moves[index * 5 + 4].now + 1000);
   }
   expect(trial.noiseBatches()).toBe(25);
+});
+
+test('a spool probe allows one reported drive step on return and still rejects missed motion', async () => {
+  // Approach the same target from opposite sides, half a step off each time.
+  const options = { probeSpoolReserve: true, pulloutLimit: 20, sensorGain: 0.1, sweepPoints: 5,
+    firstMoveElasticRelaxMm: 0.04, probeReturnErrorMm: 0.04, stepMmByAnchor: [0, 0.08, 0, 0] };
+  const result = await movingPullout(options).run();
+  expect(result.dataPoints).toHaveLength(5);
+  for (const change of [{ stepMmByAnchor: [] }, { probeReturnErrorMm: 0.12 }]) {
+    await expect(movingPullout({ ...options, ...change }).run()).rejects.toThrow('did not restore the held drive');
+  }
 });
 
 test('later short arcs need successful local evidence at each unreserved point', async () => {
