@@ -49,6 +49,6 @@ int main() {
     auto start=std::chrono::steady_clock::now();
     auto r=SolveHybrid(f,lines,seed,1e-3F,1e-3F,3,30,n);
     double us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
-    std::cout << r.converged << ' ' << r.pos[0] << ' ' << r.pos[1] << ' ' << r.pos[2] << ' ' << r.cost << ' ' << r.iterations << ' ' << us << '\n';
+    std::cout << (r.status == HP_FORWARD_CONVERGED) << ' ' << r.pos[0] << ' ' << r.pos[1] << ' ' << r.pos[2] << ' ' << r.cost << ' ' << r.iterations << ' ' << us << '\n';
   }
 }

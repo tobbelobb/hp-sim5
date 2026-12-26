@@ -162,6 +162,9 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
                              flattening, strained)
     lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
     storage_init = np.zeros(n) if case.get("zero_initial_storage") else HOME
+    extra = np.array(case.get("return_mm", [0] * n))
+    if "return_mm" in case:
+        assert lib.winch_flex_set_effector_reeving_lengths(wf, d(extra))
     lib.winch_flex_set_initial_storage_tension(wf, d(storage_init))
     lib.winch_flex_set_anchor_mode(wf, 3)
     lib.winch_flex_set_enabled(wf, int(elastic))
@@ -169,7 +172,9 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     rotation_distance = 2 * np.pi * radius / ma
     drums = [WinchSpoolModel.from_firmware(base_radius=radius, buildup_factor=buildup,
              spool_to_motor_gearing_factor=1, mechanical_advantage=u, lines_per_spool=1) for u in ma]
-    model = FlexModel.from_m666({"S": EA, "U": ma.tolist(), "N": lines.tolist(), "Y": GUY,
+    # In this frictionless oracle all free segments have the same tension.
+    # Combine their fixed lengths for the independent inverse range calculation.
+    model = FlexModel.from_m666({"S": EA, "U": ma.tolist(), "N": lines.tolist(), "Y": (GUY + extra).tolist(),
                                  "R": radius, "T": HOME.tolist(), "Z": storage_init.tolist(),
                                  "Q": buildup, "K": flattening, "V": strained}, num_axes=n)
     for i in range(n):
@@ -180,9 +185,10 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     def axes(values):
         return ':'.join(map(str, values))
 
+    returns = f'M666.1 L{axes(extra)}\n' if "return_mm" in case else ''
     gcode = (f'M666 K{flattening} V{strained} Q{buildup} Z{axes(storage_init)}\n'
              f'M666 U{axes(ma)} N{axes(lines)} I{axes(force)} X{axes(force)}\n'
-             f'G28\nM666 F{int(elastic)}\n')
+             f'{returns}G28\nM666 F{int(elastic)}\n')
     # Raw moves do not count as reeling in the stretch, so let a normal move do that first.
     raw_moves = gcode + 'G1 X1 F1200\nG1 X0\n'
     for x, y, z in poses:
@@ -213,8 +219,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
 
         rho_now = model.spool_rho_matrix(force[None, :])[0]
         if elastic:
-            home_extension = HOME * (home * ma + GUY) / (EA * ma**2 * lines)
-            extension = force * (routed * ma + GUY) / (EA * ma**2 * lines)
+            home_extension = HOME * (home * ma + GUY + extra) / (EA * ma**2 * lines)
+            extension = force * (routed * ma + GUY + extra) / (EA * ma**2 * lines)
             rest_payout = rest_payout + home_extension - extension
 
         # Advance Klipper via trapq + winching timeline flush along straight segment prev_pose -> target.

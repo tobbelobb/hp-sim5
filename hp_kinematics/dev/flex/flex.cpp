@@ -59,32 +59,8 @@ hp_physics_state Flex::MakeHomePhysicsState() const noexcept {
 // Line length from the anchor (a swivel pulley's entry point) to the mover,
 // and where the line leaves the anchor towards it
 float Flex::LineLength(const float pos[3], size_t i, float exit[3]) const noexcept {
-  if (!(pulleyRadii[i] > 0.0F)) {
-    std::copy_n(anchors[i], 3, exit);
-    return hyp3(pos, anchors[i]);
-  }
-  double const entry[3] = { anchors[i][0], anchors[i][1], anchors[i][2] };
-  double const axis[3] = { swivelAxes[i][0], swivelAxes[i][1], swivelAxes[i][2] };
-  double const p[3] = { pos[0], pos[1], pos[2] };
-  double out[3];
-  double const length = hp_swivel_length(entry, axis, pulleyRadii[i], p, out);
-  for (int j = 0; j < 3; ++j) exit[j] = (float)out[j];
-  return (float)length;
-}
-
-// How much of the free span's sideways curvature the turning fork takes away,
-// across the wheel plane with the given normal (see hp_swivel_turn)
-float Flex::LineTurn(const float pos[3], size_t i, const float exit[3], float normal[3]) const noexcept {
-  std::fill_n(normal, 3, 0.0F);
-  if (!(pulleyRadii[i] > 0.0F)) return 0.0F;
-  double const entry[3] = { anchors[i][0], anchors[i][1], anchors[i][2] };
-  double const axis[3] = { swivelAxes[i][0], swivelAxes[i][1], swivelAxes[i][2] };
-  double const p[3] = { pos[0], pos[1], pos[2] };
-  double const e[3] = { exit[0], exit[1], exit[2] };
-  double n[3];
-  double const k = hp_swivel_turn(entry, axis, pulleyRadii[i], p, e, n);
-  for (int j = 0; j < 3; ++j) normal[j] = (float)n[j];
-  return (float)k;
+  const hp_line_geometry line{anchors[i], swivelAxes[i], pulleyRadii[i]};
+  return hp_routed_length(&line, pos, exit);
 }
 
 void Flex::LineExits(const float pos[3], float exits[HANGPRINTER_MAX_ANCHORS][3]) const noexcept {

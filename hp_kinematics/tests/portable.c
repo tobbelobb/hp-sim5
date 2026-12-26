@@ -22,8 +22,10 @@
 #include "line_transforms.h"
 #ifdef HP_TEST_KLIPPER
 #define HP_EQ_MAX_AXES 26
+#define HP_FORWARD_MAX_AXES 26
 #endif
 #include "equilibrium.h"
+#include "forward_solver.h"
 #include "axis_prediction.h"
 #include "physics_state.h"
 #include "sheave_route.h"
@@ -95,10 +97,89 @@ static void check_axis_prediction(void)
     assert(!hp_predict_axis(&span, &winding, NAN, 38, 1930, 0, NULL, NULL, &home));
 }
 
+// A deliberately different load model to test the derivative and solve
+// independently of the controllers' tension and winding calculations.
+static void linear_corrections(const void *context, const hp_line_scalar pos[3],
+                               hp_line_scalar *out)
+{
+    const hp_line_scalar *slope = (const hp_line_scalar *)context;
+    for (int i = 0; i < 4; ++i)
+        out[i] = slope[i] * (pos[0] - pos[1] + pos[2]);
+}
+
+static void check_forward(void)
+{
+    const hp_line_scalar entries[4][3] = {
+        {100, 0, 0}, {0, 100, 0}, {0, 0, 100}, {-100, 0, 0}
+    };
+    const hp_line_scalar axis[3] = {0, 0, 1};
+    hp_line_geometry lines[4] = {
+        {entries[0], axis, 5}, {entries[1], NULL, 0},
+        {entries[2], NULL, 0}, {entries[3], NULL, 0}
+    };
+    const hp_line_scalar home[4] = {110, 100, 100, 100};
+    const hp_line_scalar slope[4] = {0.015625f, -0.03125f, 0, 0.0625f};
+    hp_line_scalar payout[4] = {0};
+    const hp_line_scalar target[3] = {8, 4, -2};
+    hp_forward_problem problem = {4, HP_ANCHORS_NONE, lines, home, payout, linear_corrections, slope};
+    hp_forward_workspace w;
+    assert(isfinite(hp_forward_evaluate(&problem, target, 2, &w)));
+    memcpy(payout, w.residual, sizeof(payout));
+    hp_line_scalar jac[4][3], hess[4][3][3];
+    memcpy(jac, w.jacobian, sizeof(jac));
+    memcpy(hess, w.hessian, sizeof(hess));
+    // Difference the geometry only and add the exact correction gradient.
+    // This avoids differencing two rounded numerical correction derivatives
+    // when the known correction curvature is zero.
+    problem.corrections = NULL;
+    for (int j = 0; j < 3; ++j) {
+        hp_line_scalar trial[3] = {target[0], target[1], target[2]};
+        hp_line_scalar upper[4], upper_jac[4][3];
+        trial[j] += 0.25f;
+        assert(isfinite(hp_forward_evaluate(&problem, trial, 1, &w)));
+        memcpy(upper, w.residual, sizeof(upper));
+        memcpy(upper_jac, w.jacobian, sizeof(upper_jac));
+        trial[j] -= 0.5f;
+        assert(isfinite(hp_forward_evaluate(&problem, trial, 1, &w)));
+        for (int i = 0; i < 4; ++i) {
+            const hp_line_scalar analytic = j == 1 ? -slope[i] : slope[i];
+            assert(fabs(jac[i][j] - analytic - 2 * (upper[i] - w.residual[i])) < 5e-5);
+            for (int k = 0; k < 3; ++k)
+                assert(fabs(hess[i][k][j] - 2 * (upper_jac[i][k] - w.jacobian[i][k])) < 1e-6);
+        }
+    }
+    problem.corrections = linear_corrections;
+    const hp_line_scalar seed[3] = {-20, 25, -10};
+    hp_forward_options options = {1e-3f, 1e-4f, 3, 30, 0};
+    for (int i = 0; i < 2; ++i) {
+        const hp_forward_result result = hp_forward_solve(&problem, seed, &options, &w);
+        assert(result.status == HP_FORWARD_CONVERGED && result.cost < 1e-8);
+        assert(result.iterations > 0 && result.iterations < 30);
+        for (int j = 0; j < 3; ++j)
+            assert(fabs(result.pos[j] - target[j]) < 1e-4);
+        options.quadratic_iterations = 0;
+    }
+    options.minimum_determinant = 100;
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_SINGULAR);
+    options.minimum_determinant = 0;
+    options.max_iterations = 0;
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_ITERATION_LIMIT);
+    problem.axes = HP_FORWARD_MAX_AXES + 1;
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_INVALID);
+    problem.axes = 4;
+    lines[0].swivel_axis = NULL;
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_INVALID);
+    lines[0] = lines[1] = lines[2] = lines[3];
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_NO_SEED);
+    payout[2] = NAN;
+    assert(hp_forward_solve(&problem, seed, &options, &w).status == HP_FORWARD_INVALID);
+}
+
 int main(void)
 {
     check_equilibrium();
     check_axis_prediction();
+    check_forward();
 #ifdef HP_TEST_KLIPPER
     assert(sizeof(hp_line_scalar) == sizeof(double));
 #else
@@ -134,8 +215,8 @@ int main(void)
     memset(&config, 0, sizeof(config));
     hph_start(&homing, &config);
     assert(hph_tick(&homing, NULL, 1) == HPH_FAILED && homing.error == HPH_BAD_CONFIG);
-    printf("scalar %zu, coil %zu, axis %zu, state %zu, transition %zu, homing %zu bytes\n",
+    printf("scalar %zu, coil %zu, axis %zu, state %zu, transition %zu, homing %zu, forward %zu bytes\n",
            sizeof(hp_line_scalar), sizeof(hp_spool_coil), sizeof(*spool), sizeof(state),
-           sizeof(hp_physics_move_transition), sizeof(homing));
+           sizeof(hp_physics_move_transition), sizeof(homing), sizeof(hp_forward_workspace));
     return 0;
 }

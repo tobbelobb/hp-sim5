@@ -4,12 +4,12 @@
 
 #include <util.hpp>
 #define HP_PHYSICS_MAX_AXES HANGPRINTER_MAX_ANCHORS
-#include "../../include/swivel_pulley.h"
+#include "../../include/line_geometry.h"
 #include "../../include/line_transforms.h"
 #include "../../include/axis_prediction.h"
 #include "../../include/physics_state.h"
 
-struct SolverResult;
+struct hp_forward_result;
 
 static const float defaultMoverWeight_kg = 2.0; // 2.0 in auto-calibration-simulation-for-hangprinter
 
@@ -232,7 +232,6 @@ private:
   void RoutedLengths(const float pos[3], float lengths[]) const noexcept;
   float RelativePayoutToMotorSteps(float payout, size_t i) const noexcept;
   float LineLength(const float pos[3], size_t i, float exit[3]) const noexcept;
-  float LineTurn(const float pos[3], size_t i, const float exit[3], float normal[3]) const noexcept;
   void LineExits(const float pos[3], float exits[HANGPRINTER_MAX_ANCHORS][3]) const noexcept;
 
   void StaticForcesQp(
@@ -251,19 +250,7 @@ private:
                      float flex[HANGPRINTER_MAX_ANCHORS],
                      const hp_physics_state *state = nullptr, double *outOmr = nullptr) const noexcept;
 
-  float ResidualsAndDerivatives(
-          const float linePositions[HANGPRINTER_MAX_ANCHORS],
-          float const pos[3],
-          float residuals[HANGPRINTER_MAX_ANCHORS],
-          float jacobian[HANGPRINTER_MAX_ANCHORS][3],
-          float (*hessians)[3][3]) const noexcept;
-
-  void AccumulateJtJandGrad(
-         float const J[HANGPRINTER_MAX_ANCHORS][3],
-         float const residuals[HANGPRINTER_MAX_ANCHORS],
-         float JTJ[3][3], float grad[3]) const noexcept;
-
-  friend SolverResult SolveHybrid(const Flex &flex,
+  friend hp_forward_result SolveHybrid(const Flex &flex,
                                   const float linePositions[HANGPRINTER_MAX_ANCHORS],
                                   float initial[3],
                                   float eta,

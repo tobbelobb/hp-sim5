@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "../../include/forward_workspace.h"
-#include <Matrix.h>
 #include "encoder_transforms.hpp"
 #include <util.hpp>
 #include "sheave_snapshot.hpp"
 #include "spool_snapshot.hpp"
+#define HP_FORWARD_MAX_AXES HANGPRINTER_MAX_ANCHORS
+#include "../../include/forward_solver.h"
 
 static inline void Set3(float dest[3], float x, float y, float z) {
   dest[0] = x;
@@ -33,8 +33,7 @@ static inline void Zero3(float dest[3]) {
   dest[2] = 0.0F;
 }
 
-// Quadratic (Halley) forward transform following Quadratic_Approximation_Approach.md,
-// specialized to a translational (T3) effector.
+// Driver for the portable translation-only quadratic and damped solvers.
 
 static float g_stepsPerDegree = 25.0F / 360.0F;
 
@@ -183,255 +182,22 @@ static Flex makeFlex(size_t numAnchors) {
   return flex;
 }
 
-struct SolverResult {
-  float pos[3] = {0.0F, 0.0F, 0.0F};
-  bool converged{false};
-  size_t iterations{0};
-  float cost{std::numeric_limits<float>::infinity()};
-};
-
-
-float Flex::ResidualsAndDerivatives(
-                    const float linePositions[HANGPRINTER_MAX_ANCHORS],
-                    float const pos[3],
-                    float residuals[HANGPRINTER_MAX_ANCHORS],
-                    float jacobian[HANGPRINTER_MAX_ANCHORS][3],
-                    float (*hessians)[3][3]) const noexcept {
-	float baseImpact[HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-	float impactPlus[3][HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-	float impactMinus[3][HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-	constexpr float impactStep = 1e-3F;
-
-	if (flexEnabled) {
-		PayoutCorrections(pos, baseImpact);
-		for (size_t axis = 0; axis < 3; ++axis) {
-			float shifted[3] = { pos[0], pos[1], pos[2] };
-			shifted[axis] += impactStep;
-			PayoutCorrections(shifted, impactPlus[axis]);
-			shifted[axis] = pos[axis];
-			shifted[axis] -= impactStep;
-			PayoutCorrections(shifted, impactMinus[axis]);
-		}
-	}
-
-	float cost = 0.0F;
-	for (size_t i = 0; i < numAnchors; ++i) {
-		// Lengths grow along the free span, from where the line leaves its anchor
-		float exit[3];
-		const float length = LineLength(pos, i, exit);
-		float diff[3] = { pos[0] - exit[0], pos[1] - exit[1], pos[2] - exit[2] };
-		float distance = norm(diff);
-		if (distance < 1e-6F) {
-			distance = 1e-6F;
-		}
-		const float invLen = 1.0F / distance;
-		const float invLen3 = invLen * invLen * invLen;
-
-		const float flex = baseImpact[i];
-		const float foundLinePos = hp_relative_payout(length, distancesOrigin[i], flex);
-		residuals[i] = foundLinePos - linePositions[i];
-
-		if (hessians) {
-			float (&H)[3][3] = hessians[i];
-			float normal[3];
-			const float turn = LineTurn(pos, i, exit, normal) * invLen;
-			for (size_t r = 0; r < 3; ++r) {
-				for (size_t c = 0; c < 3; ++c) {
-					const float id = (r == c) ? invLen : 0.0F;
-					H[r][c] = id - diff[r] * diff[c] * invLen3 - turn * normal[r] * normal[c];
-				}
-			}
-		}
-
-		for (size_t axis = 0; axis < 3; ++axis) {
-			const float impactDeriv = (impactPlus[axis][i] - impactMinus[axis][i]) / (2.0F * impactStep);
-			jacobian[i][axis] = diff[axis] * invLen + impactDeriv;
-		}
-
-		cost += 0.5F * residuals[i] * residuals[i];
-	}
-	return cost;
-}
-
-static bool solveNormalSystem(const float JTJ[3][3], const float rhs[3], float delta[3]) {
-	FixedMatrix<float, 3, 4> system{};
-	for (size_t r = 0; r < 3; ++r) {
-		for (size_t c = 0; c < 3; ++c) {
-			system(r, c) = JTJ[r][c];
-		}
-		system(r, 3) = rhs[r];
-	}
-	if (!system.GaussJordan(3, 4)) {
-		return false;
-	}
-	delta[0] = system(0, 3);
-	delta[1] = system(1, 3);
-	delta[2] = system(2, 3);
-	return true;
-}
-
-
-void Flex::AccumulateJtJandGrad(
-       float const J[HANGPRINTER_MAX_ANCHORS][3],
-       float const residuals[HANGPRINTER_MAX_ANCHORS],
-       float JTJ[3][3], float grad[3]) const noexcept {
-	for (size_t i = 0; i < 3; ++i) {
-		grad[i] = 0.0F;
-		for (size_t j = 0; j < 3; ++j) {
-			JTJ[i][j] = 0.0F;
-		}
-	}
-
-	for (size_t i = 0; i < numAnchors; ++i) {
-		grad[0] += J[i][0] * residuals[i];
-		grad[1] += J[i][1] * residuals[i];
-		grad[2] += J[i][2] * residuals[i];
-
-		JTJ[0][0] += J[i][0] * J[i][0];
-		JTJ[0][1] += J[i][0] * J[i][1];
-		JTJ[0][2] += J[i][0] * J[i][2];
-		JTJ[1][0] += J[i][1] * J[i][0];
-		JTJ[1][1] += J[i][1] * J[i][1];
-		JTJ[1][2] += J[i][1] * J[i][2];
-		JTJ[2][0] += J[i][2] * J[i][0];
-		JTJ[2][1] += J[i][2] * J[i][1];
-		JTJ[2][2] += J[i][2] * J[i][2];
-	}
-}
-
-SolverResult SolveHybrid(const Flex &flex,
-                               const float linePositions[HANGPRINTER_MAX_ANCHORS],
-                               float initial[3],
-                               float eta,
-                               float tol,
-                               size_t halleyIters,
-                               size_t maxIters,
-                               size_t numAnchors) noexcept {
-	SolverResult result{};
-	result.pos[0] = initial[0];
-	result.pos[1] = initial[1];
-	result.pos[2] = initial[2];
-    double geometry[HANGPRINTER_MAX_ANCHORS][3], ranges[HANGPRINTER_MAX_ANCHORS];
-    for (size_t i=0;i<numAnchors;++i) {
-        for (size_t j=0;j<3;++j) geometry[i][j]=flex.anchors[i][j];
-        // Seed swivel pulleys as pinholes at their entry points
-        ranges[i]=double(norm(flex.anchors[i]))+linePositions[i];
-    }
-    double candidates[3][3], normal[3]; int planar=0;
-    int candidateCount=hp_range_candidates(geometry,ranges,numAnchors,candidates,normal,&planar);
-    if (!candidateCount) return result;
-    float residuals0[HANGPRINTER_MAX_ANCHORS], J0[HANGPRINTER_MAX_ANCHORS][3];
-    double initialPos[3]={initial[0],initial[1],initial[2]};
-    result.cost=hp_forward_allowed(geometry,numAnchors,g_anchorMode,normal,planar,initialPos)
-        ? flex.ResidualsAndDerivatives(linePositions,initial,residuals0,J0,nullptr)
-        : std::numeric_limits<float>::infinity();
-    for (int i=0;i<candidateCount;++i) {
-        if (!hp_forward_allowed(geometry,numAnchors,g_anchorMode,normal,planar,candidates[i])) continue;
-        float trial[3]={(float)candidates[i][0],(float)candidates[i][1],(float)candidates[i][2]};
-        float cost=flex.ResidualsAndDerivatives(linePositions,trial,residuals0,J0,nullptr);
-        if (cost<result.cost) { result.cost=cost;Copy3(trial,result.pos); }
-    }
-    if (!std::isfinite(result.cost)) return result;
-	size_t iter = 0;
-	for (; iter < halleyIters && iter < maxIters; ++iter) {
-		float residuals[HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-		float J[HANGPRINTER_MAX_ANCHORS][3];
-		float H[HANGPRINTER_MAX_ANCHORS][3][3];
-		result.cost =
-		    flex.ResidualsAndDerivatives(linePositions, result.pos, residuals, J, H);
-
-		float JTJ[3][3];
-		float grad[3];
-		flex.AccumulateJtJandGrad(J, residuals, JTJ, grad);
-		JTJ[0][0] += eta;
-		JTJ[1][1] += eta;
-		JTJ[2][2] += eta;
-
-		float deltaLm[3] = { 0.0F };
-		float rhs1[3] = {-grad[0], -grad[1], -grad[2]};
-		if (!solveNormalSystem(JTJ, rhs1, deltaLm)) {
-			break;
-		}
-
-		float Hbar[HANGPRINTER_MAX_ANCHORS][3];
-		for (size_t i = 0; i < numAnchors; ++i) {
-			Hbar[i][0] = deltaLm[0] * H[i][0][0] + deltaLm[1] * H[i][1][0] + deltaLm[2] * H[i][2][0];
-			Hbar[i][1] = deltaLm[0] * H[i][0][1] + deltaLm[1] * H[i][1][1] + deltaLm[2] * H[i][2][1];
-			Hbar[i][2] = deltaLm[0] * H[i][0][2] + deltaLm[1] * H[i][1][2] + deltaLm[2] * H[i][2][2];
-		}
-
-		float Jbar[HANGPRINTER_MAX_ANCHORS][3];
-		for (size_t i = 0; i < numAnchors; ++i) {
-			Jbar[i][0] = J[i][0] + 0.5F * Hbar[i][0];
-			Jbar[i][1] = J[i][1] + 0.5F * Hbar[i][1];
-			Jbar[i][2] = J[i][2] + 0.5F * Hbar[i][2];
-		}
-
-		float JTJ2[3][3];
-		float grad2[3];
-		flex.AccumulateJtJandGrad(Jbar, residuals, JTJ2, grad2);
-		JTJ2[0][0] += eta;
-		JTJ2[1][1] += eta;
-		JTJ2[2][2] += eta;
-
-		float delta[3] = { 0.0F };
-		float rhs2[3] = {-grad2[0], -grad2[1], -grad2[2]};
-		if (!solveNormalSystem(JTJ2, rhs2, delta)) {
-			break;
-		}
-
-		result.pos[0] = result.pos[0] + delta[0];
-		result.pos[1] = result.pos[1] + delta[1];
-		result.pos[2] = result.pos[2] + delta[2];
-        double position[3]={result.pos[0],result.pos[1],result.pos[2]};
-        hp_reflect_above(geometry[0],normal,planar,position);
-        for (int j=0;j<3;++j) result.pos[j]=position[j];
-		result.iterations = iter + 1;
-		if (norm(delta) < tol) {
-			result.converged = true;
-			break;
-		}
-	}
-
-	for (; iter < maxIters && !result.converged; ++iter) {
-		float residuals[HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-		float J[HANGPRINTER_MAX_ANCHORS][3];
-		result.cost =
-		    flex.ResidualsAndDerivatives(linePositions, result.pos, residuals, J, nullptr);
-
-		float JTJ[3][3];
-		float grad[3];
-		flex.AccumulateJtJandGrad(J, residuals, JTJ, grad);
-		JTJ[0][0] += eta;
-		JTJ[1][1] += eta;
-		JTJ[2][2] += eta;
-
-		float delta[3] = { 0.0F };
-		float rhs3[3] = {-grad[0], -grad[1], -grad[2]};
-		if (!solveNormalSystem(JTJ, rhs3, delta)) {
-			break;
-		}
-
-		result.pos[0] = result.pos[0] + delta[0];
-		result.pos[1] = result.pos[1] + delta[1];
-		result.pos[2] = result.pos[2] + delta[2];
-        double position[3]={result.pos[0],result.pos[1],result.pos[2]};
-        hp_reflect_above(geometry[0],normal,planar,position);
-        for (int j=0;j<3;++j) result.pos[j]=position[j];
-		result.iterations = iter + 1;
-		if (norm(delta) < tol) {
-			result.converged = true;
-			break;
-		}
-	}
-
-	float residuals[HANGPRINTER_MAX_ANCHORS] = { 0.0F };
-	float Jtmp[HANGPRINTER_MAX_ANCHORS][3];
-	result.cost =
-	    flex.ResidualsAndDerivatives(linePositions, result.pos, residuals, Jtmp, nullptr);
-    double finalPosition[3]={result.pos[0],result.pos[1],result.pos[2]};
-    if (!hp_forward_allowed(geometry,numAnchors,g_anchorMode,normal,planar,finalPosition)) result.converged=false;
-	return result;
+hp_forward_result SolveHybrid(const Flex &flex, const float linePositions[], float initial[3],
+                              float eta, float tol, size_t halleyIters, size_t maxIters,
+                              size_t numAnchors) noexcept {
+  hp_line_geometry lines[HANGPRINTER_MAX_ANCHORS];
+  if (numAnchors != flex.numAnchors || numAnchors > HANGPRINTER_MAX_ANCHORS)
+    return {{0, 0, 0}, INFINITY, 0, HP_FORWARD_INVALID};
+  for (size_t i = 0; i < numAnchors; ++i)
+    lines[i] = {flex.anchors[i], flex.swivelAxes[i], flex.pulleyRadii[i]};
+  const hp_forward_corrections corrections = [](const void *context, const float pos[3], float *out) {
+    static_cast<const Flex *>(context)->PayoutCorrections(pos, out);
+  };
+  const hp_forward_problem problem{numAnchors, g_anchorMode, lines, flex.distancesOrigin.data(),
+                                   linePositions, flex.flexEnabled ? corrections : nullptr, &flex};
+  const hp_forward_options options{eta, tol, halleyIters, maxIters, 0};
+  hp_forward_workspace work;
+  return hp_forward_solve(&problem, initial, &options, &work);
 }
 
 #ifndef RUN_DATASET_CLI
@@ -510,11 +276,11 @@ int main() {
     const auto steps = motorDegreesToSteps(motorPoss[i], g_stepsPerDegree, numAnchors);
     const auto linePositions = motorStepsToRelativePayouts(flex, steps, numAnchors);
 
-    SolverResult halley =
+    hp_forward_result halley =
         SolveHybrid(flex, linePositions.data(), seed, 1e-3F, 1e-3F, 20, 20, numAnchors);
-    SolverResult hybrid =
+    hp_forward_result hybrid =
         SolveHybrid(flex, linePositions.data(), seed, 1e-3F, 1e-3F, 3, 30, numAnchors);
-    SolverResult lm = SolveHybrid(flex, linePositions.data(), seed, 1e-3F, 1e-3F, 0, 30, numAnchors);
+    hp_forward_result lm = SolveHybrid(flex, linePositions.data(), seed, 1e-3F, 1e-3F, 0, 30, numAnchors);
 
     float halleyErr[3] = { 0.0F };
     halleyErr[0] = expectedPoss[i][0] - halley.pos[0];
@@ -592,12 +358,12 @@ int main() {
 
     float seed[3] = {0.0F, 0.0F, 0.0F};
     auto const start = std::chrono::steady_clock::now();
-    SolverResult hybrid =
+    hp_forward_result hybrid =
         SolveHybrid(flex, linePositions.data(), seed, 1e-3F, 1e-3F, 3, 30, numAnchors);
     auto const end = std::chrono::steady_clock::now();
     double const ms = std::chrono::duration<double, std::milli>(end - start).count();
 
-    std::cout << (hybrid.converged ? "ok" : "fail") << ' ' << hybrid.pos[0] << ' ' << hybrid.pos[1] << ' '
+    std::cout << (hybrid.status == HP_FORWARD_CONVERGED ? "ok" : "fail") << ' ' << hybrid.pos[0] << ' ' << hybrid.pos[1] << ' '
               << hybrid.pos[2] << ' ' << hybrid.iterations << ' ' << hybrid.cost << ' ' << ms << '\n';
   }
   return 0;

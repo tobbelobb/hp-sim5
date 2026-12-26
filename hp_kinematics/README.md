@@ -34,7 +34,9 @@ RAM, stack, flash or real-time budgets on a Duet board.
 | Header | Responsibility |
 | --- | --- |
 | [swivel_pulley.h](include/swivel_pulley.h) | Tangent point, routed length and turn derivative |
+| [line_geometry.h](include/line_geometry.h) | The same point and swivel geometry for inverse and forward calculations |
 | [forward_workspace.h](include/forward_workspace.h) | Range seeds and admissible workspace branches |
+| [forward_solver.h](include/forward_solver.h) | Frozen residuals, derivatives, quadratic and damped least-squares steps |
 | [sheave_route.h](include/sheave_route.h) | Fixed-contact tension transfer and inverse |
 | [equilibrium.h](include/equilibrium.h) | Bounded and soft-target static tension solvers for force and moment balance |
 | [line_transforms.h](include/line_transforms.h) | Relative payout, span extension and storage correction |
@@ -87,11 +89,34 @@ For the [unlayered HP5r test scene](../tests/fixtures/kinematics/hp5r_spring_rep
 the lengths in mm, in A B C D I order, are `85.512 85.512 85.512 85.512 0`.
 In RRF use `M666.1 L85.512:85.512:85.512:85.512:0`. Bare `M666.1`
 reports the values and `M500` saves them. The `L` parameter on `M666`
-still describes the motor gear. In Klipper use
+still describes the motor gear. Set the lengths before homing. Changing
+them requires a new home even though the recorded winding is preserved.
+In Klipper use
 `winch_effector_reeving_lengths: 85.512, 85.512, 85.512, 85.512, 0`.
 Both adapters default to zero. This example depends on the routing and
 layering. Ordinary Autocal does not read the extra setting. In experiments
 with it enabled, allow for the difference between controller and estimator.
+
+## Recover a pose
+
+The [development driver](dev/forward/motorstepstocartesiantest_quadratic.cpp)
+shows how to construct an `hp_forward_problem`. It borrows the line geometry,
+home distances and observed payouts in mm. Each entry is relative to the
+attachment on a fixed-orientation mover. A positive wheel radius requires a
+unit swivel axis. The optional correction callback evaluates the same
+stretch and storage corrections used on the inverse path. Keep the snapshot
+constant until the solve returns. Use a null callback for rigid lines.
+
+`hp_forward_evaluate` fills the residuals and returns half their squared
+norm. Order 1 also fills the Jacobian, and order 2 adds the geometric
+Hessians. The [forward notes](dev/forward/README.md) describe the approximation.
+`hp_forward_solve` needs one caller-owned workspace per simultaneous solve.
+Set `HP_FORWARD_MAX_AXES` before including the header to change its capacity.
+Check the returned status before accepting a pose. `HP_FORWARD_CONVERGED`
+means the step was small and the final pose was admissible. Use the residual
+cost for a separate fit check. Both firmware adapters reject values above
+10 mm². Singular geometry, missing seeds, invalid data and iteration limits
+return failure statuses. The driver retains the trial position for diagnostics.
 
 ## Distribute a change
 
