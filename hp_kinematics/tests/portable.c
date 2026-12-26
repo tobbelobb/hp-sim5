@@ -24,6 +24,7 @@
 #define HP_EQ_MAX_AXES 26
 #endif
 #include "equilibrium.h"
+#include "axis_prediction.h"
 #include "physics_state.h"
 #include "sheave_route.h"
 
@@ -59,9 +60,45 @@ static void check_equilibrium(void)
     assert(hp_solve_box_forces(&problem, minimum, maximum, &box, t) == HP_FORCE_INVALID);
 }
 
+static void check_axis_prediction(void)
+{
+    // One sheave carries two legs at 10 and 9 N. Only the 400 mm guy
+    // sees the full 10 N. The additional 85.512 mm sees the mean 9.5 N.
+    const hp_span_model span = {2, 2, 400, 85.512f, 20000, 0.02f, 0};
+    const hp_sheave_contact wheel = {1, 2, 1};
+    const hp_sheave_route route = {1, 1, &wheel};
+    const hp_winding_model winding = {30, 0, 1, 1};
+    hp_spool_axis_state spool;
+    memset(&spool, 0, sizeof(spool));
+    hp_spool_axis_init(&spool, 0., 1);
+    hp_spool_axis_state before;
+    memcpy(&before, &spool, sizeof(spool));
+    hp_axis_prediction r;
+    assert(hp_predict_axis(&span, &winding, 1920, 38, 1930, 0, &route, &spool, &r));
+    const double spring = 2*1920 + 400 + 85.512;
+    const double extension = (9.5 * (spring - 400) + 10 * 400) / (20000 * 2) + 38 * .02;
+    assert(fabs(r.spring_length_mm - spring) < .001);
+    assert(r.strand_n == 9.5 && fabs(r.proximal_n - 10) < 1e-8);
+    assert(fabs(r.span_correction_mm + extension) < 1e-6);
+    assert(fabs(r.rest_payout_mm + 10 + extension) < 1e-6);
+    assert(fabs(r.winding_omr - 10. / 20010.) < 1e-12);
+    assert(fabs(r.payout_mm - r.rest_payout_mm * (1. + 10. / 20000)) < 2e-6);
+    assert(memcmp(&before, &spool, sizeof(spool)) == 0);
+
+    // Rebase previews stop at rest payout. The separate home force
+    // determines extension at the reference, independent of stored coils.
+    hp_axis_prediction home;
+    const hp_line_scalar stretch = hp_span_at_distance(&span, 1930, 38);
+    assert(hp_predict_axis(&span, &winding, 1930, 38, 1930, stretch, NULL, NULL, &home));
+    assert(home.payout_mm == 0 && home.storage_correction_mm == 0);
+    assert(home.winding_omr > 0);
+    assert(!hp_predict_axis(&span, &winding, NAN, 38, 1930, 0, NULL, NULL, &home));
+}
+
 int main(void)
 {
     check_equilibrium();
+    check_axis_prediction();
 #ifdef HP_TEST_KLIPPER
     assert(sizeof(hp_line_scalar) == sizeof(double));
 #else

@@ -38,6 +38,7 @@ RAM, stack, flash or real-time budgets on a Duet board.
 | [sheave_route.h](include/sheave_route.h) | Fixed-contact tension transfer and inverse |
 | [equilibrium.h](include/equilibrium.h) | Bounded and soft-target static tension solvers for force and moment balance |
 | [line_transforms.h](include/line_transforms.h) | Relative payout, span extension and storage correction |
+| [axis_prediction.h](include/axis_prediction.h) | One frozen prediction from routed length and direction force to motor payout |
 | [spool_history.h](include/spool_history.h) | Bounded winding stack for one axis |
 | [physics_state.h](include/physics_state.h) | Preview, commit, rebase and uncertainty across axes |
 | [hangprinter_homing.h](include/hangprinter_homing.h) | Encoder-driven homing with caller-supplied time |
@@ -65,6 +66,32 @@ travel, preserves uncertainty across a rebase and reconciles interruptions.
 Configuration, step rounding, planning and device I/O stay in each adapter.
 The Rust simulator and Autocal fits can use different models and parameters.
 Compare them using independent [fixtures](../tests/fixtures/kinematics/).
+
+## Trace a prediction
+
+The inverse transform and the forward residual use the same `hp_predict_axis`
+calculation. Supply the home distance and extension, a routed distance, the
+total direction force and optional snapshots of the sheaves and winding.
+The output exposes each tension, the span correction, rest payout, winding
+strain and final payout. The [Flex trace](dev/flex/README.md#trace-one-pose)
+also shows the adapter's integer motor command and rounding error.
+
+The spring length per path is `U × distance + guy + mover return`. The
+return is the extra free rope between fixtures on the effector, excluding
+rope wrapped around a wheel. Leave it at zero if the path has no return.
+Move any return already included in the guy length out of that value first.
+The guy uses drum-side tension. The mover return uses mean carrying-leg
+tension, an approximation when those legs carry unequal loads.
+
+For the [unlayered HP5r test scene](../tests/fixtures/kinematics/hp5r_spring_replay.mjs)
+the lengths in mm, in A B C D I order, are `85.512 85.512 85.512 85.512 0`.
+In RRF use `M666.1 L85.512:85.512:85.512:85.512:0`. Bare `M666.1`
+reports the values and `M500` saves them. The `L` parameter on `M666`
+still describes the motor gear. In Klipper use
+`winch_effector_reeving_lengths: 85.512, 85.512, 85.512, 85.512, 0`.
+Both adapters default to zero. This example depends on the routing and
+layering. Ordinary Autocal does not read the extra setting. In experiments
+with it enabled, allow for the difference between controller and estimator.
 
 ## Distribute a change
 

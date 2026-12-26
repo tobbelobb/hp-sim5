@@ -779,6 +779,7 @@
         "A11"
       ],
       "tests": [
+        "tests/fixtures/kinematics/hp5r_spring_replay.mjs",
         "src/wasm/cable_solver/tests/semantic_invariants.rs",
         "tests/python/test_semantic_invariants.py",
         "tests/python/test_line_transforms.py",
@@ -795,6 +796,7 @@
         "semantic-audit",
         "semantic-counterexamples",
         "a16-scene-initialization",
+        "hp5r-spring-length",
         "sag",
         "spool-lab",
         "unified-cable-solver",
@@ -853,14 +855,27 @@
         {
           "id": "spring-length",
           "title": "Include effector-side rope in the firmware's stretch length",
+          "state": "done",
+          "gaps": [
+            "A11"
+          ],
+          "touches": [
+            "hp_kinematics/include/axis_prediction.h",
+            "hp_kinematics/dev/flex/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/chelper/kin_winch.c"
+          ]
+        },
+        {
+          "id": "reeving-presets",
+          "title": "Check the extra rope on the effector for each standard machine setup",
           "state": "deferred",
           "gaps": [
             "A11"
           ],
           "touches": [
-            "hp_kinematics/dev/flex/flex.cpp",
-            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
-            "klipper/klippy/kinematics/winch.py"
+            "machines/catalog.json",
+            "tests/python/test_line_transforms.py"
           ]
         },
         {
@@ -1358,8 +1373,8 @@
     },
     {
       "id": "A11",
-      "title": "Firmware stretch uses a rope length that is too short",
-      "why": "Firmware leaves out the effector-side rope, about 85 mm per rope on HP5r. That is a 2% stretch error.",
+      "title": "Standard machine settings leave out rope on the effector",
+      "why": "On HP5r each lower rope has about 85 mm of extra length. Entering this in the controller reduces the simulated stretch error from about 2% to below 0.08%.",
       "ablation": {
         "status": "measured",
         "metric": "print_accuracy_mm",

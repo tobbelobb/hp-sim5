@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import os
 import unittest
+from io import StringIO
 import numpy as np
 from scipy.optimize import lsq_linear
 
@@ -98,6 +99,9 @@ def probe(cases, exe=None, *, line_trace=False):
         values=[len(c['anchors']),c['algorithm'],c['ignoreG'],c['ignoreP'],c['mass'],c['lam'],c['buildup'],c['flattening'],c['strained']]
         for key in ('p','anchors','lower','upper','ma','strands','guy','attachments','radius','axis','home','initial_storage'):
             values.extend(np.ravel(c[key]))
+        for key, tag in [('structural', 'L3'), ('effector_reeving', 'RETURN')]:
+            if key in c:
+                values.extend([tag, *c[key]])
         rows.append(' '.join(map(str,values)))
     command = [str(exe), '--line-trace'] if line_trace else [str(exe)]
     run=subprocess.run(command, input='\n'.join(rows)+'\n',text=True,capture_output=True,check=True)
@@ -108,6 +112,30 @@ def probe(cases, exe=None, *, line_trace=False):
 
 
 class ForceTests(unittest.TestCase):
+    def test_documented_trace(self):
+        exe = os.environ.get('FORCE_TEST_DRIVER', ROOT / 'build/test_driver')
+        run = subprocess.run([exe, '--trace'], input=(ROOT / 'trace_input.txt').read_text(),
+                             check=True, text=True, capture_output=True)
+        rows = np.genfromtxt(StringIO(run.stdout), names=True)
+        np.testing.assert_array_equal(rows['axis'], range(5))
+        np.testing.assert_allclose(rows['spring_mm'], rows['routed_mm'] * [2, 2, 2, 2, 4]
+                                   + np.array([429.1 + 85.512] * 4 + [352.3]), atol=.0005, rtol=0)
+        np.testing.assert_allclose(rows['proximal_N'], rows['strand_N'])
+        np.testing.assert_allclose(rows['payout_mm'],
+                                   rows['rest_mm'] + rows['storage_correction_mm'], atol=.00005)
+        self.assertAlmostEqual(rows['payout_mm'][0], -274.106, places=3)
+        self.assertEqual(rows['steps'][0], -47464)
+
+    def test_effector_reeving_contributes_to_home_and_current_compliance(self):
+        extra = np.array([85.512, 10., 0., 20., 2.])
+        c = case([220, -311, 92], reduced=True, home=np.full(5, 5.), structural=np.full(5, .02))
+        plain, extended = probe([c, dict(c, effector_reeving=extra)])
+        np.testing.assert_array_equal(plain[:5], extended[:5])
+        expected = (c['home'] - plain[:5]) * extra / (20000. * c['ma']**2 * c['strands'])
+        np.testing.assert_allclose(extended[5:10] - plain[5:10], expected, atol=1e-6, rtol=0)
+        for bad in ([-1.] * 5, [np.nan] * 5, [1.] * 4):
+            self.assertIsNone(probe([dict(c, effector_reeving=bad)])[0])
+
     def test_trace_accounts_for_payout_at_the_rounded_step(self):
         c = case([220, -311, 92], reduced=True, buildup=0., flattening=.015, strained=1)
         routed, elastic, storage, payout, rounding = np.array(probe([c], line_trace=True)).T

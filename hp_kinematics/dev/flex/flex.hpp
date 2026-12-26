@@ -6,7 +6,7 @@
 #define HP_PHYSICS_MAX_AXES HANGPRINTER_MAX_ANCHORS
 #include "../../include/swivel_pulley.h"
 #include "../../include/line_transforms.h"
-#include "../../include/sheave_route.h"
+#include "../../include/axis_prediction.h"
 #include "../../include/physics_state.h"
 
 struct SolverResult;
@@ -110,6 +110,7 @@ struct FlexConfig {
   std::array<float, HANGPRINTER_MAX_ANCHORS> initialStorageTension{};
   // L3 series structural compliance per axis in mm/N (frame, anchors, drives; default 0.0, never enters S4 spool storage)
   std::array<float, HANGPRINTER_MAX_ANCHORS> structuralCompliance{};
+  std::array<float, HANGPRINTER_MAX_ANCHORS> effectorReevingLengths{};
   std::array<SheaveRoute, HANGPRINTER_MAX_ANCHORS> sheaveRoutes{};
   bool hasPhysicsState{false};
   hp_physics_state physicsState{};
@@ -144,6 +145,8 @@ struct StaticForcesConfig {
 // Signed per-anchor contributions in effector-equivalent millimetres.
 struct LineTransformTrace {
   float routedLengthMm{};
+  float directionForceN{};
+  hp_axis_prediction prediction{};
   float elasticCorrectionMm{};
   float storageCorrectionMm{};
   float requestedPayoutMm{};
@@ -198,6 +201,7 @@ private:
   std::array<float, HANGPRINTER_MAX_ANCHORS> homeTension{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> initialStorageTension{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> structuralCompliance{};
+  std::array<float, HANGPRINTER_MAX_ANCHORS> effectorReevingLengths{};
   std::array<SheaveRoute, HANGPRINTER_MAX_ANCHORS> sheaveRoutes{};
   // Stretch present at the origin because of homeTension
   std::array<float, HANGPRINTER_MAX_ANCHORS> homeFlex{};
@@ -222,9 +226,9 @@ private:
     return IsSpoolHistoryCompensated();
   }
   double InitialStorageOmrForAxis(size_t i) const noexcept;
-  void AxisElasticAndSpoolOmr(float routedLength, float directionForce, size_t i,
-                              float &elastic, double &omr) const noexcept;
-  float SpringK(float const springLength) const noexcept;
+  hp_span_model SpanModel(size_t axis) const noexcept;
+  hp_axis_prediction PredictAxis(float routedLength, float directionForce, size_t i,
+                                 const hp_spool_axis_state *spool = nullptr) const noexcept;
   void RoutedLengths(const float pos[3], float lengths[]) const noexcept;
   float RelativePayoutToMotorSteps(float payout, size_t i) const noexcept;
   float LineLength(const float pos[3], size_t i, float exit[3]) const noexcept;

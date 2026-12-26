@@ -554,11 +554,15 @@ def test_rrf_applies_autocal_cube_corner_anchors(tmp_path, firmware_simulator):
 
 @pytest.mark.parametrize('config', ['config_copacabana.g', 'config_hp4.g'])
 def test_rrf_saved_parameters_reload(tmp_path, config, firmware_simulator):
-    direct = rrf(f'G28\nM500\n{MOVE}', tmp_path, firmware_simulator, config)
+    lengths = '85.512:0:72:0' if config == 'config_hp4.g' else '0:0:0:0:0:0:0:0'
+    direct = rrf(f'M666.1 L{lengths}\nG28\nM500\n{MOVE}', tmp_path, firmware_simulator, config)
     override = (tmp_path / 'sys/config-override.g').read_text()
     assert max(map(len, override.splitlines())) < 256
     # Reload the saved parameters over neutral geometry before the same move.
     scrambled = 'M669 A0:-2000:-100 B2000:1000:-100 C-2000:1000:-100 D0:0:3000'
+    if config == 'config_hp4.g':
+        assert 'M666.1 L85.512:0.000:72.000:0.000' in override
+        scrambled += '\nM666.1 L0:0:0:0'
     if 'copacabana' in config:
         scrambled += '\nM669 R' + ':'.join(['0'] * 8) + '\nM666 T' + ':'.join(['0'] * 8) + '\nM666 Z' + ':'.join(['0'] * 8)
     reloaded = rrf(f'{scrambled}\nM98 P"config-override.g"\nG28\n{MOVE}', tmp_path, firmware_simulator, config)

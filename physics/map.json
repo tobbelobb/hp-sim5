@@ -28,14 +28,14 @@
     },
     {
       "id": "G3",
-      "name": "Guy wires and spring length (Y)",
+      "name": "Guy wires, effector returns and spring length",
       "evidence": "S",
       "sim": "● geometry",
       "flex": "●",
       "fwd": "●",
       "rrf": "●",
       "klipper": "●",
-      "autocal": "● cfg",
+      "autocal": "◐ guy only",
       "tests": "T0",
       "links": "[A11](#a11)"
     },
@@ -668,9 +668,9 @@
     },
     {
       "id": "A11",
-      "finding": "**Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error).",
-      "owner": "Flex · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md)",
-      "close_when": "A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%."
+      "finding": "**HP5r profiles omit the extra free rope on the effector.** Flex, Forward, RRF and Klipper now accept it separately. The [unlayered replay](tests/python/test_line_transforms.py) matches stretch at realised tension within 0.075% with 85.512 mm per lower path. The default of zero leaves a 1.96% error on these paths.",
+      "owner": "Controller profiles · [L1/L3/S3/S4 package](physics/work_packages/L1-L3-S3-S4.md)",
+      "close_when": "The configured return passes the 0.5% target. Check the actual routing and guy lengths of each profile before enabling the setting. The ordinary Autocal input contract excludes this controller setting."
     },
     {
       "id": "A13",

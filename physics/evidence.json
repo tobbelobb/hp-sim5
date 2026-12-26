@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "hp5r-spring-length",
+      "kind": "simulated free-span and firmware checks",
+      "path": "tests/python/test_line_transforms.py",
+      "scope": "Unlayered HP5r, 12 routes and 32 steps with fixed drums and no damping. Home spring length matches the sum of free spans within 0.05 mm. Worst extension error at realised strand tension was 0.07484% with an 85.512 mm return on each lower path. Omitting it gave 1.962% to 1.966% error on those paths. The test isolates span compliance and uses no hardware measurements."
+    },
+    {
       "id": "solver-invariants",
       "kind": "analytic and simulated checks",
       "path": "src/wasm/cable_solver/tests/semantic_invariants.rs",
