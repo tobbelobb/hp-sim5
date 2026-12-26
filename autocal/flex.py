@@ -71,7 +71,7 @@ class FlexModel:
     """
     Linear spring-based flex (L1), series structural compliance (L3), and drum-storage
     model (S3/S4/S5/S6) matching RRF HangprinterKinematics, Klipper winch, Flex, and
-    the native cable solver (`engine.rs`).
+    the native cable solver.
 
     Span elasticity (L1 + L3):
       springK(springLength) = springKPerUnitLength / springLength
@@ -412,7 +412,7 @@ class FlexModel:
 
 
 # Adjacent coils whose rho differs by at most this are merged, conserving material, as
-# `SPOOL_COIL_MERGE_TOL` in `engine.rs` does.
+# `SPOOL_COIL_MERGE_TOL` in `engine/spool.rs` does.
 SPOOL_COIL_MERGE_TOL = 1e-6
 SPOOL_MAX_COILS = 256
 
@@ -425,7 +425,7 @@ def _clamp_rho(rho: float) -> float:
 
 
 class SpoolStack:
-    """One axis's drum storage, matching `spool_history.h` and Rust `SpoolEnd` (`engine.rs`).
+    """One axis's drum storage, matching `spool_history.h` and Rust `SpoolEnd` (`engine/spool.rs`).
 
     Lengths are encoder line-length changes in axis units, positive when paid out. At encoder
     zero the drum holds an unlimited prewound base at `rho_init` material per unit of arc,

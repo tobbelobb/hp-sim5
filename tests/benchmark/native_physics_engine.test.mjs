@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { runFixture } from '../parity3d/oracle.mjs';
@@ -281,12 +282,16 @@ test('native and Wasm compile the same unconditional Rust physics sources', () =
   assert(native.length > 0);
   assert.equal(native, wasm);
   assert.match(native, /src\/engine\.rs/);
+  assert.match(native, /src\/engine\/spool\.rs/);
   const browserWasm = fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url));
   const section = cableWasmSourceSection();
   assert.ok(browserWasm.subarray(-section.length).equals(section), 'The browser must use the Wasm artifact built from these sources');
   // Identical files must not hide alternate physics behind target/feature cfgs.
   for (const file of fs.readdirSync(new URL('src/', crate), { recursive: true }).filter(file => file.endsWith('.rs'))) {
-    assert.doesNotMatch(fs.readFileSync(new URL(`src/${file}`, crate), 'utf8'),
+    const source = fs.readFileSync(new URL(`src/${file}`, crate), 'utf8');
+    assert.equal(build.sources[`src/${file}`], createHash('sha256').update(source).digest('hex'),
+      `Native rebuilds must track ${file}`);
+    assert.doesNotMatch(source,
       /#\s*!?\[\s*(?:cfg|cfg_attr)\b|\bcfg!\s*\(/, `Conditional physics in ${file}`);
   }
 });

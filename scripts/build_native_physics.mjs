@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { lockPhysicsBuild } from './physics_build_lock.mjs';
+import { cableRustSources } from './cable_wasm_sources.mjs';
 
 lockPhysicsBuild(import.meta.url);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -39,7 +40,7 @@ if (!target) throw new Error('Cannot determine the native Rust host target');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const rustflags = process.env.CARGO_ENCODED_RUSTFLAGS ?? process.env.RUSTFLAGS ?? process.env.CARGO_BUILD_RUSTFLAGS ?? null;
 const files = ['Cargo.toml', 'Cargo.lock', 'native/node_bridge.c', ...headerFiles.map(file => `native/node-api/${file}`),
-  ...fs.readdirSync(path.join(crate, 'src')).filter(f => f.endsWith('.rs')).map(f => `src/${f}`)];
+  ...cableRustSources()];
 const inputs = { profile: args.profile, platform: process.platform, arch: process.arch,
   nodeApi: 8,
   nodeApiHeaders: { directory: headers, sha256: Object.fromEntries(headerFiles.map(file => [file, sha(fs.readFileSync(path.join(headers, file)))])) },

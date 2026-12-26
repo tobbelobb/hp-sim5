@@ -143,9 +143,31 @@ clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
 axis. Slot 19 sets nozzle friction on the bed (NaN uses the tool coefficient). Merge and split remain disabled by default.
 
+## Where to change a physical model
+
+[engine.rs](src/engine.rs) keeps the world and cable records, the rollback
+boundary in `step` and the order of updates in `advance`. A trial can be
+retried or discarded. Keep all persistent state in the world and include it
+in the relevant retry and checkpoint paths. Child modules share those records
+and compile into both the native engine and Wasm.
+
+| Calculation | Source |
+| --- | --- |
+| Rigid body integration, inertia and mounted components | [body](src/engine/body.rs) |
+| Motor control, friction, servo drive and encoder observations | [motor](src/engine/motor.rs) |
+| Open-loop windings and chopper | [stepper](src/engine/stepper.rs) |
+| Wound material, drum frame and layering | [spool](src/engine/spool.rs) |
+| Swivels, tangents and attachments | [routing](src/engine/routing.rs) |
+| Merge, split and changes at hybrid ends | [topology](src/engine/topology.rs) |
+| Slip, bearings and material transfer | [sheave](src/engine/sheave.rs) |
+| Force estimates, rows and retries | [constraints](src/engine/constraints.rs), [solver](src/solver.rs) |
+| Retained and recovering strain | [hysteresis](src/engine/hysteresis.rs) |
+| Bed and print contact | [world interface](src/engine/contact.rs), [line contact](src/engine/line_contact.rs), [print relief](src/engine/print_relief.rs) |
+| Serialized cable state | [checkpoint](src/engine/checkpoint.rs) |
+
 ## Cable model
 
-`engine.rs` classifies each interior link every step (`friction`): frictionless
+`engine/sheave.rs` classifies each interior link every step. Frictionless
 guides and free-spinning wheels pass material at equal tension, frictional
 guides stick until the span strains leave the capstan cone exp(μθ) and then
 slip at that ratio until their flow would reverse. Segments joined by passing
