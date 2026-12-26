@@ -1,7 +1,6 @@
 name: Physics Completion
 # Measures the progress tracks, keeps their history on physics-benchmark-history and
-# publishes the dashboard at https://tobbelobb.github.io/hp-sim5/physics/ (physics/index.html
-# on deploy_flipper). See physics/README.md#progress-and-benchmark-history.
+# publishes the dashboard at https://tobbelobb.github.io/hp-sim5/physics/. See physics/README.md#progress-and-benchmark-history.
 on:
   pull_request:
   push:
@@ -240,7 +239,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
     concurrency:
       group: physics-dashboard-render
       cancel-in-progress: false
@@ -249,14 +247,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Render from the latest histories and publish on GitHub Pages
+      - name: Render from the latest histories and save the snapshot
         env:
-          GH_TOKEN: ${{ github.token }}
           PHYSICS_DASHBOARD_OUT: ${{ runner.temp }}/dashboard
         run: |
           mkdir -p "$PHYSICS_DASHBOARD_OUT"
           scripts/physics_publish.sh publish-dashboard "$(git rev-parse HEAD)"
-      # After publication, so an artifact problem cannot block the Pages update.
       - uses: actions/upload-artifact@v4
         with:
           name: physics-dashboard
@@ -270,3 +266,18 @@ jobs:
       - name: Enforce benchmark acceptance after publication
         run: test "${{ needs.record.outputs.accepted }}" = true
 
+
+  # Publish once, after the final render following successful main CI. Manual
+  # renders can also refresh the site without collecting measurements.
+  pages:
+    needs: render
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.render.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha == github.sha))
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

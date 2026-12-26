@@ -145,7 +145,7 @@ PRs receive a preview containing their candidate results.
 
 Recording and rendering are separate operations, so new measurements can be preserved even when a dashboard render is superseded.
 
-The publishing implementation is in [`scripts/physics_publish.sh`](../scripts/physics_publish.sh).
+[`scripts/physics_publish.sh`](../scripts/physics_publish.sh) saves the dashboard. After successful main CI and its final render, [Publish Pages](../.github/workflows/pages.yml) ships that snapshot, the demos and the simulator together. Run `./deploy.sh` from a clean, current main checkout to republish manually using the GitHub CLI.
 
 ## Maintenance
 

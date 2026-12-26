@@ -3,7 +3,6 @@ name: Node.js CI
 on:
   push:
     branches-ignore:
-      - deploy_flipper
       - benchmark-history
       - physics-benchmark-history
   schedule:

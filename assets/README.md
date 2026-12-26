@@ -25,8 +25,8 @@ Bulk generated artifacts and raw research dumps are stored outside Git in conten
 ## Working with a slim checkout
 
 The test download omits most prints. Use `--group commands` before running the
-browser demos or either production build. Both deploy scripts fetch and verify
-these assets before publishing. The fetcher leaves modified files alone and
+browser demos or either production build. Both site builds fetch and verify
+these assets before publishing. They serve compressed `.can.gz` presets. Local development uses `.can` files. The fetcher leaves modified files alone and
 fails if their bytes differ. Back up any changes before using `--force`.
 A filter selects files to extract from a whole archive. A filter matching
 nothing fails. Use Python 3.11 or later.

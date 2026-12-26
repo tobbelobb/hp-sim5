@@ -4,7 +4,7 @@ import { resolve, join } from 'path';
 import { promises as fs } from 'fs';
 import { rrdPreviewPlugin } from './scripts/rrd_preview_middleware.mjs';
 import fg from 'fast-glob';
-import { catalogAssets } from './scripts/catalog_assets.mjs';
+import { catalogAssets, compressCan } from './scripts/catalog_assets.mjs';
 
 
 const rootRedirectPlugin = () => {
@@ -79,12 +79,23 @@ export default defineConfig(async ({ command }) => {
     },
   });
 
-  const copyRrfConfigsPlugin = () => ({
-    name: 'copy-rrf-configs',
-    closeBundle: async () => {
+  const copySiteAssets = () => ({
+    name: 'copy-site-assets',
+    apply: 'build',
+    async writeBundle({ dir }) {
+      const source = resolve(__dirname, 'public');
+      const commands = join(source, 'RRF_CAN_commands');
+      await fs.cp(source, dir, { recursive: true, filter: path => path !== commands });
+      // Stream one preset at a time to bound memory, including large Benchy prints.
+      for (const name of await fs.readdir(commands)) {
+        if (name.endsWith('.can')) {
+          await compressCan(join(commands, name), join(dir, 'RRF_CAN_commands', name));
+        }
+      }
+
       // hp-sim-3d fetches these config files at runtime to map RRF drivers to axes.
       const rrfConfigSrc = resolve(__dirname, 'RRF/run/vsd/sys');
-      const rrfConfigDist = resolve(__dirname, 'dist/RRF/run/vsd/sys');
+      const rrfConfigDist = join(dir, 'RRF/run/vsd/sys');
       const rrfConfigFiles = await fg('config_*.g', { cwd: rrfConfigSrc, onlyFiles: true });
       await fs.mkdir(rrfConfigDist, { recursive: true });
       await Promise.all(rrfConfigFiles.map((file) => (
@@ -98,7 +109,8 @@ export default defineConfig(async ({ command }) => {
     // Discover the optional workshop upfront so the first style change
     // cannot trigger a dependency reload halfway through a print.
     optimizeDeps: { include: ['three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/controls/OrbitControls.js'] },
-    build: { rollupOptions: { input: inputs } },
+    define: { 'import.meta.env.GZIP_CAN': JSON.stringify(command === 'build') },
+    build: { copyPublicDir: false, rollupOptions: { input: inputs } },
     server: {
       watch: {
         ignored: ['**/ai_docs/externally_captured_reference_data/**', '**/output/**', '**/.venv/**', '**/autocal/data/**', '**/RRF/**', '**/klipper/**',
@@ -106,7 +118,7 @@ export default defineConfig(async ({ command }) => {
       },
     },
     preview: {},
-    plugins: [rrdPreviewPlugin(__dirname), rootRedirectPlugin(), coiHeadersPlugin(), copyRrfConfigsPlugin()],
+    plugins: [rrdPreviewPlugin(__dirname), rootRedirectPlugin(), coiHeadersPlugin(), copySiteAssets()],
     assetsInclude: [
       '**/*.usda',
       '**/*.usda.txt',

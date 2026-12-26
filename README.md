@@ -109,7 +109,7 @@ hp-sim5 has added quite a bit to each of its sub-projects:
 
 ## Quick Start
 
-To skip the deployment and benchmark branches while retaining full source history, run
+To skip the benchmark branches while retaining full source history, run
 
 ```sh
 git clone --single-branch --branch main https://github.com/tobbelobb/hp-sim5.git

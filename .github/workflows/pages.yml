@@ -1,0 +1,74 @@
+name: Publish Pages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A dashboard refresh and a manual publish must never overwrite each other.
+concurrency:
+  group: hp-sim5-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-lts
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: python3 scripts/fetch_assets.py --group commands
+      - run: npm run build:wasm
+      - run: npx vite build
+      - uses: actions/checkout@v5
+        with:
+          ref: physics-benchmark-history
+          path: output/history
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /dashboard.html
+          persist-credentials: false
+      - run: python3 scripts/fetch_assets.py --group pages-charts
+      - run: python3 scripts/prepare_pages.py output/history/dashboard.html
+      - name: Test playback on the packaged site
+        env:
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+        run: node --test tests/pages-browser.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Skip superseded builds
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/deploy-pages@v4
+        id: deployment
+        if: steps.revision.outputs.current == 'true'

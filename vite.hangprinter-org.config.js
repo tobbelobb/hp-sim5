@@ -2,13 +2,10 @@
 // Builds ONLY the embedded hp-sim-3d simulator and its runtime catalog assets
 // for deployment into the standalone ../hangprinter-org static website repo.
 import { defineConfig } from 'vite';
-import { dirname, resolve, join } from 'path';
+import { resolve, join } from 'path';
 import { promises as fs } from 'fs';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
-import { createGzip } from 'node:zlib';
 import fg from 'fast-glob';
-import { catalogAssets } from './scripts/catalog_assets.mjs';
+import { catalogAssets, compressCan } from './scripts/catalog_assets.mjs';
 
 export default defineConfig(({ command }) => {
   const publicFiles = catalogAssets(__dirname, command);
@@ -25,8 +22,7 @@ export default defineConfig(({ command }) => {
         const source = resolve(__dirname, file);
         const target = join(distRoot, file.slice('public/'.length));
         if (file.endsWith('.can')) {
-          await fs.mkdir(dirname(target), { recursive: true });
-          await pipeline(createReadStream(source), createGzip(), createWriteStream(target + '.gz'));
+          await compressCan(source, target);
         } else {
           await fs.cp(source, target);
         }

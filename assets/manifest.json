@@ -633,6 +633,17 @@
         "rel_path": "hangprinter-org-source-2026-12-25.tar.gz"
       },
       "file_count": 400
+    },
+    "pages-charts": {
+      "description": "11 previously published HTML research pages from a4856019, restored only to dist/",
+      "archive_name": "pages-charts-a4856019.tar.gz",
+      "sha256": "2870f5fb09fc17add2c9c2231652fa7653e8e8502d32578c5f070a596d48c4cf",
+      "size": 16216,
+      "file_count": 11,
+      "source": {
+        "type": "https",
+        "url": "https://github.com/tobbelobb/hp-sim5/releases/download/assets-v1/pages-charts-a4856019.tar.gz"
+      }
     }
   }
 }

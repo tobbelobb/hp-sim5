@@ -1,5 +1,8 @@
-import { readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createReadStream, createWriteStream, readFileSync, statSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
+import { dirname, resolve } from 'node:path';
 
 // Preset URLs are looked up at runtime, so Vite cannot detect missing inputs.
 export function catalogAssets(root, command) {
@@ -23,4 +26,10 @@ export function catalogAssets(root, command) {
     console.warn(message);
   }
   return [...files].filter(path => path.startsWith('public/'));
+}
+
+// Both static sites request .can.gz. Development and local uploads keep plain .can.
+export async function compressCan(source, target) {
+  await mkdir(dirname(target), { recursive: true });
+  await pipeline(createReadStream(source), createGzip(), createWriteStream(target + '.gz'));
 }
