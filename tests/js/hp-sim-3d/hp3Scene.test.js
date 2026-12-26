@@ -16,7 +16,8 @@ jest.mock('../../../src/js/cable_joints_3d/render_system_3d.js', () => {
 
 import { readFileSync } from 'fs';
 import path from 'path';
-import { Open as UsdOpen } from '../../../src/js/usd/stage.js';
+import { Open as UsdOpen, getAttribute } from '../../../src/js/usd/stage.js';
+import { findMachine } from '../../../machines/catalog.js';
 import {
   World,
   RigidBodyComponent,
@@ -34,7 +35,8 @@ import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.j
 
 import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.js';
 
-const usdPath = path.resolve(process.cwd(), 'public/usd_scenes/hp3.usda');
+const hp3 = findMachine('hp3');
+const usdPath = path.resolve(process.cwd(), hp3.scene);
 
 function createCanvas() {
   return {
@@ -110,6 +112,19 @@ describe('hp3 USDA scene loading', () => {
     expect(extruder.coldEndOffsets.default.z).toBeCloseTo(0.0, 6);
     expect(extruder.tipPos.z).toBeCloseTo(0.0, 6);
     expect(extruder.coldEndPos.z).toBeCloseTo(0.2, 6);
+  });
+
+  test('the upper guy wire runs from the drum tangent to each D pinhole', () => {
+    const prim = name => stage.GetPrimAtPath('/World/HangprinterScene/' + name);
+    const center = getAttribute(prim('SpoolD'), 'xformOp:translate');
+    const radius = getAttribute(prim('SpoolD'), 'radius');
+    const config = readFileSync(hp3.rrf_config, 'utf8');
+    const upperGuyMm = Number(config.match(/^M666 Y([\d.:]+)/mu)[1].split(':')[3]);
+    for (const name of ['AnchorD0', 'AnchorD1', 'AnchorD2']) {
+      const pin = getAttribute(prim(name), 'xformOp:translate');
+      const distance = Math.hypot(...pin.map((v, i) => v - center[i]));
+      expect(1000 * Math.sqrt(distance ** 2 - radius ** 2)).toBeCloseTo(upperGuyMm, 1);
+    }
   });
 
   test('groups the hp3 attachment bodies into a rigid effector', () => {

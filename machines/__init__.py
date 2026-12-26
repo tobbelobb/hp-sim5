@@ -8,6 +8,7 @@ from pathlib import Path
 
 CATALOG_PATH = Path(__file__).with_name('catalog.json')
 CATALOG = json.loads(CATALOG_PATH.read_text())
+SWEEP_PROFILES = {name: profile for profile in CATALOG['sweep_profiles'] for name in profile['machine_types']}
 
 
 def machine(name):

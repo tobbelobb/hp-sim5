@@ -50,12 +50,52 @@
       "physics_substeps": 1
     }
   },
+  "sweep_profiles": [
+    {
+      "machine_types": ["slideprinter"],
+      "dimensions": 2,
+      "axes": "XYZ"
+    },
+    {
+      "machine_types": ["hangprinter_3", "hangprinter_4"],
+      "dimensions": 3,
+      "axes": "XYZU",
+      "carrying_anchors": [3],
+      "must_be_fixed_anchors": [3],
+      "nonpositive_fixed_anchors": [3],
+      "measured_max_travel_scale": 0.8
+    },
+    {
+      "machine_types": ["hangprinter_5", "hangprinter_5_pulley_reduced"],
+      "dimensions": 3,
+      "axes": "XYZUV",
+      "carrying_anchors": [4],
+      "must_be_fixed_anchors": [4],
+      "nonpositive_fixed_anchors": [0, 1, 2, 3, 4],
+      "default_fixed_target_scale": -1,
+      "measured_max_travel_scale": 0.8
+    },
+    {
+      "machine_types": ["cubecorners"],
+      "dimensions": 3,
+      "axes": "XYZUVWAB"
+    },
+    {
+      "machine_types": ["skycam"],
+      "dimensions": 3,
+      "axes": "XYZU"
+    }
+  ],
   "machines": [
     {
       "name": "Hangprinter version 4 without line layering",
       "nicknames": [
         "hp4",
-        "hangprinter_4"
+        "hangprinter_4",
+        "hangprinter4",
+        "hangprinter-v4",
+        "hangprinter_v4",
+        "v4"
       ],
       "scene": "public/usd_scenes/hp4.usda",
       "line_layering": false,
@@ -143,7 +183,11 @@
       "name": "Hangprinter version 3 without line layering",
       "nicknames": [
         "hp3",
-        "hangprinter_3"
+        "hangprinter_3",
+        "hangprinter3",
+        "hangprinter-v3",
+        "hangprinter_v3",
+        "v3"
       ],
       "scene": "public/usd_scenes/hp3.usda",
       "line_layering": false,
@@ -233,7 +277,8 @@
     {
       "name": "CubeCorners without line layering",
       "nicknames": [
-        "cubecorners"
+        "cubecorners",
+        "cube_corners"
       ],
       "scene": "public/usd_scenes/cubecorners.usda",
       "line_layering": false,
@@ -446,7 +491,10 @@
       "name": "Hangprinter version 5 without line layering",
       "nicknames": [
         "hp5",
-        "hangprinter_5"
+        "hangprinter_5",
+        "hangprinter5",
+        "hangprinter-v5",
+        "hangprinter_v5"
       ],
       "scene": "public/usd_scenes/hp5.usda",
       "line_layering": false,
@@ -492,7 +540,8 @@
       "name": "Hangprinter version 5 pulley reduced without line layering",
       "nicknames": [
         "hp5_pulley_reduced",
-        "hangprinter_5_pulley_reduced"
+        "hangprinter_5_pulley_reduced",
+        "hp5r"
       ],
       "scene": "public/usd_scenes/hp5_pulley_reduced.usda",
       "line_layering": false,

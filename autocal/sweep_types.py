@@ -6,6 +6,8 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from machines import SWEEP_PROFILES
+
 __all__ = [
     "MachineType",
     "MachineConfig",
@@ -52,36 +54,16 @@ class MachineConfig:
 
     @classmethod
     def from_type(cls, machine_type: MachineType) -> "MachineConfig":
-        configs = {
-            MachineType.SLIDEPRINTER: (3, 2, [], [], {}),
-            # Anchor 3 is the load-bearing line on hangprinter_4:
-            # keep it in the fixed set, never command a positive fixed delta on
-            # it. Lower anchors may wind in as well as out during exploration.
-            MachineType.HANGPRINTER_4: (
-                4,
-                3,
-                [3],
-                [3],
-                {
-                    3: (None, 0.0),
-                },
-            ),
-            MachineType.HANGPRINTER_5: (5, 3, [4], [4], {i: (None, 0.0) for i in range(5)}),
-            MachineType.CUBECORNERS: (8, 3, [], [], {}),
-            MachineType.SKYCAM: (4, 3, [], [], {}),
-        }
-        configs[MachineType.HANGPRINTER_5_PULLEY_REDUCED] = configs[MachineType.HANGPRINTER_5]
-        configs[MachineType.HANGPRINTER_3] = configs[MachineType.HANGPRINTER_4]
-        if machine_type not in configs:
+        if not isinstance(machine_type, MachineType):
             raise ValueError(f"Unsupported machine type: {machine_type}")
-        num_anchors, dimensions, carrying, must_be_fixed, fixed_bounds = configs[machine_type]
+        profile = SWEEP_PROFILES[machine_type.value]
         return cls(
             machine_type,
-            num_anchors,
-            dimensions,
-            carrying,
-            list(must_be_fixed),
-            dict(fixed_bounds),
+            len(profile["axes"]),
+            profile["dimensions"],
+            list(profile.get("carrying_anchors", [])),
+            list(profile.get("must_be_fixed_anchors", [])),
+            {i: (None, 0.0) for i in profile.get("nonpositive_fixed_anchors", [])},
         )
 
 

@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -48,7 +49,6 @@ def test_names_and_nicknames_are_unique():
 
 
 def test_scene_identity_resolves_to_its_catalogue_defaults():
-    import re
     for path, settings in machines.CATALOG['scenes'].items():
         identity = re.search(r'custom string machine:catalog = "([^"]+)"', (ROOT / path).read_text())
         assert identity, path
@@ -87,7 +87,6 @@ def test_lookup_is_case_insensitive_and_switches_line_layering():
 
 def _rrf_m666(text):
     """Last value list of each M666 letter in an RRF config (comments stripped)."""
-    import re
     values = {}
     for line in text.splitlines():
         code = line.split(';')[0].strip()
@@ -109,9 +108,31 @@ def _per_anchor(values, count, default):
     return values + [values[-1]] * (count - len(values))
 
 
-@pytest.mark.parametrize('pair', sorted({(entry['rrf_config'], entry['klipper_config'])
-                                          for entry in machines.CATALOG['machines']}),
-                         ids=lambda pair: Path(pair[1]).name)
+FIRMWARE_PAIRS = sorted({(entry['rrf_config'], entry['klipper_config']) for entry in machines.CATALOG['machines']})
+
+
+@pytest.mark.parametrize('pair', FIRMWARE_PAIRS, ids=lambda pair: Path(pair[1]).name)
+def test_paired_firmware_paths_share_nominal_geometry(pair):
+    """Check nominal controllers only. The physical scene can intentionally differ."""
+    rrf_path, klipper_path = pair
+    rrf = (ROOT / rrf_path).read_text()
+    m666 = _rrf_m666(rrf)
+    klipper = _klipper_sections(klipper_path)
+    labels = machines.anchor_axes(rrf)
+    assert len(labels) == len(m666['R'])
+    commands = ' '.join(line.split(';')[0] for line in rrf.splitlines() if line.startswith('M669 '))
+    for index, label in enumerate(labels):
+        coords = re.search(rf'\b{label}([-+\d.]+:[-+\d.]+:[-+\d.]+)', commands)
+        section = klipper['stepper_' + 'abcdefgh'[index]]
+        xyz = [float(section['anchor_' + axis]) for axis in 'xyz']
+        assert xyz == pytest.approx([float(x) for x in coords[1].split(':')], abs=1e-6), label
+    for letter, key, default in [('N', 'winch_lines_per_axis', 1), ('Y', 'winch_guy_wire_lengths', 0)]:
+        values = [float(x) for x in klipper['printer'].get(key, str(default)).split(',')]
+        assert _per_anchor(values, len(labels), default) == pytest.approx(
+            _per_anchor(m666.get(letter), len(labels), default)), key
+
+
+@pytest.mark.parametrize('pair', FIRMWARE_PAIRS, ids=lambda pair: Path(pair[1]).name)
 def test_klipper_spools_match_the_paired_rrf_config(pair):
     """Both firmwares of a catalogued machine must pay out the same line per motor turn.
 
@@ -158,3 +179,36 @@ def test_klipper_step_pins_follow_the_simulator_pin_convention(klipper_path):
     pin = lambda section: klipper[section]['step_pin'].rsplit('/', 1)[-1]
     assert [pin(name) for name in steppers] == [f'gpio{3 * i}' for i in range(len(steppers))]
     assert pin('extruder') == 'gpio24'
+
+
+def test_sweep_profiles_cover_each_machine_type_once():
+    from autocal.sweep_types import MachineType
+
+    types = [t for profile in machines.CATALOG['sweep_profiles'] for t in profile['machine_types']]
+    assert sorted(types) == sorted(t.value for t in MachineType)
+    assert set(types) == {s['machine_type'] for s in machines.CATALOG['scenes'].values() if 'machine_type' in s}
+
+
+@pytest.mark.parametrize('name', machines.SWEEP_PROFILES)
+def test_autocal_topology_and_firmware_selection(name, monkeypatch):
+    from autocal._autocal_common import _normalize_machine_type, _resolve_sim_config
+    from autocal.sweep_types import MachineConfig, MachineType
+
+    nominal = machines.machine(name)
+    assert not nominal['line_layering'] and machines.scene(nominal)['machine_type'] == name
+    config = MachineConfig.from_type(MachineType(name))
+    assert 2 <= config.dimensions <= 3 and config.dimensions < config.num_anchors
+    anchors = set(range(config.num_anchors))
+    assert set(config.carrying_anchors) <= set(config.must_be_fixed_anchors) <= anchors
+    assert set(config.fixed_anchor_delta_bounds) <= anchors
+    for firmware in ('klipper', 'rrf'):
+        monkeypatch.delenv(f'AUTOCAL_{firmware.upper()}_SIM_CONFIG', raising=False)
+        for layered in (False, True):
+            entry = machines.line_layering_variant(nominal, layered)
+            expected = entry[f'{firmware}_config']
+            assert len(machines.anchor_axes((ROOT / entry['rrf_config']).read_text())) == config.num_anchors
+            for alias in nominal['nicknames']:
+                assert _normalize_machine_type(alias.upper()) == name
+                selected = _resolve_sim_config(machine_type=alias, firmware=firmware, layering=layered)
+                assert ('RRF/run/vsd/' if firmware == 'rrf' else '') + selected == expected
+        assert _resolve_sim_config(machine_type=name, firmware=firmware, config='override') == 'override'
