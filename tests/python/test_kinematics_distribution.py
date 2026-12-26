@@ -15,7 +15,7 @@ LIBRARY = ROOT / "hp_kinematics"
 
 
 def test_library_builds_without_checkout(tmp_path):
-    for directory in ("include", "tests"):
+    for directory in ("include", "tests", "calibration"):
         shutil.copytree(LIBRARY / directory, tmp_path / directory)
     shutil.copyfile(LIBRARY / "Makefile", tmp_path / "Makefile")
     subprocess.run(["make", "check"], cwd=tmp_path, check=True)

@@ -151,6 +151,12 @@
       "scope": "Exact Fraction-derived LIFO coil stack, S6 rho_init baseline, partial unwind, reversal, and bounded closest_rho merge contract verified across Sim, Flex, Fwd, RRF, Klipper, and Autocal."
     },
     {
+      "id": "native-winding-replay",
+      "kind": "synthetic winding and independent reference checks",
+      "path": "tests/python/test_kinematics_bindings.py",
+      "scope": "Compare the optional C99 replay with the Python stack at two rope stiffnesses, both force stations and both starting states. Exercise a 256-coil overflow, partial reversals, missing measurements, repeated queries and payout exactly at the boundary of known winding. These tests cover the replay calculation only."
+    },
+    {
       "id": "a14-material-payout",
       "kind": "analytic and integration regression",
       "path": "autocal/tests/test_material_payout.py",

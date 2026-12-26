@@ -29,6 +29,16 @@ vendored headers and runs the cross-layer numerical tests. Only the vendored
 build is release evidence. Desktop object sizes and timing do not establish
 RAM, stack, flash or real-time budgets on a Duet board.
 
+The optional [Python bindings](bindings/) expose the firmware homing search
+and batched winding history. They run offline with caller-supplied encoder
+readings. Only Python callers that request these functions need NumPy, CFFI,
+Make and a host C compiler. Firmware distributions contain only the portable
+headers.
+
+The [calibration controllers](calibration/) run a force search and a
+reversible encoder coupling probe. Python can replay individual decisions.
+The Node collector can use the same C code with its existing G-code driver.
+
 ## Interfaces
 
 | Header | Responsibility |

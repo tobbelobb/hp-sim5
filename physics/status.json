@@ -152,6 +152,7 @@
         "tests/python/test_swivel_pulleys.py",
         "tests/python/test_rrf_spool_history.py",
         "autocal/tests/test_material_payout.py",
+        "tests/python/test_kinematics_bindings.py",
         "tests/python/test_homing.py"
       ],
       "evidence": [
@@ -166,6 +167,7 @@
         "semantic-counterexamples",
         "home-reference-audit",
         "a14-material-payout",
+        "native-winding-replay",
         "strain-storage-tuning",
         "physics-gap-ablations"
       ],

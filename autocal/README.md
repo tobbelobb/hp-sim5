@@ -26,6 +26,12 @@ simulation. On simulation builds, `--collector-args --line-layering` selects
 a [catalogued layered configuration](../machines/README.md) where one exists,
 including HP5 and pulley-reduced HP5 (`hp5r`).
 
+The collector uses JavaScript to choose force trials and spool coupling
+probes by default. For development, `HP_KINEMATICS_CALIBRATION=native`
+selects the [portable calibration controllers](../hp_kinematics/calibration/)
+with the same G-code transport. It requires a C compiler, Make and Node
+headers. This option is independent of the Python winding replay backend.
+
 Simulated closed-loop motors run the scenes' ODrive servo drives, like every
 collection world. `--servo-speedup perfect` selects perfect tracking, and
 `--servo-speedup S` selects an ODrive sped up S ≥ 1 times. See
@@ -114,6 +120,13 @@ the original machine setup, encoder origin and spool parameters when applying
 a recording. Older profiled recordings can be replayed if they contain the
 required motor angles, commanded forces, encoder scale and stiffness inputs.
 Retired projected-angle and ellipse-only datasets may lack those observations.
+
+The default winding replay uses Python. Set `HP_KINEMATICS_REPLAY=native`
+to run the same encoder history through the [portable drum stack](../hp_kinematics/bindings/).
+The first call builds a host library with Make and a C99 compiler. The
+estimator still chooses the force station, prewind and candidate rope
+stiffness. The backend has no access to the printer or simulator. Leave the
+variable unset for the independent Python reference.
 
 The JSONL log records fit checks, path omissions, and the proposed commands.
 Headless simulation also writes `<dataset-stem>.headless/manifest.json`.
