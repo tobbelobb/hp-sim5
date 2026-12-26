@@ -162,6 +162,38 @@ float. RRF sets the coil storage type to float and capacity to 64 through
 `PhysicsStateConfig.h`. Klipper uses double and 256 coils. Keep the same
 state layout in every translation unit of a given consumer.
 
+## Check the Duet builds
+
+The [ARM object check](tools/check_rrf_board.py) uses the pinned RRF
+Makefiles and vendored headers, including the board's MCU, FPU, C++ dialect,
+optimization and warning settings. Install the Arm GNU 15.2.Rel1 cross tools
+on your PATH or pass `--prefix /path/to/bin/arm-none-eabi-`. From the
+hp-sim5 root run
+
+```sh
+git submodule update --init --jobs 2 RRF/ReprapFirmware RRF/RRFLibraries RRF/CANlib RRF/CoreN2G RRF/FreeRTOS
+.venv/bin/python hp_kinematics/tools/check_rrf_board.py --planner --json output/rrf-board.json
+```
+
+To check a single adapter quickly, omit `--planner` and add for example
+`--board Duet3_MB6HC`. Without a board filter the check also covers the
+MB6XD and Mini 5+. The Mini has no second CAN port, so it must omit the
+dual-CAN homing search. With `--planner` the check also builds the Move,
+DDA, DDARing and GCodes2 objects. The firmware CI job saves the JSON as the
+`rrf-board` artifact.
+
+All sizes are in bytes. The target compiler measures the Hangprinter
+instance, a winding state, a DDA and its embedded transition. The two
+winding states are already included in the Hangprinter instance. The
+transition occupies space in every queued DDA, including on machines
+using other kinematics.
+
+The object section totals precede linking and dead-code elimination. GCC's
+stack report covers individual frames. A caller and its callees can be live
+together. In particular, check the forward solver's nested force prediction
+against the Move task's 450-word stack. These results alone cannot establish
+stack headroom, final image size, deadlines or safe operation on a board.
+
 ## Development tools and provenance
 
 The development ports retain the C++ solvers, independent NumPy/SciPy tests,

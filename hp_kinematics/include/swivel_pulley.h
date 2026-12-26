@@ -15,13 +15,13 @@ static inline double hp_swivel_length(const double entry[3], const double axis[3
     double z=v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];
     double e[3]={v[0]-z*axis[0],v[1]-z*axis[1],v[2]-z*axis[2]};
     double rho=sqrt(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]);
-    if (!(radius>0.)) {
+    if (!(radius>0)) {
         for (int j=0;j<3;++j) exit[j]=entry[j];
         return sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
     }
-    if (rho<1e-9) {
+    if (rho<(double)1e-9) {
         // On the axis every fork angle gives the same length; pick any wheel plane.
-        int k=fabs(axis[0])<.6 ? 0 : (fabs(axis[1])<.6 ? 1 : 2);
+        int k=fabs(axis[0])<(double)0.6 ? 0 : (fabs(axis[1])<(double)0.6 ? 1 : 2);
         for (int j=0;j<3;++j) e[j]=(j==k)-axis[k]*axis[j];
         double n=sqrt(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]);
         for (int j=0;j<3;++j) e[j]/=n;
@@ -30,12 +30,12 @@ static inline double hp_swivel_length(const double entry[3], const double axis[3
     }
     // In the wheel plane, with the wheel centre at entry + radius*e
     double c=rho-radius, d=sqrt(c*c+z*z);
-    double ratio=d>radius ? radius/d : 1.;
+    double ratio=d>radius ? radius/d : 1;
     double theta=atan2(z,c)+acos(ratio);
     // Inside the wheel (d <= radius) there is no tangent; the span collapses to zero.
-    double span=d>radius ? sqrt(d*d-radius*radius) : 0.;
-    for (int j=0;j<3;++j) exit[j]=entry[j]+radius*(e[j]*(1.+cos(theta))+axis[j]*sin(theta));
-    return span+radius*(3.14159265358979323846-theta);
+    double span=d>radius ? sqrt(d*d-radius*radius) : 0;
+    for (int j=0;j<3;++j) exit[j]=entry[j]+radius*(e[j]*(1+cos(theta))+axis[j]*sin(theta));
+    return span+radius*((double)3.14159265358979323846-theta);
 }
 
 // The exit point turns with the fork about the axis, so across the wheel plane
@@ -51,7 +51,7 @@ static inline double hp_swivel_turn(const double entry[3], const double axis[3],
     for (int j=0;j<3;++j) { v[j]-=zv*axis[j]; w[j]-=zw*axis[j]; }
     double rv=sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]), rw=sqrt(w[0]*w[0]+w[1]*w[1]+w[2]*w[2]);
     for (int j=0;j<3;++j) normal[j]=0.;
-    if (!(radius>0.) || rv<1e-9) return 0.;
+    if (!(radius>0) || rv<(double)1e-9) return 0;
     normal[0]=(axis[1]*v[2]-axis[2]*v[1])/rv;
     normal[1]=(axis[2]*v[0]-axis[0]*v[2])/rv;
     normal[2]=(axis[0]*v[1]-axis[1]*v[0])/rv;

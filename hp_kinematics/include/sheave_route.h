@@ -27,7 +27,7 @@ static inline int hp_valid_sheave_route(hp_sheave_route route, double reeving)
     size_t carrying = route.carrying_before;
     for (size_t i = 0; i < route.count; ++i) {
         hp_sheave_contact c = route.contacts[i];
-        if (!isfinite(c.requested_drop) || !isfinite(c.grip_ratio) || c.grip_ratio < 1.
+        if (!isfinite(c.requested_drop) || !isfinite(c.grip_ratio) || c.grip_ratio < 1
             || (c.carrying_after != 0 && c.carrying_after != 1)) return 0;
         carrying += c.carrying_after;
     }
@@ -48,7 +48,7 @@ static inline double hp_distal_tension(double t, hp_sheave_contact wheel)
 static inline double hp_rope_pull(double proximal, int carrying_before,
                                   const hp_sheave_contact *contacts, size_t count)
 {
-    double pull = carrying_before ? proximal : 0.;
+    double pull = carrying_before ? proximal : 0;
     for (size_t i = 0; i < count; ++i) {
         proximal = hp_distal_tension(proximal, contacts[i]);
         if (contacts[i].carrying_after) pull += proximal;
@@ -63,8 +63,8 @@ static inline double hp_rope_pull(double proximal, int carrying_before,
 static inline double hp_proximal_tension(double pull, int carrying_before,
                                          const hp_sheave_contact *contacts, size_t count)
 {
-    if (!isfinite(pull) || pull < 0.) return NAN;
-    if (pull == 0.) return 0.;
+    if (!isfinite(pull) || pull < 0) return NAN;
+    if (pull == 0) return 0;
     size_t carrying = carrying_before ? 1 : 0;
     for (size_t i = 0; i < count; ++i)
         carrying += contacts[i].carrying_after ? 1 : 0;
@@ -72,19 +72,19 @@ static inline double hp_proximal_tension(double pull, int carrying_before,
 
     double lo = 0., hi = DBL_MAX;
     double t = pull / carrying;
-    if (t == 0.) t = pull;
+    if (t == 0) t = pull;
     int bracketed = 0;
     for (int i = 0; i < 64; ++i) {
         const double actual = hp_rope_pull(t, carrying_before, contacts, count);
-        if (fabs(actual - pull) / pull <= 1e-12) return t;
+        if (fabs(actual - pull) / pull <= (double)1e-12) return t;
         if (actual > pull) {
             hi = t;
             bracketed = 1;
         } else {
             lo = t;
         }
-        const double next = bracketed ? lo + (hi - lo) * .5
-                                      : (t < DBL_MAX * .5 ? 2. * t : DBL_MAX);
+        const double next = bracketed ? lo + (hi - lo) * (double)0.5
+                                      : (t < DBL_MAX * (double)0.5 ? 2 * t : DBL_MAX);
         if (next == t) break;
         t = next;
     }

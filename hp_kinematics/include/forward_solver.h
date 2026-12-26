@@ -227,7 +227,7 @@ hp_forward_solve(const hp_forward_problem *p, const hp_line_scalar initial[3],
         const hp_line_scalar *entry = p->lines[i].entry_mm;
         for (int j = 0; j < 3; ++j)
             w->anchors[i][j] = entry[j];
-        w->ranges[i] = (double)hp_norm3(entry) + p->payout_mm[i];
+        w->ranges[i] = (double)hp_norm3(entry) + (double)p->payout_mm[i];
     }
     const double (*anchors)[3] = (const double (*)[3])w->anchors;
     double candidates[3][3], normal[3];

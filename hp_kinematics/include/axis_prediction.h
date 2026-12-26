@@ -80,7 +80,7 @@ hp_winding_omr(const hp_span_model *span, const hp_winding_model *winding,
 {
     return winding->tracked
         ? hp_spool_one_minus_rho_strand(proximal_n, winding->radius_mm,
-            winding->flattening, winding->strained, span->rope_ea_n) : 0.0;
+            winding->flattening, winding->strained, span->rope_ea_n) : 0;
 }
 
 // Adapters validate the machine dimensions and the contact count when accepting

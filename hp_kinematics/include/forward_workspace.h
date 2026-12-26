@@ -23,8 +23,8 @@ static inline int hp_same_side(const double *a, const double *b, const double *c
     hp_difference(b,a,u); hp_difference(c,a,v); hp_cross(u,v,n);
     hp_difference(inside,a,ref); hp_difference(p,a,q);
     double length=sqrt(hp_dot(n,n)), side=hp_dot(n,ref);
-    if (length < 1e-12 || fabs(side) < 1e-10*length) return 0;
-    return hp_dot(n,q)*(side>0 ? 1 : -1) >= -1e-6*length;
+    if (length < (double)1e-12 || fabs(side) < (double)1e-10*length) return 0;
+    return hp_dot(n,q)*(side>0 ? 1 : -1) >= -(double)1e-6*length;
 }
 static inline int hp_in_prism(const double a[][3], size_t count, const double *p) {
     double center[3]={0,0,0};
@@ -49,9 +49,9 @@ static inline int hp_reachable(const double a[][3], size_t count, int mode, cons
             hp_difference(a[i],a[0],q);
             extent=fmax(extent,sqrt(hp_dot(q,q)));height=fmax(height,fabs(hp_dot(q,n)));
         }
-        if (length>1e-12 && fabs(n[2])>length*1e-6 && height<=length*extent*1e-7) {
+        if (length>(double)1e-12 && fabs(n[2])>length*(double)1e-6 && height<=length*extent*(double)1e-7) {
             hp_difference(p,a[0],q);
-            return hp_dot(q,n)*(n[2]>0 ? 1 : -1)<=1e-6*length;
+            return hp_dot(q,n)*(n[2]>0 ? 1 : -1)<=(double)1e-6*length;
         }
         double center[3]={0,0,0};
         for (size_t i=0;i<count-1;++i) for (int j=0;j<3;++j) center[j]+=a[i][j]/(count-1);
@@ -79,7 +79,7 @@ static inline int hp_solve_range_system(double s[3][4], double *out) {
     for (int j=0;j<3;++j) {
         int pivot=j;
         for (int r=j+1;r<3;++r) if (fabs(s[r][j])>fabs(s[pivot][j])) pivot=r;
-        if (fabs(s[pivot][j])<=scale*1e-14) return 0;
+        if (fabs(s[pivot][j])<=scale*(double)1e-14) return 0;
         for (int c=0;c<4;++c) { double t=s[j][c];s[j][c]=s[pivot][c];s[pivot][c]=t; }
         double divisor=s[j][j];
         for (int c=j;c<4;++c) s[j][c]/=divisor;
@@ -103,14 +103,14 @@ static inline int hp_range_candidates(const double a[][3], const double *distanc
         double square=hp_dot(d,d);
         if (square>largest) { largest=square;for (int j=0;j<3;++j) u[j]=d[j]; }
     }
-    if (largest<1e-12) return 0;
+    if (largest<(double)1e-12) return 0;
     for (int j=0;j<3;++j) u[j]/=sqrt(largest);
     for (size_t i=1;i<count;++i) {
         double d[3],cross[3]; hp_difference(a[i],a[0],d); hp_cross(u,d,cross);
         double square=hp_dot(cross,cross);
         if (square>area) { area=square;for (int j=0;j<3;++j) normal[j]=cross[j]; }
     }
-    if (area<largest*1e-12) return 0; // Collinear anchors cannot locate a 3D mover.
+    if (area<largest*(double)1e-12) return 0; // Collinear anchors cannot locate a 3D mover.
     for (int j=0;j<3;++j) normal[j]/=sqrt(area);
     if (normal[2]<0) for (int j=0;j<3;++j) normal[j]=-normal[j];
     hp_cross(normal,u,v);
@@ -130,14 +130,14 @@ static inline int hp_range_candidates(const double a[][3], const double *distanc
             projected[r][2]+=xy[r]*rhs;
         }
     }
-    *planar=height<=sqrt(largest)*1e-7; // Coordinate-precision coplanarity.
-    if (*planar && normal[2]<1e-6) return 0; // Gravity cannot select a vertical-plane mirror.
+    *planar=height<=sqrt(largest)*(double)1e-7; // Coordinate-precision coplanarity.
+    if (*planar && normal[2]<(double)1e-6) return 0; // Gravity cannot select a vertical-plane mirror.
     int found=0;
     if (hp_solve_range_system(system,candidates[0])) {
         for (int j=0;j<3;++j) candidates[0][j]+=a[0][j];
         found=1;
     }
-    if (height>sqrt(largest)*1e-3) return found;
+    if (height>sqrt(largest)*(double)1e-3) return found;
     double det=projected[0][0]*projected[1][1]-projected[0][1]*projected[1][0];
     if (det<=0) return found;
     double x=(projected[0][2]*projected[1][1]-projected[0][1]*projected[1][2])/det;
@@ -160,7 +160,7 @@ static inline int hp_forward_allowed(const double a[][3], size_t count, int mode
     if (!isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2])) return 0;
     if (!hp_reachable(a,count,mode,p)) return 0;
     double d[3];hp_difference(p,a[0],d);
-    return !planar || hp_dot(d,normal)<=1e-6;
+    return !planar || hp_dot(d,normal)<=(double)1e-6;
 }
 static inline void hp_reflect_above(const double *origin, const double *normal, int planar, double *p) {
     if (!planar) return;

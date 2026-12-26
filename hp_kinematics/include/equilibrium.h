@@ -103,7 +103,7 @@ hp_force_factor(const hp_force_problem *p, hp_force_dual *dual, int count)
             double value = r == c ? p->regularization : 0;
             for (int j = 0; j < count; ++j) {
                 const int i = dual->columns[j];
-                value += (double)a[r*n + i] * a[c*n + i];
+                value += (double)a[r*n + i] * (double)a[c*n + i];
             }
             for (int j = 0; j < c; ++j)
                 value -= l[r*m + j] * l[c*m + j];
@@ -146,7 +146,7 @@ hp_force_column(const hp_force_problem *p, const hp_force_dual *dual, int axis)
 {
     double s = 0;
     for (int r = 0; r < p->rows; ++r)
-        s += p->matrix[r*p->axes + axis] * dual->y[r];
+        s += (double)p->matrix[r*p->axes + axis] * dual->y[r];
     return s;
 }
 
@@ -169,7 +169,7 @@ hp_solve_box_forces(const hp_force_problem *p, const hp_line_scalar *lower,
     for (int i = 0; i < n; ++i) {
         t[i] = 0;
         for (int r = 0; r < m; ++r)
-            t[i] += p->matrix[r*n + i] * dual->y[r];
+            t[i] = (hp_line_scalar)((double)t[i] + (double)p->matrix[r*n + i] * dual->y[r]);
         work->free_axis[i] = t[i] > lower[i] && t[i] < upper[i];
         if (t[i] <= lower[i])
             t[i] = lower[i];
@@ -186,7 +186,7 @@ hp_solve_box_forces(const hp_force_problem *p, const hp_line_scalar *lower,
             dual->y[r] = p->load[r];
             for (int i = 0; i < n; ++i)
                 if (!work->free_axis[i])
-                    dual->y[r] -= (double)p->matrix[r*n + i] * t[i];
+                    dual->y[r] -= (double)p->matrix[r*n + i] * (double)t[i];
         }
         hp_force_factor(p, dual, count);
         hp_force_solve_dual(dual, m);
@@ -196,19 +196,21 @@ hp_solve_box_forces(const hp_force_problem *p, const hp_line_scalar *lower,
         int blocking = -1;
         for (int j = 0; j < count; ++j) {
             const int i = dual->columns[j];
-            const double step = hp_force_column(p, dual, i) - t[i];
+            const double step = hp_force_column(p, dual, i) - (double)t[i];
             work->step[j] = step;
             const double bound = step > 0 ? upper[i] : lower[i];
-            if (step != 0 && (bound - t[i]) / step < alpha) {
-                alpha = (bound - t[i]) / step;
+            if (step != 0 && (bound - (double)t[i]) / step < alpha) {
+                alpha = (bound - (double)t[i]) / step;
                 blocking = i;
                 limit = bound;
             }
         }
         if (alpha < 0)
             alpha = 0;
-        for (int j = 0; j < count; ++j)
-            t[dual->columns[j]] += alpha * work->step[j];
+        for (int j = 0; j < count; ++j) {
+            const int i = dual->columns[j];
+            t[i] = (hp_line_scalar)((double)t[i] + alpha * work->step[j]);
+        }
         if (blocking >= 0) {
             t[blocking] = (hp_line_scalar)limit;
             work->free_axis[blocking] = 0;
@@ -225,7 +227,7 @@ hp_solve_box_forces(const hp_force_problem *p, const hp_line_scalar *lower,
                 continue;
             double multiplier = t[i];
             for (int r = 0; r < m; ++r)
-                multiplier -= p->matrix[r*n + i] * dual->y[r];
+                multiplier -= (double)p->matrix[r*n + i] * dual->y[r];
             const double want = t[i] <= lower[i] ? -multiplier : multiplier;
             if (want > worst) {
                 worst = want;
@@ -302,7 +304,7 @@ hp_solve_soft_forces(const hp_force_problem *p, const hp_force_limits *limits,
             for (int r = 0; r < n; ++r) {
                 double d = 0;
                 for (int c = 0; c < n; ++c)
-                    d += work->projector[r*n + c] * work->gradient[c];
+                    d += (double)(work->projector[r*n + c] * work->gradient[c]);
                 work->delta[r] = (hp_line_scalar)d;
                 norm_sq += work->delta[r] * work->delta[r];
             }
