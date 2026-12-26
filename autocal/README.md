@@ -25,6 +25,12 @@ last. The same collector and acceptance checks run on hardware and in
 simulation. On simulation builds, `--collector-args --line-layering` selects
 a catalogued layered configuration where one exists.
 
+The collector uses JavaScript to choose force trials and spool coupling
+probes by default. For development, `HP_KINEMATICS_CALIBRATION=native`
+selects the [portable calibration controllers](../hp_kinematics/calibration/)
+with the same G-code transport. It requires a C compiler, Make and Node
+headers. This option is independent of the Python winding replay backend.
+
 Simulated closed-loop motors run the scenes' ODrive servo drives, like every
 collection world. `--servo-speedup perfect` selects perfect tracking, and
 `--servo-speedup S` selects an ODrive sped up S ≥ 1 times. See

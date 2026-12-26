@@ -35,6 +35,10 @@ readings. Only Python callers that request these functions need NumPy, CFFI,
 Make and a host C compiler. Firmware distributions contain only the portable
 headers.
 
+The [calibration controllers](calibration/) run a force search and a
+reversible encoder coupling probe. Python can replay individual decisions.
+The Node collector can use the same C code with its existing G-code driver.
+
 ## Interfaces
 
 | Header | Responsibility |

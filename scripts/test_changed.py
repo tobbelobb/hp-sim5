@@ -88,6 +88,10 @@ def python_tests(changed):
     if any(path.startswith(('hp_kinematics/bindings/', 'hp_kinematics/include/hangprinter_homing.h',
                             'hp_kinematics/include/spool_history.h', 'hp_kinematics/Makefile')) for path in changed):
         selected.update(('tests/python/test_kinematics_bindings.py', 'tests/python/test_homing_core.py'))
+    if any(path.startswith(('hp_kinematics/bindings/', 'hp_kinematics/calibration/', 'hp_kinematics/Makefile',
+                            'autocal/control/behaviors/force_tuning.mjs',
+                            'autocal/control/behaviors/spool_reserve.mjs')) for path in changed):
+        selected.add('tests/python/test_calibration_controllers.py')
     return sorted(path for path in selected & sources.keys()
                   if path.startswith(TEST_ROOTS) and Path(path).name.startswith('test_'))
 

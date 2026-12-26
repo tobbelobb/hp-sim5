@@ -7,6 +7,9 @@ process continues using its loaded library. Restart it after editing C.
 The host build requires a C99 compiler and a Unix-like shared library loader.
 The library has no device, transport or simulator dependencies.
 
+See [calibration actions](../calibration/) for offline `EdgeSearch` and
+`SpoolProbe` examples and the optional Node adapter.
+
 ## Replay a drum trace
 
 Rows are chronological. Columns are axes. Positive encoder travel pays

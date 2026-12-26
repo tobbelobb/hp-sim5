@@ -25,6 +25,7 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   tests/python/test_semantic_invariants.py \
   tests/python/test_kinematics_distribution.py \
   tests/python/test_kinematics_bindings.py \
+  tests/python/test_calibration_controllers.py \
   tests/python/test_homing_core.py \
   tests/python/test_swivel_pulleys.py::test_klipper_fixed_sheave_state_and_autocal_range_inverse \
   tests/python/test_swivel_pulleys.py::test_klipper_sheave_wrappers_are_read_only \
