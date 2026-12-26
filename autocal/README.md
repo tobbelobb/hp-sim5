@@ -136,6 +136,26 @@ exercise all five supported machine types with verified application.
 The [joint estimator tests](tests/test_joint_sweeps.py) include
 Slideprinter planning and replay and the configured-buildup fit and write.
 
+### Where fixed-pose compliance is estimated
+
+Use [compliance.py](compliance.py) for the public estimators, material
+stiffness iteration, adaptive stopping and export decisions. Each iteration
+uses the same recorded probes with a new trial stiffness.
+
+- [material.py](probes/material.py) reads probe levels, keeps their acquisition
+  indices and replays winding history for both endpoints and settling samples.
+- [mechanics.py](probes/mechanics.py) evaluates elastic compatibility and its
+  derivative with respect to the rope scale, holding structural compliance fixed.
+- [steps.py](probes/steps.py) selects force steps and groups verified antiphase
+  pairs. [transients.py](probes/transients.py) fits individual settling traces.
+- [scale.py](probes/scale.py) fits rope stiffness with configured frame
+  compliance. [joint.py](probes/joint.py) estimates both and checks whether
+  the measurements distinguish them.
+
+[System identification](compliance_sysid.py) uses the same steps and material
+coordinates for diagnostic reports. The [hardware observation contract](../physics/autocal_observation.md)
+applies to every stage, including offline replay.
+
 ## Simulation verification
 
 These headless trials used the default acquisition and fit settings. RRF
