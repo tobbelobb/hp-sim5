@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 712566000a4fe58b3f96 | 2026-12-26T13:52 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 5c21e70127159d181a2a | 2026-12-26T09:03 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 5c21e70127159d181a2a | 2026-12-26T08:59 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 5c21e70127159d181a2a | 2026-12-25T23:18 | 1/1 | 0.68 | 0.63 | 1092 | 1101 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -210,6 +211,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 10a2f4fb783cf42de762 | 2026-12-26T13:52 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 662cce53596c78b496cd | 2026-12-26T09:03 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 662cce53596c78b496cd | 2026-12-26T08:59 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 662cce53596c78b496cd | 2026-12-25T23:18 | 1/1 | 0.77 | 0.52 | 986 | 996 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -412,6 +414,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 270e7d5a86f2a9768539 | 2026-12-26T13:52 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 f8b101dfbde4552977ff | 2026-12-26T09:03 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 f8b101dfbde4552977ff | 2026-12-26T08:59 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 f8b101dfbde4552977ff | 2026-12-25T23:18 | 1/1 | 0.54 | 0.28 | 743 | 754 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -613,6 +616,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 e3a012017ed86c279024 | 2026-12-26T13:52 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 94bd0dbf7e26642ccc63 | 2026-12-26T09:03 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 94bd0dbf7e26642ccc63 | 2026-12-26T08:59 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 94bd0dbf7e26642ccc63 | 2026-12-25T23:18 | 1/1 | 0.56 | 0.59 | 759 | 770 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -815,6 +819,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 759b167329044e4c9138 | 2026-12-26T13:52 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 425b0e72d907e71b0c43 | 2026-12-26T09:03 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 425b0e72d907e71b0c43 | 2026-12-26T08:59 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 425b0e72d907e71b0c43 | 2026-12-25T23:18 | 1/1 | 1.25 | 0.94 | 980 | 987 | 7 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -939,6 +944,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 807d66a03caee960b212 | 2026-12-26T13:52 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 b30260bdef07ddbf6fdc | 2026-12-26T09:03 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 b30260bdef07ddbf6fdc | 2026-12-26T08:59 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 b30260bdef07ddbf6fdc | 2026-12-25T23:18 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
@@ -1062,6 +1068,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4b20892361 | v2 ec9adba025f0796c073a | 2026-12-26T13:52 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 4df8ddbe73f42dc4bcf9 | 2026-12-26T09:03 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 4df8ddbe73f42dc4bcf9 | 2026-12-26T08:59 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
 | bca131c3f1 | v2 4df8ddbe73f42dc4bcf9 | 2026-12-25T23:18 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Verify slim checkout assets and builds, preserve physics history and test the st |
