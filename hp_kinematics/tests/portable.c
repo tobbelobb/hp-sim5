@@ -20,11 +20,48 @@
 #endif
 #include "hangprinter_homing.h"
 #include "line_transforms.h"
+#ifdef HP_TEST_KLIPPER
+#define HP_EQ_MAX_AXES 26
+#endif
+#include "equilibrium.h"
 #include "physics_state.h"
 #include "sheave_route.h"
 
+static void check_equilibrium(void)
+{
+    hp_line_scalar matrix[12] = {1, -1, 0, 0, 0, 0};
+    hp_wrench_moment(matrix, 2, 0, 0, 1, 0);
+    assert(matrix[6] == 0 && matrix[8] == 0 && matrix[10] == -1);
+
+    const hp_line_scalar load[3] = {8, 0, 0};
+    hp_force_problem problem = {3, 2, matrix, load, 0.001f, 0.001f, 100};
+    const hp_line_scalar minimum[2] = {1, 2};
+    const hp_line_scalar maximum[2] = {7, 9};
+    hp_force_limits limits = {minimum, maximum, 0};
+    hp_box_workspace box;
+    hp_soft_workspace soft;
+    hp_line_scalar t[2];
+    assert(hp_solve_bounded_tensions(&problem, &limits, &box, t) == HP_FORCE_SOLVED);
+    assert(t[0] == 7 && t[1] == 2);
+    limits.ignore_pretension = 1;
+    assert(hp_solve_bounded_tensions(&problem, &limits, &box, t) == HP_FORCE_SOLVED);
+    assert(t[0] == 7 && t[1] == 0);
+    assert(hp_solve_soft_forces(&problem, &limits, HP_FORCE_TENSION_ONLY, 0.75f, &soft, t)
+           == HP_FORCE_SOLVED);
+    assert(fabs(t[0] - 8.0 / 2.001) < 1e-5 && t[1] == 0);
+    problem.max_iterations = 0;
+    assert(hp_solve_bounded_tensions(&problem, &limits, &box, t) == HP_FORCE_ITERATION_LIMIT);
+    assert(t[0] >= 0 && t[0] <= 7 && t[1] == 0);
+    problem.axes = HP_EQ_MAX_AXES + 1;
+    assert(hp_solve_bounded_tensions(&problem, &limits, &box, t) == HP_FORCE_INVALID);
+    problem.axes = 2;
+    matrix[0] = NAN;
+    assert(hp_solve_box_forces(&problem, minimum, maximum, &box, t) == HP_FORCE_INVALID);
+}
+
 int main(void)
 {
+    check_equilibrium();
 #ifdef HP_TEST_KLIPPER
     assert(sizeof(hp_line_scalar) == sizeof(double));
 #else

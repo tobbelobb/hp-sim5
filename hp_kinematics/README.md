@@ -36,10 +36,28 @@ RAM, stack, flash or real-time budgets on a Duet board.
 | [swivel_pulley.h](include/swivel_pulley.h) | Tangent point, routed length and turn derivative |
 | [forward_workspace.h](include/forward_workspace.h) | Range seeds and admissible workspace branches |
 | [sheave_route.h](include/sheave_route.h) | Fixed-contact tension transfer and inverse |
+| [equilibrium.h](include/equilibrium.h) | Bounded and soft-target static tension solvers for force and moment balance |
 | [line_transforms.h](include/line_transforms.h) | Relative payout, span extension and storage correction |
 | [spool_history.h](include/spool_history.h) | Bounded winding stack for one axis |
 | [physics_state.h](include/physics_state.h) | Preview, commit, rebase and uncertainty across axes |
 | [hangprinter_homing.h](include/hangprinter_homing.h) | Encoder-driven homing with caller-supplied time |
+
+The equilibrium input is a row-major matrix at the current line exits.
+Use three rows for forces and six for forces plus moments divided by the RMS
+attachment radius. Both solvers factor at most a 6 × 6 matrix in double
+precision. The caller supplies scratch space sized by `HP_EQ_MAX_AXES` and
+the chosen scalar type. On the host, the eight-axis float workspaces take
+440 bytes for box constraints and 688 bytes for soft targets. This excludes
+the matrix, caller stack frames and compiler temporaries.
+
+- `hp_solve_bounded_tensions` treats the minimum and maximum as hard limits.
+  Use `hp_solve_box_forces` directly for explicit lower and upper bounds.
+- `hp_solve_soft_forces` uses regularized least squares with a projected
+  pretension adjustment. Its minimum is a target. The output respects the
+  maximum and the selected sign convention.
+
+A result of `HP_FORCE_ITERATION_LIMIT` supplies the bounded iterate, which the
+firmware can use just as before. Discard the result on `HP_FORCE_INVALID`.
 
 Lengths are in millimetres and forces in newtons. Positive payout releases
 line. A solver previews a frozen state. The motion owner commits executed
