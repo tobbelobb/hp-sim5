@@ -39,7 +39,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: /dashboard.html
           persist-credentials: false
-      - run: python3 scripts/fetch_assets.py --group pages-charts
+      - run: python3 scripts/fetch_assets.py --group pages-extras
       - run: python3 scripts/prepare_pages.py output/history/dashboard.html
       - name: Test playback on the packaged site
         env:

@@ -33,6 +33,7 @@ def assemble(site, dashboard):
 def verify(site, groups):
     for entry in ['hp-sim-3d/index.html', 'example_apps/js/flipper/index.html',
                   'hp4-autocal-bias/index.html', 'tests/parity3d/collection.html',
+                  'gcode/clay_chair.gcode', 'HP_clay_nice_background_w_logo.png',
                   'physics/index.html', 'physics/dashboard.html', 'wasm/cable_solver.wasm']:
         if not (site / entry).stat().st_size:
             raise ValueError(f'Empty page or runtime: {entry}')
