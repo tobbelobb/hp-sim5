@@ -1,3 +1,4 @@
+import { calibration } from '../../../hp_kinematics/bindings/calibration.mjs';
 import { parseEncoderReply, sleep as baseSleep } from '../primitives/encoder_utils.mjs';
 import { median } from '../primitives/encoder_noise.mjs';
 import {
@@ -442,6 +443,48 @@ export async function runStaircaseForceStep(sendFn, options = {}) {
   };
 }
 
+// Independent reference for the portable controller. Each trial reports one
+// observation. Only a "trial" action can request another force.
+function referenceEdgeSearch(forceStart, cap, factor, fraction, minTravel, maxDrift, maxTrials) {
+  let force = Math.min(forceStart, cap);
+  let trials = 0;
+  let previous = null;
+  let peak = 0;
+  let decline = null;
+  const finish = (action, edge) => (edge
+    ? { action, edgeForce: edge.force, edgeTravelDeg: edge.travelDeg, peakComplianceDegPerN: peak }
+    : { action });
+  return (...reading) => {
+    if (!reading.length) return { action: 'trial', force };
+    const [travelDeg, moved, drift] = reading;
+    if (!Number.isFinite(travelDeg) || !Number.isFinite(drift) || Math.abs(drift) > maxDrift) {
+      return finish('invalid', previous);
+    }
+    const result = {};
+    if (moved && travelDeg >= minTravel) {
+      if (previous) {
+        const slope = (travelDeg - previous.travelDeg) / (force - previous.force);
+        if (!Number.isFinite(slope)) return finish('invalid', previous);
+        result.complianceDegPerN = slope;
+        peak = Math.max(peak, slope);
+        if (slope < fraction * peak) {
+          if (decline) return { ...result, ...finish('found', decline) };
+          decline = previous;
+        } else {
+          decline = null;
+        }
+      }
+      previous = { force, travelDeg };
+    } else {
+      previous = decline = null;
+    }
+    const next = Math.min(force * factor, cap);
+    if (++trials >= maxTrials || next <= force) return { ...result, action: 'limit' };
+    force = next;
+    return { ...result, action: 'trial', force };
+  };
+}
+
 export async function findEdgeForce(sendFn, options = {}) {
   const {
     forceStart, capForceLimit = AUTO_TUNE_MAX_FORCE_N, trialFn,
@@ -452,57 +495,42 @@ export async function findEdgeForce(sendFn, options = {}) {
   if (!(Number.isFinite(forceStart) && forceStart > 0)) {
     return { forceEdge: null, dMax: null, reason: 'invalid forceStart', samples: [] };
   }
-  if (!(Number.isFinite(capForceLimit) && capForceLimit > 0 && bracketFactor > 1 && complianceRatio > 0 && complianceRatio < 1)) {
+  if (!(Number.isFinite(capForceLimit) && capForceLimit > 0 && Number.isFinite(bracketFactor) && bracketFactor > 1
+      && Number.isFinite(complianceRatio) && complianceRatio > 0 && complianceRatio < 1
+      && Number.isFinite(minUsefulTravelDeg) && minUsefulTravelDeg >= 0
+      && Number.isInteger(maxBracketSteps) && maxBracketSteps >= 0 && maxBracketSteps <= 0xffffffff)) {
     throw new Error('Invalid edge-force search limits');
   }
+  const noEdge = 'no comfortable knee measured before force cap or trial limit';
+  if (maxBracketSteps === 0) return { forceEdge: null, dMax: null, reason: noEdge, samples: [], knee: null };
 
+  const start = calibration?.startEdge ?? referenceEdgeSearch;
+  const advance = start(forceStart, capForceLimit, bracketFactor, complianceRatio,
+    minUsefulTravelDeg, 1.5, maxBracketSteps);
   const samples = [];
-  let previous = null;
-  let peakCompliance = 0;
-  let declineStart = null;
-  let declineCount = 0;
-  let force = Math.min(forceStart, capForceLimit);
-  const finish = (reason) => ({
-    forceEdge: declineStart?.force ?? null,
-    dMax: samples.length ? Math.max(...samples.map((s) => s.travelDeg || 0)) : null,
-    reason,
-    samples,
-    knee: declineStart ? { force: declineStart.force, travelDeg: declineStart.travelDeg, peakComplianceDegPerN: peakCompliance, complianceRatio } : null,
-  });
-
-  for (let i = 0; i < maxBracketSteps; i += 1) {
-    const res = await trialFn(force, `edge-ramp ${i + 1}/${maxBracketSteps}`, {
+  let request = advance();
+  while (request.action === 'trial') {
+    const { force } = request;
+    const res = await trialFn(force, `edge-ramp ${samples.length + 1}/${maxBracketSteps}`, {
       waitForStall: false, sampleWindowMs: AUTO_TUNE_SAMPLE_WINDOW_MS * 3,
     });
-    const sample = { force, travelDeg: res?.travelDeg, moved: !!res?.moved, stalled: !!res?.stalled, fixedDriftDeg: res?.fixedDriftDeg ?? 0 };
+    const sample = { force, travelDeg: res?.travelDeg, moved: !!res?.moved,
+      stalled: !!res?.stalled, fixedDriftDeg: res?.fixedDriftDeg ?? 0 };
     samples.push(sample);
-    if (!Number.isFinite(sample.travelDeg) || !Number.isFinite(sample.fixedDriftDeg) || Math.abs(sample.fixedDriftDeg) > 1.5) {
-      declineStart = previous;
-      return finish('invalid travel or fixed-anchor slip; stopped at previous valid force');
-    }
-    if (sample.moved && sample.travelDeg >= minUsefulTravelDeg) {
-      if (previous) {
-        const compliance = (sample.travelDeg - previous.travelDeg) / (force - previous.force);
-        sample.complianceDegPerN = compliance;
-        peakCompliance = Math.max(peakCompliance, compliance);
-        if (compliance < complianceRatio * peakCompliance) {
-          declineStart ??= previous;
-          if (++declineCount >= 2) return finish('incremental compliance declined below comfortable limit');
-        } else {
-          declineStart = null;
-          declineCount = 0;
-        }
-      }
-      previous = sample;
-    } else {
-      previous = declineStart = null;
-      declineCount = 0;
-    }
-    if (force >= capForceLimit) break;
-    force = Math.min(force * bracketFactor, capForceLimit);
+    request = advance(Number.isFinite(sample.travelDeg) ? sample.travelDeg : NaN, Number(sample.moved),
+      Number.isFinite(sample.fixedDriftDeg) ? sample.fixedDriftDeg : NaN);
+    if (request.complianceDegPerN !== undefined) sample.complianceDegPerN = request.complianceDegPerN;
   }
-  declineStart = null;
-  return finish('no comfortable knee measured before force cap or trial limit');
+  const reason = request.action === 'found' ? 'incremental compliance declined below comfortable limit'
+    : request.action === 'limit' ? noEdge
+      : 'invalid travel or fixed-anchor slip; stopped at previous valid force';
+  const forceEdge = request.edgeForce ?? null;
+  return {
+    forceEdge, dMax: samples.length ? Math.max(...samples.map((s) => s.travelDeg || 0)) : null,
+    reason, samples,
+    knee: forceEdge === null ? null : { force: forceEdge, travelDeg: request.edgeTravelDeg,
+      peakComplianceDegPerN: request.peakComplianceDegPerN, complianceRatio },
+  };
 }
 
 export async function tuneForce(sendFn, plan, options = {}) {
