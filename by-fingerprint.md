@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 3039df4f794a55314a4a | 2026-12-27T07:51 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 735213d233c794a46983 | 2026-12-27T07:15 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 51f0f5590e5ca8bfa671 | 2026-12-27T07:14 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 8a9868fa6ae6be892c2c | 2026-12-27T07:14 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -183,6 +184,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 9d154497f3796945f935 | 2026-12-27T07:51 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 94927cc260470ffc2859 | 2026-12-27T07:15 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 8cae90a7fb62f1a6541d | 2026-12-27T07:14 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 2e67d11168b839d2f9e0 | 2026-12-27T07:14 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -358,6 +360,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 df1a9ca8a39e1308c13a | 2026-12-27T07:51 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 ab3ce0a144a0dab352d6 | 2026-12-27T07:15 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 cbe835ef4c4e6e6308c0 | 2026-12-27T07:14 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 33da0c20bdb73468b4fe | 2026-12-27T07:14 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -533,6 +536,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 d1add53a4dad2800457b | 2026-12-27T07:51 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 106dc6cf3d5ac90d8492 | 2026-12-27T07:15 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 8b81731a2495215ad4e3 | 2026-12-27T07:14 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 2da037d90a7ad8b4ff37 | 2026-12-27T07:14 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -708,6 +712,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 b7591ae6a62dfe9c4411 | 2026-12-27T07:51 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 5416505f07d0934f45b8 | 2026-12-27T07:15 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 c76fd9ff989aeb43d5db | 2026-12-27T07:14 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 7a2d41112573fb092ef1 | 2026-12-27T07:14 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -808,6 +813,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 41990ae976c2591ce782 | 2026-12-27T07:51 | 0/1 | – | – | – | – | – |  | failed | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 93b67dc251082e2f6639 | 2026-12-27T07:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 1c65c5178ac2ce91a441 | 2026-12-27T07:14 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 0a7314baf3d818d62e08 | 2026-12-27T07:14 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
@@ -908,6 +914,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0531261ed1 | v2 2b266130efd115c40bc9 | 2026-12-27T07:51 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 94f70460782a3ce0e42b | 2026-12-27T07:15 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
 | c160b7a149 | v2 88584ef4d38141f70b75 | 2026-12-27T07:14 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #297 from tobbelobb/t3/simulator-physics-modules |
 | dd5742196a | v2 7f118fcae9d30408aa0f | 2026-12-27T07:14 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #296 from tobbelobb/t3/portable-kinematics |
