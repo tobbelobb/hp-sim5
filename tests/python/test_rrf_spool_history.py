@@ -90,7 +90,8 @@ def test_rrf_storage_mode_changes_and_rollback_preserve_uncertainty(firmware_sim
 @pytest.mark.slow
 @pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
                     reason='Relinking requires objects from the local RRF test build')
-def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):
+@pytest.mark.parametrize("algorithm", [1, 2])
+def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path, algorithm):
     exe = tmp_path / 'probe_s5'
     with local_rrf_build() as build:
         target = build / 'CMakeFiles/rrf_simulator.dir'
@@ -105,7 +106,8 @@ def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):
         link = [arg for arg in shlex.split((target / 'link.txt').read_text())
                 if not arg.startswith('-Wl,--dependency-file')]
         link[link.index('-o') + 1] = str(exe)
-        _run_probe_tool([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build)
+        _run_probe_tool([*link, '-Wl,--wrap=_ZN4Move4ExitEv',
+                         '-Wl,--wrap=_ZN8HostRTOS18GetCurrentTaskBaseEv', obj], cwd=build)
 
     with tempfile.TemporaryDirectory() as vsd_name:
         vsd = Path(vsd_name)
@@ -113,7 +115,8 @@ def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):
         (vsd / 'gcodes').mkdir()
         (vsd / 'logs').mkdir()
         (vsd / 'gcodes/test.gcode').write_text(
-            'M666 Q0 K0.05 V1 T40:40:40:40 Z10:10:10:10\nG28\nM666 F1\n')
+            f'M666 Q0 K0.05 V1 T40:40:40:40 Z10:10:10:10\nG28\nM666 F{algorithm}\n'
+            'G1 X12 F3000\nM400\nG1 X0\nM400\n')
         result = subprocess.run([exe, '--vsd', vsd, '--gcode', 'gcodes/test.gcode',
                                  '-c', 'sys/config_hp4.g', '--can-log', 'disable'],
                                 text=True, capture_output=True, timeout=60)

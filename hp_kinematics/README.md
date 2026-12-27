@@ -188,11 +188,40 @@ winding states are already included in the Hangprinter instance. The
 transition occupies space in every queued DDA, including on machines
 using other kinematics.
 
-The object section totals precede linking and dead-code elimination. GCC's
-stack report covers individual frames. A caller and its callees can be live
-together. In particular, check the forward solver's nested force prediction
-against the Move task's 450-word stack. These results alone cannot establish
-stack headroom, final image size, deadlines or safe operation on a board.
+### Move task stack budget
+
+With `--planner`, CI reads the Move task symbol from the ARM object and
+subtracts the target's TaskBase size. It joins GCC's static call graphs
+across Move, DDARing, DDA and HangprinterKinematics. The
+[stack check](tools/rrf_move_stack.py) follows both planner overrides and
+the forward solver's indirect payout callback. It checks ordinary moves
+and the longer path through hold jog insertion. Each path in the JSON
+lists the simultaneous frames and their sizes. The Move task uses two
+separate buffers in the Hangprinter instance. Only other callers take
+the out-of-line local workspace branch.
+
+The release check requires 1,024 bytes above the deepest counted path.
+Allow 256 bytes for floating-point context save and alignment, 256 for
+library and other external calls, and 512 for additional margin. These
+are engineering allowances. If the compiler changes inlining or dispatch,
+review the generated code before updating the expected paths.
+
+| Arm GNU 15.2.Rel1, bytes | Mini 5+ | MB6HC | MB6XD |
+|---|---:|---:|---:|
+| Move stack | 4,096 | 4,096 | 4,096 |
+| Raw with forward, force and swivel calculations | 2,856 | 2,552 | 2,552 |
+| Raw including hold jog callers | 2,968 | 2,744 | 2,744 |
+| Mapped including hold jog callers | 1,912 | 1,864 | 1,864 |
+| Minimum spare before allowances | 1,128 | 1,352 | 1,352 |
+
+Relative to RRF `7a099daf`, the shared firmware reserves another 2,296
+bytes for Move. Selecting Hangprinter adds 1,872 bytes on Mini and 1,880
+on MB6 to the kinematics object. DDA storage is unchanged. The check
+covers the selected planning paths before linking. It cannot certify
+total RAM, other tasks, worst-case preemption or deadlines. Before board
+release, check linked images, free heap and stack high-water marks under
+both flex algorithms, raw moves, swivel geometry, holds and concurrent
+position queries.
 
 ## Development tools and provenance
 

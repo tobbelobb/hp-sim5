@@ -8,6 +8,11 @@ import shlex
 import subprocess
 import tempfile
 
+if __package__:
+    from .rrf_move_stack import move_stack
+else:
+    from rrf_move_stack import move_stack
+
 ROOT = Path(__file__).resolve().parents[2]
 FIRMWARE = ROOT / "RRF/ReprapFirmware"
 BOARDS = {
@@ -28,6 +33,7 @@ unsigned char hp_size_kinematics[sizeof(HangprinterKinematics)];
 unsigned char hp_size_state[sizeof(hp_physics_state)];
 unsigned char hp_size_dda[sizeof(DDA)];
 unsigned char hp_size_transition[sizeof(hp_physics_move_transition)];
+unsigned char hp_size_task_base[sizeof(TaskBase)];
 #if HANGPRINTER_DUAL_CAN
 unsigned char hp_dual_can;
 #endif
@@ -82,7 +88,7 @@ def measure_layout(prefix, args, directory):
     symbols = output([prefix + "nm", "--defined-only", "-S", "--radix=d", obj])
     sizes = {name: int(size) for size, name in re.findall(r"^\d+\s+(\d+)\s+\w\s+hp_size_(\w+)$",
                                                            symbols, re.MULTILINE)}
-    if set(sizes) != {"kinematics", "state", "dda", "transition"}:
+    if set(sizes) != {"kinematics", "state", "dda", "transition", "task_base"}:
         raise RuntimeError("Could not read the target layout from the probe object")
     return sizes, "hp_dual_can" in symbols
 
@@ -93,6 +99,8 @@ def check_board(board, prefix, libraries, planner):
         objects = {}
         for obj, args in commands(board, directory, libraries, planner):
             args[0] = prefix + "g++"
+            if planner:
+                args.append("-fcallgraph-info=su")
             obj.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(args, cwd=FIRMWARE, check=True)
             if obj.stem == "HangprinterKinematics":
@@ -104,7 +112,17 @@ def check_board(board, prefix, libraries, planner):
             present = any(f"HangprinterKinematics::{name}(" in f["function"] for f in objects[unit]["frames"])
             if present != (name == "PlanMove" or dual_can):
                 raise RuntimeError(f"Unexpected {name} availability for {board}")
-        return dict(layout=layout, dual_can=dual_can, objects=objects)
+        report = dict(layout=layout, dual_can=dual_can, objects=objects)
+        if planner:
+            # Task<N> contains TaskBase followed by the uint32_t stack. Read
+            # the real object so shrinking the firmware allocation trips CI.
+            symbols = output([prefix + "nm", "-CS", "--radix=d", directory / "src/Movement/Move.o"])
+            task = re.search(r"^\d+\s+(\d+)\s+B Move::moveTask$", symbols, re.MULTILINE)
+            if not task:
+                raise RuntimeError(f"Missing Move task in {board}")
+            capacity = int(task[1]) - layout["task_base"]
+            report["move_stack"] = move_stack((directory / "src").rglob("*.ci"), capacity)
+        return report
 
 
 def main():
@@ -125,6 +143,10 @@ def main():
             info = check_board(board, prefix, libraries, args.planner)
             results[board] = info
             print(f"{board}  " + "  ".join(f"{key}={value}" for key, value in info["layout"].items()))
+            if args.planner:
+                stack = info["move_stack"]
+                for name, path in stack["paths"].items():
+                    print(f'  {name}: {path["bytes"]}/{stack["capacity"]} bytes, {path["headroom"]} spare')
             for name, obj in info["objects"].items():
                 largest = max((f["bytes"] for f in obj["frames"]), default=0)
                 print(f'  {name}  text={obj["text"]}  data={obj["data"]}  bss={obj["bss"]}  largest frame={largest}')

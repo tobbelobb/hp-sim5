@@ -27,16 +27,22 @@ def kernel(request, tmp_path_factory):
 extern "C"
 #endif
 int probe(int rows, int n, const double *matrix, const double *load,
-          const double *lower, const double *upper, double *result) {
+          const double *lower, const double *upper, double *result, int soft, int ignore) {
     hp_line_scalar a[6*HP_EQ_MAX_AXES], f[6], l[HP_EQ_MAX_AXES], u[HP_EQ_MAX_AXES], t[HP_EQ_MAX_AXES];
     if (rows < 1 || rows > 6 || n < 1 || n > HP_EQ_MAX_AXES) return HP_FORCE_INVALID;
     for (int i=0; i<rows*n; ++i) a[i]=matrix[i];
     for (int i=0; i<rows; ++i) f[i]=load[i];
     for (int i=0; i<n; ++i) { l[i]=lower[i]; u[i]=upper[i]; }
     const hp_force_problem problem = {rows,n,a,f,.001,.001,100};
-    const hp_force_limits limits = {l,u,0};
-    hp_box_workspace work;
-    int status = hp_solve_bounded_tensions(&problem, &limits, &work, t);
+    const hp_force_limits limits = {l,u,ignore};
+    int status;
+    if (soft) {
+        hp_soft_workspace work;
+        status = hp_solve_soft_forces(&problem, &limits, HP_FORCE_TENSION_ONLY, .75, &work, t);
+    } else {
+        hp_box_workspace work;
+        status = hp_solve_bounded_tensions(&problem, &limits, &work, t);
+    }
     if (status != HP_FORCE_INVALID)
         for (int i=0; i<n; ++i) result[i]=t[i];
     return status;
@@ -47,9 +53,13 @@ int probe(int rows, int n, const double *matrix, const double *load,
     source.write_text(code)
     compiler = ['g++', '-std=c++17'] if rrf else ['gcc', '-std=c99']
     subprocess.run([*compiler, '-I', include, '-O2', '-shared', '-fPIC', source, '-lm', '-o', library], check=True)
-    solve = ctypes.CDLL(str(library)).probe
+    probe = ctypes.CDLL(str(library)).probe
     array = np.ctypeslib.ndpointer(dtype=np.float64, flags='C_CONTIGUOUS')
-    solve.argtypes = [ctypes.c_int, ctypes.c_int, *([array]*5)]
+    probe.argtypes = [ctypes.c_int, ctypes.c_int, *([array]*5), ctypes.c_int, ctypes.c_int]
+
+    def solve(*args, soft=False, ignore=False):
+        return probe(*args, soft, ignore)
+
     return solve, rrf
 
 
@@ -94,31 +104,18 @@ def test_full_capacity_rank_deficient_and_pinned_axes(kernel):
     np.testing.assert_allclose(result[1:], (2.*n - 3.) / (n - 1 + .001), atol=1e-5, rtol=0)
 
 
-@pytest.fixture(scope='module')
-def rrf_tikhonov(tmp_path_factory):
-    """Compile the real RRF Tikhonov body against the standalone flex harness."""
-    directory = tmp_path_factory.mktemp('rrf-tikhonov')
-    dev = ROOT / 'hp_kinematics/dev/flex'
-    source = (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp').read_text()
-    start = source.index('void HangprinterKinematics::StaticForcesTikhonov(')
-    end = source.index('void HangprinterKinematics::StaticForcesQp(', start)
-    body = source[start:end].replace('HangprinterKinematics::', 'Flex::').replace('HANGPRINTER_MAX_ROWS', '6')
-    (directory / 'tikhonov.cpp').write_text('#include "force_solver.hpp"\n' + body)
-    executable = directory / 'probe'
-    subprocess.run(['g++', '-O2', '-std=c++20', f'-I{dev}', str(dev/'flex.cpp'),
-        str(dev/'flex_qp.cpp'), str(directory/'tikhonov.cpp'), str(dev/'test_driver.cpp'),
-        '-o', str(executable)], check=True)
-    return executable
+def test_tikhonov_keeps_soft_minimum_and_hard_physical_limits(kernel):
+    probe, _ = kernel
 
-
-def test_rrf_tikhonov_keeps_soft_minimum_and_hard_physical_limits(rrf_tikhonov):
     def solve(position, mass=.081, upper=170., ignore_pretension=0):
-        values = [5, 1, 0, ignore_pretension, mass, .001, 0., 0., 0, *position,
-                  *ANCHORS.ravel(), *([3.]*5), *([upper]*5),
-                  *([1.]*5), *([1.]*5), *([0.]*5), *([0.]*15)]
-        result = subprocess.run([str(rrf_tikhonov)], input=' '.join(map(str, values))+'\n',
-                                text=True, capture_output=True, check=True)
-        return np.array(list(map(float, result.stdout.split())))[:5]
+        vectors = ANCHORS - position
+        matrix = np.ascontiguousarray((vectors / np.linalg.norm(vectors, axis=1)[:, None]).T)
+        load = np.array([0., 0., mass*9.81])
+        result = np.zeros(5)
+        assert probe(3, 5, matrix, load, np.full(5, 3.), np.full(5, upper), result,
+                     soft=True, ignore=ignore_pretension) >= 0
+        return result
+
     tensions = solve([0., 0., 0.])
     assert .2 < max(3.-tensions) < .3
     for ignore in (0, 1):

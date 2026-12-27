@@ -12,6 +12,20 @@
 #include <cstdio>
 #include <cstring>
 
+// The relinked probe can exercise the Move task branch on the same frozen inputs.
+static thread_local bool asMove = false;
+static thread_local unsigned moveQueries = 0;
+extern "C" TaskBase* __real__ZN8HostRTOS18GetCurrentTaskBaseEv() noexcept;
+extern "C" TaskBase* __wrap__ZN8HostRTOS18GetCurrentTaskBaseEv() noexcept
+{
+    if (asMove)
+    {
+        ++moveQueries;
+        return const_cast<TaskBase*>(Move::GetMoveTaskHandle());
+    }
+    return __real__ZN8HostRTOS18GetCurrentTaskBaseEv();
+}
+
 static bool StatesEqual(const hp_physics_state& a, const hp_physics_state& b) noexcept
 {
     if (a.active_flags != b.active_flags || a.generation != b.generation || a.num_axes != b.num_axes)
@@ -89,6 +103,25 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     hp_physics_move_transition t1{}, t2{}, t3{};
 
     assert(kin.PlanMove(p1, dummyStepsPerMm, nVis, nTot, s1, true, t1) == MovementError::ok);
+    // The forward solver calls the force solver within each trial. Check the
+    // Move task's two persistent workspaces against the local, reentrant path.
+    hp_physics_move_transition raw{}, moveRaw{}, movePlan{};
+    float localPose[MaxAxes] = {}, movePose[MaxAxes] = {};
+    assert(kin.ReconstructAtPhysicsState(s1, homePlan, localPose));
+    kin.PlanRawMotorMove(s1, dummyStepsPerMm, nVis, nTot, raw);
+    asMove = true;
+    assert(kin.PlanMove(p1, dummyStepsPerMm, nVis, nTot, tmpSteps, true, movePlan) == MovementError::ok);
+    moveQueries = 0;
+    assert(kin.ReconstructAtPhysicsState(s1, homePlan, movePose));
+    assert(moveQueries > 1); // forward and at least one nested force solve
+    moveQueries = 0;
+    kin.PlanRawMotorMove(s1, dummyStepsPerMm, nVis, nTot, moveRaw);
+    asMove = false;
+    assert(moveQueries > 0 && raw.valid && movePlan.valid);
+    assert(memcmp(s1, tmpSteps, nTot * sizeof(*s1)) == 0);
+    assert(memcmp(localPose, movePose, 3 * sizeof(float)) == 0);
+    assert(memcmp(&movePlan, &t1, sizeof(t1)) == 0);
+    assert(memcmp(&moveRaw, &raw, sizeof(raw)) == 0);
     assert(StatesEqual(homePlan, kin.GetPlannedPhysicsState())); // PlanMove alone never mutates!
     kin.CommitPlannedMove(s1, t1, nTot);
     assert(StatesEqual(homeExec, kin.GetExecutedPhysicsState())); // executed still at home!
