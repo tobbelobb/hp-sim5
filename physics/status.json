@@ -1276,7 +1276,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.1,
+        "sensitivity_mm": 0.1,
+        "removed_mm": null,
         "basis": "Replayed VarPro ripple (-0.09 mm median) and alpha_split (0.10 mm, 1.14->1.24 mm) anchor shifts stay below the 0.50 mm Autocal noise floor.",
         "source": "nuisance"
       }
@@ -1289,8 +1290,9 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 2.33,
-        "basis": "HP5r worn bearings live trial top-Z error -2.334 mm vs +0.104 mm with true strand loads (-5.84 mm bearing-only ablation); 0.021 mm RMS on HP4 Logo print.",
+        "sensitivity_mm": 1.32,
+        "removed_mm": 1.32,
+        "basis": "Matched refits of one worn HP5r recording: true strand loads cut worst-anchor error from 1.743 to 0.423 mm. Those loads are simulator-only, so this is an upper bound for Autocal. Last live worn trial: top Z -2.334 mm.",
         "source": "b1-matched-contact"
       }
     },
@@ -1302,8 +1304,10 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 2.23,
-        "basis": "Replacing command proxy with simulator strand loads on worn HP5r shifts top-Z error by 2.23 mm (-2.334 to +0.104 mm); clean HP3 drum storage delta is 0.040 mm max.",
+        "sensitivity_mm": 1.32,
+        "removed_mm": 1.32,
+        "counted_with": "A2",
+        "basis": "Same matched worn HP5r refits as A2: command-based loads give 1.743 mm worst-anchor error, simulator strand loads 0.423 mm. On the clean recording 0.610 to 0.553 mm.",
         "source": "b1-matched-contact"
       }
     },
@@ -1315,8 +1319,9 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 2.33,
-        "basis": "Unvalidated HP5r stress injections (0.002 N*m bearing friction, h=0.35 hysteresis) induce 2.33-5.84 mm anchor errors; hardware measurement remains deferred.",
+        "sensitivity_mm": 2.33,
+        "removed_mm": null,
+        "basis": "Unvalidated HP5r stress injections (0.002 N*m bearing friction, h=0.35 hysteresis) induce 2.33-5.84 mm anchor errors. They show sensitivity to assumed wear. No hardware measurement supports the settings.",
         "source": "ablation"
       }
     },
@@ -1328,7 +1333,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.36,
+        "sensitivity_mm": 0.36,
+        "removed_mm": null,
         "basis": "On layered HP4 Logo (Q>0), 20 N vs 0 N strained storage prewind shifts tip error by 0.357 mm RMS (2.018 mm max); firmware currently forbids combining Q with K/V.",
         "source": "physics-gap-ablations"
       }
@@ -1341,7 +1347,8 @@
         "status": "unmeasured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": null,
+        "sensitivity_mm": null,
+        "removed_mm": null,
         "basis": "The old 4.9 mm discrepancy measured an error in the test input. The new comparison recovers a requested 5 mm range change. Its effect on fitted anchors under realistic encoder noise has yet to be measured.",
         "source": "comparison-ranges"
       }
@@ -1359,7 +1366,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.013,
+        "sensitivity_mm": 0.013,
+        "removed_mm": null,
         "basis": "On current post-8aa519dc HP4 Logo, carriage tilt peaks at 0.0040 deg (0.013 mm RMS / 0.018 mm max tip shift) with 0.0% slack strand incidence.",
         "source": "physics-gap-ablations"
       }
@@ -1372,8 +1380,9 @@
         "status": "measured",
         "metric": "held_out_error_mm",
         "noise_mm": 0.5,
-        "impact_mm": 2.23,
-        "basis": "Adding 0.025 mm/N L3 series compliance on COPacabana shifts held-out CircPath RMS by +2.226 mm (+2.022 mm PlaneA); FARO blind payload sag discrepancy is 2.55 mm.",
+        "sensitivity_mm": 2.23,
+        "removed_mm": -2.23,
+        "basis": "Adding 0.025 mm/N series compliance made COPacabana held-out error worse: CircPath +2.226 mm, PlaneA +2.022 mm. Other values and per-axis fits are untested. FARO blind payload sag discrepancy is 2.55 mm.",
         "source": "physics-gap-ablations"
       }
     },
@@ -1385,7 +1394,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.01,
+        "sensitivity_mm": 0.01,
+        "removed_mm": null,
         "basis": "HP4 Logo ablation: pinhole capstan mu=0.05 vs 0 shifts tip by 0.010 mm RMS; zeroing windage shifts tip by 0.001 mm RMS; COPacabana holdout delta is 0.000 mm.",
         "source": "physics-gap-ablations"
       }
@@ -1398,7 +1408,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.0002,
+        "sensitivity_mm": 0.0002,
+        "removed_mm": null,
         "basis": "2% rope compliance perturbation (matching HP5r's omitted 85.5 mm effector-side reeving) shifts HP4 Logo nozzle tip by 0.0002 mm RMS (0.0011 mm max).",
         "source": "physics-gap-ablations"
       }
@@ -1411,8 +1422,9 @@
         "status": "measured",
         "metric": "held_out_error_mm",
         "noise_mm": 0.5,
-        "impact_mm": 1.22,
-        "basis": "Injecting L6 line hysteresis (h=0.35, 90 s) shifts COPacabana held-out CircPath RMS by +1.215 mm (+0.833 mm PlaneA) and HP5r Autocal by 3.24 mm (0.045 mm on HP4 print).",
+        "sensitivity_mm": 1.22,
+        "removed_mm": -1.22,
+        "basis": "Adding line hysteresis (h=0.35, 90 s) made COPacabana held-out error worse: CircPath +1.215 mm, PlaneA +0.833 mm. It moves HP5r Autocal by 3.24 mm and an HP4 print by 0.045 mm.",
         "source": "physics-gap-ablations"
       }
     },
@@ -1432,8 +1444,9 @@
         "status": "measured",
         "metric": "held_out_error_mm",
         "noise_mm": 0.5,
-        "impact_mm": 2.04,
-        "basis": "Losing S6 prewind (Z=0 vs Z=T) shifts COPacabana held-out CircPath RMS by +2.036 mm; 20 N prewind shifts HP4 Logo by 0.183 mm RMS and G28 origin by up to 1.3 mm.",
+        "sensitivity_mm": 2.04,
+        "removed_mm": null,
+        "basis": "Removing S6 prewind (Z=0 vs Z=T), which the scored model already has, raises COPacabana CircPath error by 2.036 mm. That is the cost of losing it, not error left to remove. 20 N prewind moves an HP4 print by 0.183 mm RMS.",
         "source": "physics-gap-ablations"
       }
     },
@@ -1445,7 +1458,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.8,
+        "sensitivity_mm": 0.8,
+        "removed_mm": null,
         "basis": "Inextensible-rope L3-only reference yields 0.80 mm span extension that Autocal's coupled limit currently omits (0 mm on stock finite-EA scenes with C=0, K=0).",
         "source": "semantic-counterexamples"
       }
@@ -1458,7 +1472,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.024,
+        "sensitivity_mm": 0.024,
+        "removed_mm": null,
         "basis": "Probe quiet-window mean lags final drum position by 0.024 mm RMS across the 12-run HP3 grid, shifting settled EA by only 0.20%.",
         "source": "a17-probe-settling"
       }
@@ -1475,7 +1490,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.088,
+        "sensitivity_mm": 0.088,
+        "removed_mm": null,
         "basis": "Ambient +5 K thermal drift (-50 ppm HMPE rest length) shifts HP4 Logo nozzle tip by 0.088 mm RMS (0.094 mm max), below the 0.10 mm print noise floor.",
         "source": "physics-gap-ablations"
       }
@@ -1488,7 +1504,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.2,
+        "sensitivity_mm": 0.2,
+        "removed_mm": null,
         "basis": "PR #284 models ODrive in the simulator (perfect interactive default, ODrive s=1 in Autocal); omitting motor dynamics from firmware/Autocal stays within 0.20 mm on Autocal and 0.045 mm on open-loop print.",
         "source": "servo-drive"
       }
@@ -1511,7 +1528,8 @@
         "status": "unmeasured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": null,
+        "sensitivity_mm": null,
+        "removed_mm": null,
         "basis": "Real leftover physical slack at mechanical home has not been measured on hardware; hardware validation milestone remains deferred.",
         "source": "home-reference-audit"
       }
@@ -1524,7 +1542,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.05,
+        "sensitivity_mm": 0.05,
+        "removed_mm": null,
         "basis": "Motor friction & cogging shift HP4 Logo by 0.0035 mm RMS (catalog) / 0.021 mm max (stress) and HP3 by 0.050 mm max at 10x/5x stress; Autocal ripple is 0.09 mm.",
         "source": "position-bound"
       }
@@ -1537,7 +1556,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.1,
+        "sensitivity_mm": 0.1,
+        "removed_mm": null,
         "basis": "Dropping alpha_split in replayed fits shifted worst-anchor error by 0.10 mm (1.14->1.24 mm), below the 0.50 mm Autocal noise floor.",
         "source": "nuisance"
       }
@@ -1550,7 +1570,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.0,
+        "sensitivity_mm": 0.0,
+        "removed_mm": null,
         "basis": "HP4 Logo peaks at 37% of holding torque so open-loop saturation never triggers (0 mm on normal prints); already resolved the 2.07 mm slip on 100x mass overload.",
         "source": "physics-gap-ablations"
       }
@@ -1573,7 +1594,8 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 0.024,
+        "sensitivity_mm": 0.024,
+        "removed_mm": null,
         "basis": "Explicit torque-mode drag bounce (0.398 rad/s over 2 ms on 30 mm spool) is 0.024 mm/step (0 mm in position mode) and its fix failed to resolve A22.",
         "source": "hp3-stress-regression"
       }
@@ -1586,8 +1608,9 @@
         "status": "measured",
         "metric": "autocal_anchor_mm",
         "noise_mm": 0.5,
-        "impact_mm": 3.68,
-        "basis": "HP3 stress calibration worsened by +3.68 mm (2.054 mm at sweep 8 to 5.738 mm at sweep 16) with 3.76 mm pullout endpoint shifts after PR #196.",
+        "sensitivity_mm": 2.55,
+        "removed_mm": null,
+        "basis": "Matched HP3 stress runs before and after PR #196: maximum anchor error 3.188 mm and 5.738 mm. The earlier result depended on faulty drag, so restoring it is no correction. The drag prototype failed full calibration. One seed. The cause is still open.",
         "source": "hp3-stress-regression"
       }
     },
@@ -1599,7 +1622,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.0085,
+        "sensitivity_mm": 0.0085,
+        "removed_mm": null,
         "basis": "Toggling E4 bed and bead contact on raised stock HP4 Logo shifts nozzle tip by 0.0085 mm RMS (dTrack +0.0033 mm).",
         "source": "physics-gap-ablations"
       }
@@ -1612,7 +1636,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.0078,
+        "sensitivity_mm": 0.0078,
+        "removed_mm": null,
         "basis": "Raising HP4 carriage +150 mm with matching longer nozzle shifts tip by 0.0078 mm RMS (0.0106 mm max) vs lowered control without cable-bed snagging.",
         "source": "physics-gap-ablations"
       }
@@ -1625,7 +1650,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.0085,
+        "sensitivity_mm": 0.0085,
+        "removed_mm": null,
         "basis": "PR #291 baked bed-clearance lifts into all scenes, eliminating the 49.10 mm pre-lift cable snag; current raised HP4 Logo with bed/line contact shifts tip by 0.0085 mm RMS (0 missed steps).",
         "source": "physics-gap-ablations"
       }
@@ -1638,7 +1664,8 @@
         "status": "measured",
         "metric": "print_accuracy_mm",
         "noise_mm": 0.1,
-        "impact_mm": 0.02,
+        "sensitivity_mm": 0.02,
+        "removed_mm": null,
         "basis": "Removing open-loop stepper iron losses shifts HP4 Logo tip by 0.020 mm RMS (0.023 mm max); configured 300 mm/s max speed stays at 6.4 rev/s (<10 rev/s).",
         "source": "physics-gap-ablations"
       }
