@@ -222,10 +222,12 @@ jobs:
           echo "597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16  $archive" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/rrf-arm"
           tar -xJf "$archive" -C "$RUNNER_TEMP/rrf-arm" --strip-components=1 --wildcards \
+            '*/bin/arm-none-eabi-ld.bfd' '*/bin/arm-none-eabi-gcc' '*/libexec/gcc/arm-none-eabi/*/cc1' \
             '*/bin/arm-none-eabi-g++' '*/bin/arm-none-eabi-as' '*/bin/arm-none-eabi-size' '*/bin/arm-none-eabi-nm' \
             '*/arm-none-eabi/bin/as' '*/arm-none-eabi/include/*' '*/libexec/gcc/arm-none-eabi/*/cc1plus' \
             '*/lib/gcc/arm-none-eabi/*/include/*' '*/lib/gcc/arm-none-eabi/*/include-fixed/*'
-          .venv/bin/python hp_kinematics/tools/check_rrf_board.py --planner \
+          .venv/bin/python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
+          .venv/bin/python hp_kinematics/tools/check_rrf_board.py --planner --allocator \
             --prefix "$RUNNER_TEMP/rrf-arm/bin/arm-none-eabi-" --json "$RUNNER_TEMP/rrf-board.json"
       - name: Save RRF object sizes and stack frames
         if: github.event_name == 'push' && matrix.suite == 'services'

@@ -101,13 +101,15 @@ def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path, algorithm):
         args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
                 for arg in shlex.split(line.split('=', 1)[1])]
         obj = tmp_path / 'probe_s5.o'
-        _run_probe_tool(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c',
+        # Inspect the real rings after rollback without exposing test hooks in RRF.
+        _run_probe_tool(['c++', '-std=gnu++20', '-fno-access-control', *args, '-UNDEBUG', '-c',
                          FIXTURES / 'rrf_spool_history.cpp', '-o', obj])
         link = [arg for arg in shlex.split((target / 'link.txt').read_text())
                 if not arg.startswith('-Wl,--dependency-file')]
         link[link.index('-o') + 1] = str(exe)
-        _run_probe_tool([*link, '-Wl,--wrap=_ZN4Move4ExitEv',
-                         '-Wl,--wrap=_ZN8HostRTOS18GetCurrentTaskBaseEv', obj], cwd=build)
+        intercept = ['_ZN4Move4ExitEv', '_ZN8HostRTOS18GetCurrentTaskBaseEv',
+                     'TryMalloc', '_ZN5Tasks17TryAllocPermanentEmSt11align_val_t']
+        _run_probe_tool([*link, *(f'-Wl,--wrap={symbol}' for symbol in intercept), obj], cwd=build)
 
     with tempfile.TemporaryDirectory() as vsd_name:
         vsd = Path(vsd_name)
@@ -115,12 +117,15 @@ def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path, algorithm):
         (vsd / 'gcodes').mkdir()
         (vsd / 'logs').mkdir()
         (vsd / 'gcodes/test.gcode').write_text(
+            'M595 P604\nM595\n'
             f'M666 Q0 K0.05 V1 T40:40:40:40 Z10:10:10:10\nG28\nM666 F{algorithm}\n'
-            'G1 X12 F3000\nM400\nG1 X0\nM400\n')
+            'G1 X12 F3000\nM400\nM114\nG1 X0\nM400\n')
         result = subprocess.run([exe, '--vsd', vsd, '--gcode', 'gcodes/test.gcode',
                                  '-c', 'sys/config_hp4.g', '--can-log', 'disable'],
                                 text=True, capture_output=True, timeout=60)
         assert result.returncode == 0, result.stderr
+        assert 'DDAs 604,' in result.stdout
+        assert any(abs(float(m[0]) - 12) < .1 for m in POSITION.findall(result.stdout)), result.stdout
         assert 'RRF spool history probe passed' in result.stdout
         m = re.search(
             r'RRF_METRICS axis=(\d+) physics=(\d+) transition=(\d+) dda=(\d+) kin=(\d+) plan_replay_us=([\d.]+) max_coils=(\d+)',

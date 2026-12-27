@@ -12,6 +12,79 @@
 #include <cstdio>
 #include <cstring>
 
+// Only this probe injects failures. Count both the new kinematics and its
+// per-ring history arrays. M595 reserves the permanent DDAs separately.
+static thread_local unsigned failAllocation = 0;
+static thread_local bool failPermanent = false;
+extern "C" void* __real_TryMalloc(size_t, size_t) noexcept;
+extern "C" void* __wrap_TryMalloc(size_t bytes, size_t reserve) noexcept
+{
+    return (failAllocation && --failAllocation == 0) ? nullptr : __real_TryMalloc(bytes, reserve);
+}
+
+extern "C" void* __real__ZN5Tasks17TryAllocPermanentEmSt11align_val_t(size_t, std::align_val_t) noexcept;
+extern "C" void* __wrap__ZN5Tasks17TryAllocPermanentEmSt11align_val_t(size_t bytes, std::align_val_t align) noexcept
+{
+    if (failPermanent)
+    {
+        failPermanent = false;
+        return nullptr;
+    }
+    return __real__ZN5Tasks17TryAllocPermanentEmSt11align_val_t(bytes, align);
+}
+
+static void CheckRing(DDARing& ring, bool history)
+{
+    DDA* node = ring.GetHeadDDA();
+    assert((ring.transitions != nullptr) == history);
+    bool used[InitialDdaRingLength + 4] = {};
+    assert(ring.numDdasInRing <= sizeof(used) / sizeof(*used));
+    for (unsigned i = 0; i < ring.numDdasInRing; ++i)
+    {
+        const auto slot = node->GetRingSlot();
+        assert(slot < ring.numDdasInRing && !used[slot]);
+        used[slot] = true;
+        assert(ring.GetTransition(*node) == (history ? &ring.transitions[slot] : nullptr));
+        assert(node->GetNext()->GetPrevious() == node);
+        node = node->GetNext();
+    }
+    assert(node == ring.GetHeadDDA());
+}
+
+static void CheckAllocationFailure(Move& move)
+{
+    auto& ring = move.rings[0];
+    const unsigned count = ring.numDdasInRing;
+    assert(count == InitialDdaRingLength + 4); // successful M595 before motion
+    auto* slots = ring.transitions;
+    auto* last = ring.GetHeadDDA()->GetPrevious();
+    assert(!ring.Grow(UINT32_MAX));
+    failAllocation = 1;
+    assert(!ring.Grow(count + 1) && !failAllocation);
+    failPermanent = true;
+    assert(!ring.Grow(count + 1) && !failPermanent);
+    assert(ring.numDdasInRing == count && ring.transitions == slots);
+    assert(ring.GetHeadDDA()->GetPrevious() == last);
+    CheckRing(ring, true);
+
+    auto* hp = &move.GetKinematics();
+    failAllocation = 1;
+    assert(!move.SetKinematics(nullptr, KinematicsType::cartesian));
+    assert(&move.GetKinematics() == hp && ring.transitions == slots);
+    assert(move.SetKinematics(nullptr, KinematicsType::cartesian));
+    auto* previous = &move.GetKinematics();
+    assert(!previous->HasHistoryPhysicsState());
+    for (unsigned fail = 1; fail <= 1 + NumMovementSystems; ++fail)
+    {
+        failAllocation = fail;
+        assert(!move.SetKinematics(nullptr, KinematicsType::hangprinter));
+        assert(!failAllocation && &move.GetKinematics() == previous);
+        for (auto& queue : move.rings) CheckRing(queue, false);
+    }
+    assert(move.SetKinematics(nullptr, KinematicsType::hangprinter));
+    for (auto& queue : move.rings) CheckRing(queue, true);
+}
+
 // The relinked probe can exercise the Move task branch on the same frozen inputs.
 static thread_local bool asMove = false;
 static thread_local unsigned moveQueries = 0;
@@ -246,6 +319,7 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
            sizeof(HangprinterKinematics),
            usPerOp,
            (unsigned)HP_SPOOL_MAX_COILS);
+    CheckAllocationFailure(*move);
     puts("RRF spool history probe passed");
     __real__ZN4Move4ExitEv(move);
 }
