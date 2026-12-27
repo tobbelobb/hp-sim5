@@ -65,8 +65,8 @@ def move_stack(paths, capacity):
             elif child == "__indirect_call" and symbol in (evaluator, raw):
                 # The raw endpoint IsReachable override also has a direct GCC edge.
                 continue
-            elif not child.startswith(("__aeabi_", "_Z9memcpyu32", "_ZN10Kinematics12RoundToInt32")) and child not in {
-                "xTaskGetCurrentTaskHandle", "memcpy", "memset", "sqrt", "fmax", "atan2", "acos", "cos", "sin"
+            elif not child.startswith(("__aeabi_", "_Z9memcpyu32")) and child not in {
+                "xTaskGetCurrentTaskHandle", "memcpy", "memset", "lrintf", "sqrt", "fmax", "atan2", "acos", "cos", "sin"
             }:
                 raise RuntimeError(f"Review unmeasured solver call from {symbol} to {child}")
         return [symbol, *max(branches, key=lambda branch: sum(map(size, branch)))]

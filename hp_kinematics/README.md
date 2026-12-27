@@ -188,15 +188,48 @@ git submodule update --init --jobs 2 RRF/ReprapFirmware RRF/RRFLibraries RRF/CAN
 To check a single adapter quickly, omit `--planner` and add for example
 `--board Duet3_MB6HC`. Without a board filter the check also covers the
 MB6XD and Mini 5+. The Mini has no second CAN port, so it must omit the
-dual-CAN homing search. With `--planner` the check also builds the Move,
-DDA, DDARing and GCodes2 objects. The firmware CI job saves the JSON as the
-`rrf-board` artifact.
+dual-CAN homing search. With `--planner` the check also builds Move, DDA,
+DDARing, GCodes2, Kinematics, Tasks and nano-mallocr. The firmware CI job
+saves the JSON as the `rrf-board` artifact.
 
-All sizes are in bytes. The target compiler measures the Hangprinter
-instance, a winding state, a DDA and its embedded transition. The two
-winding states are already included in the Hangprinter instance. The
-transition occupies space in every queued DDA, including on machines
-using other kinematics.
+### Default movement RAM
+
+Use RRF #9 (`73986bc6`) as the baseline. Each row includes Move, its 4,096-byte
+task stack, all initial queue nodes and the selected kinematics. Both winding
+states and the solver workspaces are part of the Hangprinter object. Only
+history-dependent kinematics allocate a transition array per ring. A stable
+16-bit slot fits in DDA padding and follows the node through hold jogs.
+No allocation occurs during planning or retirement.
+
+| Board | Slots | Cartesian before | Now | Change | Hangprinter before | Now | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Mini 5+ | 40 | 21,488 | 19,732 | −1,756 | 32,472 | 32,484 | +12 |
+| MB6HC | 120 | 79,016 | 73,736 | −5,280 | 83,448 | 83,464 | +16 |
+| MB6XD | 120 | 75,028 | 69,276 | −5,752 | 79,460 | 79,004 | −456 |
+
+These estimates use target sizes and fresh allocations in bytes. Each DDA
+shrinks by 44 bytes. MB6XD also saves four bytes per node because the old
+396-byte nodes requested eight-byte alignment. The new nodes request their
+natural four-byte alignment. Allow eight bytes per nano-malloc chunk for
+Move, the kinematics and each history array. The stack control block, other
+unchanged allocations, initial alignment, fragmentation and free-list slack
+are excluded. Other stateless printers get the same queue savings as Cartesian.
+CI requires unchanged queue depth, savings of at least 40 bytes per slot
+for Cartesian and at most 32 bytes of extra live RAM for Hangprinter.
+
+M669 keeps the old kinematics until the replacement and all rings are ready.
+Growing a queue with M595 temporarily needs both the old and new history
+arrays. On failure it keeps the old queue, endpoints and grace period.
+Freed chunks remain reusable by malloc. They do not replenish permanent RAM.
+Optional heap growth and permanent reservations leave 1,024 bytes unclaimed.
+
+CI adds `--allocator` to run the compiled allocation code in a single-thread
+Cortex-M emulator. For a local run install `unicorn==2.1.4` and
+`pyelftools==0.33` in the test environment. The harness stubs mutexes,
+traps reset and assertion handlers, and tests alignment, exhaustion,
+overflow and free-list reuse. It checks ordinary malloc still reaches the
+reset handler on exhaustion. The host simulator separately injects failures
+during machine selection and queue growth.
 
 ### Move task stack budget
 
@@ -219,14 +252,12 @@ review the generated code before updating the expected paths.
 | Arm GNU 15.2.Rel1, bytes | Mini 5+ | MB6HC | MB6XD |
 |---|---:|---:|---:|
 | Move stack | 4,096 | 4,096 | 4,096 |
-| Raw with forward, force and swivel calculations | 2,856 | 2,552 | 2,552 |
-| Raw including hold jog callers | 2,968 | 2,744 | 2,744 |
-| Mapped including hold jog callers | 1,912 | 1,864 | 1,864 |
-| Minimum spare before allowances | 1,128 | 1,352 | 1,352 |
+| Raw with forward, force and swivel calculations | 2,848 | 2,552 | 2,544 |
+| Raw including hold jog callers | 2,960 | 2,744 | 2,736 |
+| Mapped including hold jog callers | 1,904 | 1,864 | 1,856 |
+| Minimum spare before allowances | 1,136 | 1,352 | 1,360 |
 
-Relative to RRF `7a099daf`, the shared firmware reserves another 2,296
-bytes for Move. Selecting Hangprinter adds 1,872 bytes on Mini and 1,880
-on MB6 to the kinematics object. DDA storage is unchanged. The check
+RRF #9's stack and solver workspace sizes are unchanged. The check
 covers the selected planning paths before linking. It cannot certify
 total RAM, other tasks, worst-case preemption or deadlines. Before board
 release, check linked images, free heap and stack high-water marks under
