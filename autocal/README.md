@@ -26,11 +26,12 @@ simulation. On simulation builds, `--collector-args --line-layering` selects
 a [catalogued layered configuration](../machines/README.md) where one exists,
 including HP5 and pulley-reduced HP5 (`hp5r`).
 
-Stopping a collection early, with Ctrl-C or after an error, switches the motors
-back to position mode before the collector exits. This needs a working
-connection to the printer. If the hold cannot be confirmed within 5 s, Autocal
-prints `MOTORS MAY STILL BE PULLING`. Keep the printer's emergency stop within
-reach: a lost connection or a killed process leaves the motors in their last mode.
+Stopping a collection early, with Ctrl-C, a termination signal or after an error,
+switches the motors back to position mode before the collector exits. This needs a
+working connection to the printer and can take 10 s. Autocal prints
+`MOTORS MAY STILL BE PULLING` unless the firmware reports position mode for every
+motor and has answered every earlier command. Keep the printer's emergency stop within
+reach: a lost connection or a killed collector leaves the motors in their last mode.
 
 The collector uses JavaScript to choose force trials and spool coupling
 probes by default. For development, `HP_KINEMATICS_CALIBRATION=native`

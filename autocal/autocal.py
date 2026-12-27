@@ -1,7 +1,7 @@
 """Unified joint-closure autocalibration CLI for Hangprinter and Slideprinter."""
 from __future__ import annotations
 
-from contextlib import ExitStack, nullcontext, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, contextmanager, nullcontext, redirect_stderr, redirect_stdout
 from datetime import datetime
 import json
 import os
@@ -67,13 +67,35 @@ from autocal.sweep_strategy import (
 
 # Exit code of collect_sweep_data.mjs when it could not confirm that the motors hold position.
 MOTORS_NOT_HELD_EXIT_CODE = 4
-# The collector may spend 5 s putting the motors back in position mode before it exits.
-COLLECTOR_STOP_TIMEOUT_S = 10.0
+# The collector may spend 9 s putting the motors back in position mode before it exits.
+COLLECTOR_STOP_TIMEOUT_S = 12.0
+
+
+@contextmanager
+def _handle_signals(signals, handler):
+    """Handle signals this way for a while. Signals the caller chose to ignore, as nohup does, stay ignored."""
+    previous = {}
+    if threading.current_thread() is threading.main_thread():
+        previous = {sig: signal.getsignal(sig) for sig in signals}
+    replaced = {sig: old for sig, old in previous.items() if old is not signal.SIG_IGN}
+    try:
+        for sig in replaced:
+            signal.signal(sig, handler)
+        yield
+    finally:
+        for sig, old in replaced.items():
+            signal.signal(sig, signal.SIG_DFL if old is None else old)
+
+
+def _exit_on_signal(signum, _frame):
+    raise SystemExit(128 + signum)
 
 
 def _stop_collector(process, log) -> None:
     """Stop the collector, leaving it time to hold the motors, and say so if it could not."""
-    _stop_process(process, COLLECTOR_STOP_TIMEOUT_S)
+    # Repeated signals must not end the wait before the outcome is known.
+    with _handle_signals((signal.SIGINT, signal.SIGTERM, signal.SIGHUP), signal.SIG_IGN):
+        _stop_process(process, COLLECTOR_STOP_TIMEOUT_S)
     if process.wait() in (MOTORS_NOT_HELD_EXIT_CODE, -signal.SIGKILL):
         log("; MOTORS MAY STILL BE PULLING: the collector could not confirm position mode. "
             "Use the emergency stop if the machine is not at rest.")
@@ -198,7 +220,10 @@ def _with_compliance_probe(args: Sequence[str], *, enabled: bool) -> List[str]:
 
 
 def full_auto_loop(**kwargs) -> int:
-    with ExitStack() as resources:
+    # The collector runs in its own session, so only this process can stop it.
+    # Headless runs already have handlers, which also record the interruption.
+    signals = () if kwargs.get("headless_sim") is not None else (signal.SIGTERM, signal.SIGHUP)
+    with _handle_signals(signals, _exit_on_signal), ExitStack() as resources:
         return _full_auto_loop(resources, **kwargs)
 
 
