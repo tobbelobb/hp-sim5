@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 9ab595a162fb98f1328d | 2026-12-27T12:10 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 3c1e779b5da1e8b8fcf6 | 2026-12-27T10:50 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 3039df4f794a55314a4a | 2026-12-27T07:51 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 735213d233c794a46983 | 2026-12-27T07:15 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -185,6 +186,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 f0d97c9c7829e46501d9 | 2026-12-27T12:10 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 65f0b4a3f6b35e956776 | 2026-12-27T10:50 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 9d154497f3796945f935 | 2026-12-27T07:51 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 94927cc260470ffc2859 | 2026-12-27T07:15 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -362,6 +364,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 9802460bec6cf36989e1 | 2026-12-27T12:10 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 633c1f5c2841d639a91e | 2026-12-27T10:50 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 df1a9ca8a39e1308c13a | 2026-12-27T07:51 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 ab3ce0a144a0dab352d6 | 2026-12-27T07:15 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -539,6 +542,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 8f25422a7ffbd92ab88f | 2026-12-27T12:10 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 59226a317c000a2091c8 | 2026-12-27T10:50 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 d1add53a4dad2800457b | 2026-12-27T07:51 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 106dc6cf3d5ac90d8492 | 2026-12-27T07:15 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -716,6 +720,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 6a07b9dc41d80b7a2e1b | 2026-12-27T12:10 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 f7a7a26985746b1259a7 | 2026-12-27T10:50 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 b7591ae6a62dfe9c4411 | 2026-12-27T07:51 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 5416505f07d0934f45b8 | 2026-12-27T07:15 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -818,6 +823,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 b1250b43c5e620c55ad6 | 2026-12-27T12:10 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 ea5128def099ad89ed0b | 2026-12-27T10:50 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 41990ae976c2591ce782 | 2026-12-27T07:51 | 0/1 | – | – | – | – | – |  | failed | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 93b67dc251082e2f6639 | 2026-12-27T07:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
@@ -920,6 +926,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| e0f08a5c11 | v2 518ee468712adcb446be | 2026-12-27T12:10 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 daa32c27c29ba255a8f1 | 2026-12-27T10:50 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |
 | 0531261ed1 | v2 2b266130efd115c40bc9 | 2026-12-27T07:51 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge PR #304 into landing/pr-295-307 |
 | bcda08e79e | v2 94f70460782a3ce0e42b | 2026-12-27T07:15 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #298 from tobbelobb/t3/autocal-probe-modules |
