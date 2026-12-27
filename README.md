@@ -54,35 +54,29 @@ rendering and the ECS application layer; it does not contain a second physics
 implementation. See [`src/wasm/cable_solver/README.md`](src/wasm/cable_solver/README.md)
 and [`hp-sim-3d/README.md`](hp-sim-3d/README.md).
 
-hp-sim5 also includes lots of other code (subrepos, or "sub-projects") to make the best use of the simulation within the Hangprinter Project:
- - **klipper (fork)**
- - **ReprapFirmware (fork)**
- - **flex-compensation-dev**
- - **forward-transform-dev**
- - **autocal**
+## Portable kinematics
 
-hp-sim5 has added quite a bit to each of its sub-projects:
+[hp_kinematics](hp_kinematics/README.md) contains the portable C99 and C++
+headers and the Flex and Forward development tools. Both firmware forks
+ship self-contained source distributions. Machine settings stay in each
+firmware's own format. The Rust simulator retains its independent model.
 
 ## Klipper fork
- - Has flex compensation from flex-compensation-dev
- - Has forward transform from forward-transform-dev
+ - Uses the shared geometry, line, winding, workspace and homing calculations.
  - Much improved support for Hangprinter and other cable robots. On par with ReprapFirmware (except the closed-loop parts, such as autocal and force/torque mode).
  - Learn more in this Klipper pull request: [klipper/pull/7093](https://github.com/Klipper3d/klipper/pull/7093)
 
 ## ReprapFirmware
- - Has flex compensation from flex-compensation-dev
- - Has forward transform from forward-transform-dev
+ - Uses the shared geometry, line, winding, workspace and homing calculations.
  - Has host control mode support similar to Klipper.
  - Learn more in [RRF/README.md](RRF/README.md).
 
 ## Flex Compensation Dev
- - Our own repo solely devoted to developing flex compensation for all cable robots.
  - Provides two algorithms for flex compensation, called QP and Tikhonov. Both are implemented in our ReprapFirmware and Klipper forks.
  - Supports any anchor configuration.
- - Learn more in [flex-compensation-dev/hangprinter-flex-compensation/README.md](flex-compensation-dev/hangprinter-flex-compensation/README.md).
+ - Learn more in [hp_kinematics/dev/flex/README.md](hp_kinematics/dev/flex/README.md).
 
 ## Forward Transform Dev
- - Our own repo devoted to developing forward transforms for all cable robots.
  - Provides state-of-the-art forward transform for a wide range of cable robots.
  - Tested on simulated data for five setups called Slideprinter, Hangprinter v3, Hangprinter v4, CubeCorners, and SkyCam.
  - Implements three approaches:
@@ -90,7 +84,7 @@ hp-sim5 has added quite a bit to each of its sub-projects:
    * "Nice", based on "Kinematics and statics of cable-driven parallel robots by interval-analysis-based methods", Berti (2015)
    * "Quadratic", based on "Fast and Reliable Iterative Cable-Driven Parallel Robot Forward Kinematics: A Quadratic Approximation Approach", by Mahnke & Caverly (2025)
  - The quadratic approach is generally best, and was chosen for ReprapFirmware and Klipper.
- - Learn more in [forward-transform-dev/hangprinter-forward-transform/README.md](forward-transform-dev/hangprinter-forward-transform/README.md).
+ - Learn more in [hp_kinematics/dev/forward/README.md](hp_kinematics/dev/forward/README.md).
 
 ## Autocal
  - Our own directory for developing automatic calibration.

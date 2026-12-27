@@ -91,7 +91,7 @@ def test_qp_continues_when_a_released_cable_reaches_its_opposite_bound(kernel):
 def rrf_tikhonov(tmp_path_factory):
     """Compile the real RRF Tikhonov body against the standalone flex harness."""
     directory = tmp_path_factory.mktemp('rrf-tikhonov')
-    dev = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
+    dev = ROOT / 'hp_kinematics/dev/flex'
     source = (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp').read_text()
     start = source.index('void HangprinterKinematics::StaticForcesTikhonov(')
     end = source.index('void HangprinterKinematics::StaticForcesQp(', start)
@@ -121,11 +121,9 @@ def test_rrf_tikhonov_keeps_soft_minimum_and_hard_physical_limits(rrf_tikhonov):
 
 @pytest.mark.parametrize('implementation', ['dev', 'rrf', 'klipper'])
 def test_workspace_candidates_match_in_all_implementations(implementation, tmp_path):
-    paths = {'dev':'forward-transform-dev/hangprinter-forward-transform/forward_workspace.h',
+    paths = {'dev':'hp_kinematics/include/forward_workspace.h',
              'rrf':'RRF/ReprapFirmware/src/Movement/Kinematics/ForwardWorkspace.h',
              'klipper':'klipper/klippy/chelper/forward_workspace.h'}
-    contents = [(ROOT / path).read_bytes() for path in paths.values()]
-    assert contents[0] == contents[1] == contents[2]
     code = '#include "' + str(ROOT / paths[implementation]) + '"\n'
     code += r'''
 int probe(const double *input, const double *ranges, double *output) {

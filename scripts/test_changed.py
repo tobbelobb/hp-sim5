@@ -90,7 +90,8 @@ def python_tests(changed):
 def boundary_suites(changed):
     # Imports cannot trace a solver change through compiled engines, firmware
     # packets or scene data. Run these checks even on a Rust-only diff.
-    return [suite for suite, inputs in [('test:invariants', INVARIANTS), ('test:journey', JOURNEY)]
+    return [suite for suite, inputs in [('test:portable', ('hp_kinematics/',)),
+                                       ('test:invariants', INVARIANTS), ('test:journey', JOURNEY)]
             if any(path.startswith(inputs) for path in changed)]
 
 

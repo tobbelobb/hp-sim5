@@ -55,6 +55,7 @@ if [[ "${1:-all}" != core ]]; then
 
   echo ""
   echo "== Firmware kinematics and batch output tests =="
+  (cd "$ROOT" && npm run test:portable)
   (cd "$ROOT" && .venv/bin/python -m pytest -p no:cacheprovider klipper/test/klippy/test_winch.py klipper/test/klippy/test_serialqueue.py)
   (cd "$ROOT" && .venv/bin/python RRF/tests/test_flex_mode_position.py)
 

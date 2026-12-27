@@ -21,8 +21,8 @@ Run `npm run test:kinematics` after transform or physics changes. The [shared ki
 | --- | --- |
 | **Evid.** Evidence | [ai_docs/externally_captured_reference_data](ai_docs/externally_captured_reference_data), [research/catalog.md](research/catalog.md), research reports |
 | **Sim** Simulator | Rust engine [engine.rs](src/wasm/cable_solver/src/engine.rs); scenes in [public/usd_scenes](public/usd_scenes); host code in [src/js/cable_joints_3d](src/js/cable_joints_3d) and [hp-sim-3d/app](hp-sim-3d/app) |
-| **Flex** Static force and flex transform | [hangprinter-flex-compensation](flex-compensation-dev/hangprinter-flex-compensation) |
-| **Fwd** Forward transform | [hangprinter-forward-transform](forward-transform-dev/hangprinter-forward-transform) |
+| **Flex** Static force and flex transform | [Flex development tools](hp_kinematics/dev/flex) |
+| **Fwd** Forward transform | [Forward development tools](hp_kinematics/dev/forward) |
 | **RRF** | [HangprinterKinematics.cpp](RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp) (`M666`, `M669`) |
 | **Klip.** Klipper | [winch.py](klipper/klippy/kinematics/winch.py), [kin_winch.c](klipper/klippy/chelper/kin_winch.c), [hangprinter_m569.py](klipper/klippy/extras/hangprinter_m569.py) |
 | **Autocal** | [autocal/](autocal) |

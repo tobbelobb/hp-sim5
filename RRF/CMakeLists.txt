@@ -190,13 +190,6 @@ set(RRF_HEADERS_TO_USE
     Movement/Kinematics/Kinematics.h
     Movement/Kinematics/CoreKinematics.h
     Movement/Kinematics/HangprinterKinematics.h
-    Movement/Kinematics/ForwardWorkspace.h
-    Movement/Kinematics/SwivelPulley.h
-    Movement/Kinematics/line_transforms.h
-    Movement/Kinematics/sheave_route.h
-    Movement/Kinematics/spool_history.h
-    Movement/Kinematics/physics_state.h
-    Movement/Kinematics/hangprinter_homing.h
     Movement/Kinematics/PhysicsStateConfig.h
     # Tier 3 Dependencies
     Movement/DriveMovement.h
@@ -588,6 +581,11 @@ endforeach()
 
 # 3. Create a target to encapsulate all the copy operations
 add_custom_target(prepare_sources ALL
+    COMMAND ${CMAKE_COMMAND}
+        "-DSOURCE_DIR=${RRF_SOURCE_DIR}/src/Movement/Kinematics"
+        "-DDEST_DIR=${GENERATED_SOURCES_DIR}/src/Movement/Kinematics"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/copy_kinematics.cmake"
+    VERBATIM
     DEPENDS ${GENERATED_CPP_FILES} ${GENERATED_H_FILES}
 )
 

@@ -24,6 +24,7 @@ def test_selection_follows_imports_path_mentions_and_fixtures():
 
 
 def test_solver_and_firmware_changes_cross_compiled_boundaries():
+    assert boundary_suites(['hp_kinematics/include/physics_state.h']) == ['test:portable']
     assert boundary_suites(['src/wasm/cable_solver/src/engine.rs']) == ['test:invariants', 'test:journey']
     assert boundary_suites(['autocal/range_model.py']) == ['test:invariants']
     assert boundary_suites(['machines/catalog.json', 'scripts/compile_gcode.py']) == ['test:journey']

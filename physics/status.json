@@ -271,7 +271,7 @@
           ],
           "touches": [
             "autocal/flex.py",
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "hp_kinematics/dev/flex/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/chelper/kin_winch.c"
           ]
@@ -583,7 +583,7 @@
             "A6"
           ],
           "touches": [
-            "forward-transform-dev/hangprinter-forward-transform",
+            "hp_kinematics/dev/forward",
             "klipper"
           ]
         },
@@ -828,7 +828,7 @@
           "touches": [
             "src/wasm/cable_solver/src/engine.rs",
             "autocal/flex.py",
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "hp_kinematics/dev/flex/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/kinematics/winch.py"
           ]
@@ -858,7 +858,7 @@
             "A11"
           ],
           "touches": [
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "hp_kinematics/dev/flex/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/kinematics/winch.py"
           ]
