@@ -16,12 +16,23 @@ def _axis_value(values: Any, axis: int, default: float) -> float:
             return float(values)
         except Exception:
             return float(default)
-    if isinstance(values, (list, tuple)) and axis < len(values):
+    if isinstance(values, (list, tuple)) and (len(values) == 1 or axis < len(values)):
         try:
-            return float(values[axis])
+            return float(values[0 if len(values) == 1 else axis])
         except Exception:
             return float(default)
     return float(default)
+
+
+def _axis_values(name: str, values: Any, num_axes: int) -> List[float]:
+    """M666 broadcasts a scalar or one entry. Never pad a partial vector with defaults."""
+    try:
+        vector = np.broadcast_to(np.asarray(values, dtype=float), (num_axes,))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a scalar, a singleton or {num_axes} axis values") from exc
+    if not np.all(np.isfinite(vector)):
+        raise ValueError(f"{name} must be finite on every axis")
+    return vector.tolist()
 
 
 def _scalar_value(value: Any, default: float) -> float:
@@ -142,16 +153,16 @@ class FlexModel:
             return None
 
         s = m666.get("S")
-        u = m666.get("U")
-        y = m666.get("Y")
 
         spring_k_per_unit_length = _axis_value(s, 0, np.nan)
         if not np.isfinite(spring_k_per_unit_length) or spring_k_per_unit_length <= 0:
             return None
 
-        mechanical_advantage = [_axis_value(u, i, 1.0) for i in range(num_axes)]
-        guy_wire_lengths = [_axis_value(y, i, 0.0) for i in range(num_axes)]
-        spool_radii = [_axis_value(m666.get("R"), i, 0.0) for i in range(num_axes)]
+        mechanical_advantage = _axis_values("U", m666.get("U", 1.), num_axes)
+        guy_wire_lengths = _axis_values("Y", m666.get("Y", 0.), num_axes)
+        spool_radii = _axis_values("R", m666.get("R", 0.), num_axes)
+        if not np.isscalar(spring_k_multiplier):
+            spring_k_multiplier = _axis_values("spring_k_multiplier", spring_k_multiplier, num_axes)
         spool_flattening = max(_scalar_value(m666.get("K"), 0.0), 0.0)
         strained_spool_storage = _scalar_value(m666.get("V"), 0.0) != 0.0
         if use_intrinsic_storage and supports_strained_storage(m666):
@@ -164,13 +175,13 @@ class FlexModel:
             strained_spool_storage = False
         raw_t = m666.get("T")
         home_tension = (
-            [max(_axis_value(raw_t, i, 0.0), 0.0) for i in range(num_axes)]
+            [max(t, 0.) for t in _axis_values("T", raw_t, num_axes)]
             if raw_t is not None
             else ()
         )
         raw_z = m666.get("Z")
         initial_storage_tension = (
-            [max(_axis_value(raw_z, i, 0.0), 0.0) for i in range(num_axes)]
+            [max(z, 0.) for z in _axis_values("Z", raw_z, num_axes)]
             if raw_z is not None
             else ()
         )
@@ -179,23 +190,16 @@ class FlexModel:
             if structural_compliance_mm_per_n is not None
             else m666.get("structural_compliance")
         )
+        structural_compliance: Sequence[float] = ()
         if raw_struct is not None:
-            parsed_struct: List[float] = []
-            for i in range(num_axes):
-                val = _axis_value(raw_struct, i, np.nan)
-                if not np.isfinite(val) or val < 0.0:
-                    raise ValueError(
-                        f"structural_compliance must be finite and >= 0 (got {val!r} on axis {i})"
-                    )
-                parsed_struct.append(float(val))
-            structural_compliance: Sequence[float] = parsed_struct
-        else:
-            structural_compliance = ()
+            structural_compliance = _axis_values("structural_compliance", raw_struct, num_axes)
+            if any(value < 0. for value in structural_compliance):
+                raise ValueError("structural_compliance must be finite and >= 0")
         return cls(
             spring_k_per_unit_length=float(spring_k_per_unit_length),
             mechanical_advantage=mechanical_advantage,
             guy_wire_lengths=guy_wire_lengths,
-            lines_per_axis=[_axis_value(m666.get("N"), i, 1.0) for i in range(num_axes)],
+            lines_per_axis=_axis_values("N", m666.get("N", 1.), num_axes),
             spring_k_multiplier=spring_k_multiplier,
             structural_compliance_mm_per_n=structural_compliance,
             spool_radii_mm=spool_radii,

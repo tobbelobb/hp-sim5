@@ -204,3 +204,75 @@ def test_probe_and_sweep_share_loaded_home_after_prewound_travel(machine, lower,
         del probe["constant_forces_n"]
         with pytest.raises(ValueError, match="constant-force"):
             probe_geometry(dataset, anchors, offsets, row, ProbeMaterial(dataset), model, swivel=None, reference_ea_n=ea)
+
+
+def test_probe_uses_spare_range_acceptance_from_its_own_sweep_leg_but_keeps_force():
+    from autocal.pose_observations import dataset_line_lengths
+    from autocal.probes.material import ProbeMaterial, _probe_rows
+    from autocal.probes.mechanics import probe_geometry
+    from autocal.range_model import fit_point_positions
+
+    anchors = np.array([[0., -1900., -280.], [1900., 0., -280.], [0., 1900., -280.],
+                        [-1900., 0., -280.], [0., 0., 1900.]])
+    tensions = [12.] * 4 + [1. + 4 * 12. * 280. / np.linalg.norm(anchors[0])]
+    line = dict(S=1000., W=1. / 9.81, T=tensions)
+    model = FlexModel.from_m666(line, num_axes=5)
+    levels = [dict(force_n=12., mu_deg=[0., 20., 0., 0., 0.]) for _ in range(2)]
+    probe = dict(levels=levels, sensor_anchor=0, held_anchors=[2, 3, 4], constant_forces_n={"1": 12.})
+    spare = dict(anchor=1, force_n=12., length_mm=20., accepted=False)
+    point = dict(l_drive=0., l_sensor=0., extra_sensor_ranges=[spare])
+    reverse = dict(point, source_sensor_anchor=2, extra_sensor_ranges=[dict(spare, accepted=True)])
+    sweep = dict(sensor_anchor=0, drive_anchor=2, fixed_anchors=[3, 4], fixed_lengths=[0., 0.],
+                 data_points=[point, reverse], metadata=dict(compliance_probes=[probe]))
+    dataset = dict(machine_type="hangprinter_5", num_anchors=5, dimensions=3, sweeps=[sweep],
+                   config=dict(mm_per_degree=[1.] * 5, m666_before_data_collection=line))
+    row, = _probe_rows(dataset)
+    stretch = dict(model=model, weight=1., sensors=[0], forces=[12.], passive=0.,
+                   known=np.array([[np.nan, 12., np.nan, np.nan, np.nan]]))
+    for accepted in (False, True):
+        spare["accepted"] = accepted
+        lengths = dataset_line_lengths(dataset)["lengths_mm"][:1]
+        baseline, _ = fit_point_positions(anchors, lengths, np.zeros(5), stretch=stretch)
+        geometry = probe_geometry(dataset, anchors, np.zeros(5), row, ProbeMaterial(dataset), model,
+                                  swivel=None, reference_ea_n=1000.)
+        np.testing.assert_allclose(geometry.positions, np.repeat(baseline, 2, axis=0), atol=1e-8)
+        np.testing.assert_equal(geometry.coordinates.material_mm[:, 1], 20.)
+        if accepted:
+            assert np.linalg.norm(baseline) > 5.
+        else:
+            np.testing.assert_allclose(baseline, 0., atol=1e-8)
+
+
+@pytest.mark.parametrize("error_mm", [0., 1.])
+def test_closure_covariance_tracks_loaded_residual_derivative(error_mm):
+    from autocal.closure_fit import MIN_RANGE_SCALE_MM, closure_system
+    from autocal.closure_history import ClosureHistory
+    from autocal.pose_planning import point_joint_stretch_information
+
+    # Regular tetrahedron. All spans carry the commanded load, so a change
+    # in force preserves the fitted pose and causes equal closure errors.
+    r = np.sqrt(2.) * 1000.
+    anchors = np.array([[0., -r, -500.], [r * np.sqrt(3.) / 2., r / 2., -500.],
+                        [-r * np.sqrt(3.) / 2., r / 2., -500.], [0., 0., 1500.]])
+    lengths = np.full((1, 4), -32. + error_mm)
+
+    def inputs(force, scale=1.):
+        model = FlexModel(1000. / scale, [1.] * 4, [100.] * 4)
+        return dict(model=model, weight=0., sensors=[0], forces=[force], passive=0., swivel=None,
+                    known=np.full((1, 4), np.nan))
+
+    def evaluate(force, scale=1.):
+        return closure_system(anchors, np.zeros(4), lengths, inputs(force, scale), "hangprinter_3", 1., ClosureHistory())
+
+    eps = 1.e-4
+    _, jacobian, covariance = evaluate(20.)
+    slope = (evaluate(20. + eps)[0] - evaluate(20. - eps)[0]) / (2 * eps)
+    np.testing.assert_allclose(covariance[0] - MIN_RANGE_SCALE_MM**2 * np.eye(4),
+                               np.outer(slope, slope), atol=1.e-8)
+    rope = (evaluate(20., 1. + eps)[0] - evaluate(20., 1. - eps)[0]) / (2 * eps)
+    np.testing.assert_allclose(jacobian[:, :, -1], rope, atol=1.e-8)
+    if error_mm == 0.:
+        info = point_joint_stretch_information(anchors, lengths, np.zeros((1, 3)), machine_type="hangprinter_3",
+                                               sigma_mm=1., stretch_basis=inputs(20.))
+        slopes = np.vstack([rope, 20. * slope])
+        np.testing.assert_allclose(info[-2:, -2:], slopes @ slopes.T)

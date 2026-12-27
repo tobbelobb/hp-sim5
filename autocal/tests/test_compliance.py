@@ -139,6 +139,29 @@ def test_estimate_compliance_scale_recovers_true_stiffness(ea_true):
     assert est["num_steps"] == 6
 
 
+@pytest.mark.parametrize("key,value,argument", [("Y", 1500., "guy"), ("N", 2., "strands"), ("U", 2., "ma")])
+@pytest.mark.parametrize("size", [0, 1, 4])
+def test_uniform_probe_parameters_do_not_invent_structural_compliance(key, value, argument, size):
+    dataset = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=16000., ea_true=16000., **{argument: [value] * 4})
+    dataset["config"]["m666_before_data_collection"][key] = [value] * size if size else value
+    estimate = estimate_compliance_scale(dataset, HP3_ANCHORS)
+    assert estimate["stiffness_n"] == pytest.approx(16000., rel=1e-3)
+    known = resolve_measured_stiffness(dataset, HP3_ANCHORS, stiffness_provenance="intrinsic_known")
+    assert known["structural_compliance_scalar_mm_per_n"] == pytest.approx(0., abs=1e-5)
+    assert known["export_m666_1_c"] is False
+
+
+@pytest.mark.parametrize("key", ["U", "N", "Y", "R", "T", "Z", "structural_compliance"])
+def test_m666_axis_parameters_broadcast_singletons_and_reject_ambiguous_shapes(key):
+    def model(value):
+        return FlexModel.from_m666({"S": 16000., key: value}, num_axes=4)
+
+    assert model([2.]) == model(2.) == model([2.] * 4)
+    for invalid in ([], [1., 2.], [1.] * 5, [[2.]]):
+        with pytest.raises(ValueError, match=key):
+            model(invalid)
+
+
 def test_estimate_compliance_scale_resists_outlier_probe_step():
     ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=20000.0, ea_true=16000.0, outlier_step=True)
     est = estimate_compliance_scale(ds, HP3_ANCHORS)

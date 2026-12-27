@@ -172,7 +172,8 @@ def point_joint_stretch_information(
     j_anchor, direction = range_columns(anchors, positions, measured, machine_type, num_anchors - dimensions,
                                         swivel=stretch_basis.get("swivel"))
     loads = load_response(anchors, positions, measured, stretch_basis)
-    b_psi = np.stack([loads.rope_extension_mm, loads.command_scale_mm], axis=2)
+    command, rope = loads.loaded_sensitivities()
+    b_psi = np.stack([rope, np.einsum("pnm,pm->pn", command, loads.drive_n)], axis=2)
     j_full = np.concatenate([j_anchor, -(b_psi * measured[:, :, None])], axis=2)
     j_proj = project_pose_orthogonal(direction, measured, j_full)
     return np.einsum("pnk,pnl->kl", j_proj, j_proj) / (sigma_mm ** 2)

@@ -204,9 +204,13 @@ class LoadResponse:
     law: SpanLaw
     home_mm: np.ndarray
     spool_mm: np.ndarray | float
-    rope_extension_mm: np.ndarray
+    reference_law: SpanLaw
     extension_per_command: np.ndarray
-    command_scale_mm: np.ndarray
+    drive_n: np.ndarray
+
+    @property
+    def rope_extension_mm(self):
+        return self.reference_law.rope_extension_mm(self.distances_mm)
 
     def predict_encoder(self, offsets_mm):
         """Expected encoder travel in cable mm, conditional on the recorded winding history.
@@ -220,6 +224,21 @@ class LoadResponse:
         """Express the forward misfit in loaded mm, as in the point solver."""
         error = self.predict_encoder(offsets_mm) - lengths_mm
         return np.where(np.isfinite(lengths_mm), error / self.law.material_per_mm, 0.)
+
+    def loaded_sensitivities(self, residual=None):
+        """Negative derivatives of the loaded residual w.r.t. command and rope scale.
+
+        For residual r = error / (1 - strain), the quotient rule evaluates
+        free-span stretch at distance - r. Guy and support lengths stay fixed.
+        """
+        factor = self.law.material_per_mm
+        if residual is None:  # Planned observation at the predicted encoder value.
+            return self.extension_per_command / factor[:, :, None], self.rope_extension_mm / factor
+        strain_per_n = np.divide(self.law.strain, self.nominal_n, out=np.zeros_like(self.nominal_n),
+                                 where=self.nominal_n > 0.)
+        command = self.extension_per_command - (residual * strain_per_n)[:, :, None] * self.per_command
+        rope = self.reference_law.rope_extension_mm(self.distances_mm - residual)
+        return command / factor[:, :, None], rope / factor
 
 
 def load_response(anchors, positions, measured, basis: StretchInputs) -> LoadResponse:
@@ -241,7 +260,7 @@ def load_response(anchors, positions, measured, basis: StretchInputs) -> LoadRes
     # to axis zero. Actual command sensitivities use each span's own EA.
     ea = model.effective_stiffness_n(0)
     rope, total = model.span_compliance_components(dist, reference_ea_n=ea)
-    extension = model.span_law(nominal, home, excess, reference_ea_n=ea).rope_extension_mm(dist)
+    reference_law = model.span_law(nominal, home, excess, reference_ea_n=ea)
     _, compliance = model.span_compliance_components(dist)
     drive = balance.commanded
     if excess is not None:
@@ -255,11 +274,10 @@ def load_response(anchors, positions, measured, basis: StretchInputs) -> LoadRes
     per_command = unit * np.where(nominal > 0., compliance, 0.)[:, :, None]
     if excess is not None:
         per_command += np.eye(len(anchors)) * np.where(clipped & (drive > 0.), guy, 0.)[:, :, None]
-    scale = np.einsum("pnm,pm->pn", per_command, drive)
     spool = basis.get("spool_correction_mm")
     return LoadResponse(
         distances_mm=dist, directions=directions, gravity_n=gravity, per_command=unit, known_n=known,
         nominal_n=nominal, rope_mm_per_n=rope, total_mm_per_n=total, law=law, home_mm=home,
-        spool_mm=0. if spool is None else spool, rope_extension_mm=extension,
-        extension_per_command=per_command, command_scale_mm=scale,
+        spool_mm=0. if spool is None else spool, reference_law=reference_law,
+        extension_per_command=per_command, drive_n=drive,
     )

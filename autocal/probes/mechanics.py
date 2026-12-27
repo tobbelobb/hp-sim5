@@ -24,6 +24,7 @@ from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
+from autocal.pose_observations import accepted_extra_ranges
 from autocal.probes.material import ProbeCoordinates, ProbeRow
 from autocal.range_model import fit_point_positions
 from autocal.swivel_pulley import line_geometry
@@ -105,7 +106,15 @@ def probe_geometry(dataset, anchors, offsets, row: ProbeRow, material, model, *,
     coordinates = material.coordinates(model, row)
     n, dims = anchors.shape
     config = dataset["config"]["m666_before_data_collection"]
-    probe = dataset["sweeps"][row.sweep_idx]["metadata"]["compliance_probes"][row.probe_idx]
+    sweep = dataset["sweeps"][row.sweep_idx]
+    probe = sweep["metadata"]["compliance_probes"][row.probe_idx]
+    # Each probe follows the last point of its own leg. Reversed legs
+    # exchange drive and sensor in the canonical sweep. Keep raw travel for
+    # winding replay and all force commands, even on an unranged spare.
+    baseline = next((point for point in reversed(sweep.get("data_points", []))
+                     if int(point.get("source_sensor_anchor", sweep.get("sensor_anchor", row.sensor))) == row.sensor), {})
+    measured = np.zeros(n, dtype=bool)
+    measured[[*row.held, row.sensor, *accepted_extra_ranges(baseline)]] = True
     constants = probe.get("constant_forces_n") or {}
     known = np.full_like(row.lengths_mm, np.nan)
     for axis in set(range(n)) - {*row.held, row.sensor}:
@@ -119,7 +128,8 @@ def probe_geometry(dataset, anchors, offsets, row: ProbeRow, material, model, *,
                        forces=row.forces_n, known=known, passive=0., weight=weight)
     elif model.has_home_tension:
         raise ValueError("Loaded home requires probe weight and constant-force commands")
-    positions, _ = fit_point_positions(anchors, coordinates.material_mm, offsets, stretch=stretch, swivel=swivel)
+    ranges = np.where(measured, coordinates.material_mm, np.nan)
+    positions, _ = fit_point_positions(anchors, ranges, offsets, stretch=stretch, swivel=swivel)
     distances, directions = line_geometry(anchors, positions, swivel=swivel)
     rope, _ = model.span_compliance_components(distances, reference_ea_n=reference_ea_n)
     support = np.array([model.structural_compliance(i) for i in range(n)])

@@ -89,10 +89,11 @@ def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, his
     geometry, direction = geometric_jacobian(
         anchors, positions, measured, machine, len(anchors) - anchors.shape[1], swivel=stretch["swivel"],
     )
-    response = project_pose_orthogonal(direction, measured, loads.extension_per_command)
-    span = [loads.rope_extension_mm[:, :, None]]
+    command, rope = loads.loaded_sensitivities(residual)
+    response = project_pose_orthogonal(direction, measured, command)
+    span = [rope[:, :, None]]
     if history.retained_mm is not None:
-        span.append(history.retained_mm[:, :, None])
+        span.append((history.retained_mm / loads.law.material_per_mm)[:, :, None])
     extension = project_pose_orthogonal(direction, measured, np.concatenate(span, axis=2))
     effects = np.concatenate([extension, *history.phase_columns(response)], axis=2)
     jacobian = np.concatenate((geometry, -effects), axis=2)
