@@ -783,3 +783,20 @@ def test_replay_save_notice(hp3_replay, monkeypatch, capsys, machine, warning, h
     events = [json.loads(row) for row in hp3_replay.with_suffix(".full_auto_log.jsonl").read_text().splitlines()]
     saved = next(event for event in events if event["event"] == "firmware_save")
     assert saved["saved_parameters_permanent"] and saved["m501_missing"] is warning
+
+
+def test_seed_uses_recorded_scale_and_joint_buildup_even_with_conflicting_metadata():
+    from autocal.anchor_seed import build_anchor_initial_guess
+    from autocal.joint_travel import JointTravel
+
+    data, _ = measurements()
+    config = data["config"]
+    config.update(mm_per_degree=[.25, -.5, .15, .2], m666_adjusted_by_data_collector={"R": 80.},
+                  m666={"R": 100.}, m666_after={"R": 1.}, m666_before={"R": 10.})
+    config["m666_before_data_collection"].update(Q=.35, O=1.)
+    data["sweeps"] = [dict(data_points=[dict(raw_angles_deg=[-100., 500., 0., 1.])])]
+    seed = build_anchor_initial_guess(data)
+    expected = JointTravel.from_dataset(data).payout(-250., 1)
+    np.testing.assert_allclose(np.linalg.norm(seed, axis=1), -expected)
+    del config["mm_per_degree"]
+    assert build_anchor_initial_guess(data) is None

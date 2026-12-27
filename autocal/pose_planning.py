@@ -165,13 +165,14 @@ def point_joint_stretch_information(
     sigma_mm: float,
     stretch_basis: StretchInputs,
 ) -> np.ndarray:
-    """Analytic joint Fisher information over (anchors, home_offsets, dk_grav, dalpha_sensor)."""
+    """Analytic joint Fisher information over (anchors, home_offsets, relative rope extension, command scale)."""
     anchors = np.asarray(anchors, dtype=float)
     measured = np.isfinite(lengths_mm)
     num_anchors, dimensions = anchors.shape
-    j_anchor, direction = range_columns(anchors, positions, measured, machine_type, num_anchors - dimensions)
+    j_anchor, direction = range_columns(anchors, positions, measured, machine_type, num_anchors - dimensions,
+                                        swivel=stretch_basis.get("swivel"))
     loads = load_response(anchors, positions, measured, stretch_basis)
-    b_psi = np.stack([loads.rope_mm_per_n * loads.gravity_n, loads.total_mm_per_n * (loads.nominal_n - loads.gravity_n)], axis=2)
+    b_psi = np.stack([loads.rope_extension_mm, loads.command_scale_mm], axis=2)
     j_full = np.concatenate([j_anchor, -(b_psi * measured[:, :, None])], axis=2)
     j_proj = project_pose_orthogonal(direction, measured, j_full)
     return np.einsum("pnk,pnl->kl", j_proj, j_proj) / (sigma_mm ** 2)
@@ -194,7 +195,6 @@ def rank_candidates_pose_information(
     anchors = np.asarray(anchors, dtype=float)
     num_anchors, dimensions = anchors.shape
     num_offsets = num_anchors - dimensions
-    home_lengths = np.linalg.norm(anchors, axis=1)
     options = dict(machine_type=machine_type, sigma_mm=sigma_mm)
     has_stretch = isinstance(observed_stretch, dict) and observed_stretch.get("model") is not None
 
@@ -227,7 +227,8 @@ def rank_candidates_pose_information(
         positions = predict_sweep_positions(anchors, cfg, points_per_sweep, SWEEP_PRETENSION_SHARE)
         if positions.shape[0] == 0:
             continue
-        lengths = np.linalg.norm(anchors[None, :, :] - positions[:, None, :], axis=2) - home_lengths
+        # At known candidate positions only the availability mask enters the information.
+        lengths = np.zeros((len(positions), num_anchors))
         active = [*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor]
         if not measure_extra_ranges:
             lengths[:, [axis for axis in range(num_anchors) if axis not in active]] = np.nan

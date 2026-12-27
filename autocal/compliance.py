@@ -102,10 +102,10 @@ def estimate_compliance_scale(
     Use the winding anchors frozen by the geometry fit for traced material.
     `anchors` and `home_offsets_mm` describe the probe's load geometry.
 
-    Drum storage density depends on the rope EA being estimated (`rho = 1 / (1 + T / EA)`), so with
-    drum storage the probe material is replayed at a candidate EA and the estimate is repeated at
-    the EA it returns until the two agree to `_MATERIAL_EA_RTOL` (a fixed point). `material_ea_n` is
-    the EA the returned material was replayed at; `material_ea_converged` says whether it agrees.
+    Both storage density and loaded pose can depend on EA. Recompute them
+    at each new estimate until successive estimates agree to `_MATERIAL_EA_RTOL`.
+    `material_ea_n` records the EA used for replay and pose reconstruction.
+    `material_ea_converged` records whether the estimate agrees with that EA.
     A non-converged estimate is returned for diagnostics only (`material_ea_converged()`): it must
     not set the anchor fit's stiffness or end adaptive probing.
 
@@ -126,7 +126,7 @@ def estimate_compliance_scale(
             dataset, anchors, home_offsets_mm, flex_model.with_rope_stiffness(ea), probe_material, **kwargs,
         ),
         ea_key="stiffness_n",
-        iterate=bool(flex_model is not None and flex_model.has_spool_physics),
+        iterate=bool(first and (flex_model.has_spool_physics or first.get("loaded_pose_probes"))),
     )
 
 
@@ -585,7 +585,7 @@ def estimate_rope_and_structural_compliance(
     iterate = (
         str(estimator or "").strip().lower() == "transient"
         and flex_model is not None
-        and flex_model.has_spool_physics
+        and (flex_model.has_spool_physics or bool(first and first.get("loaded_pose_probes")))
         and not fixed_rope_ea
     )
     return _iterate_material_ea(

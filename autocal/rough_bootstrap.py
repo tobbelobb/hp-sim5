@@ -187,9 +187,9 @@ def bootstrap_state_error(dataset_path, *, research_replay=False, migrate_legacy
 def assess_rough_geometry(dataset, *, use_noise_mean=True, joint=False):
     machine = dataset["machine_type"]
     n, d = int(dataset["num_anchors"]), int(dataset["dimensions"])
-    seed = build_anchor_initial_guess(dataset, machine_type=machine, base_radii_mm=None)
+    seed = build_anchor_initial_guess(dataset, machine_type=machine)
     if seed is None:
-        raise ValueError("Rough bootstrap needs raw encoder travel to construct independent geometry seeds")
+        raise ValueError("Rough bootstrap needs raw encoder travel and a valid mm_per_degree scale to construct independent geometry seeds")
     options = dict(fit_home_offsets=False, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, use_noise_mean=use_noise_mean)
     if joint:
         from autocal.closure_fit import fit_seed
@@ -253,7 +253,7 @@ def next_rough_sweep(dataset, fit, *, joint=False):
         candidates=list(placed),
         points_per_sweep=20, sigma_mm=ROUGH_LINE_SIGMA_MM, regularization=1e-6, top_k=1,
         measure_extra_ranges=has_extra_sensor_data(dataset),
-        observed_stretch=model.stretch_inputs(dataset),
+        observed_stretch=model.stretch_inputs(dataset, require_pose_evidence=not joint),
     )
     if not ranked:
         raise ValueError("No informative reachable rough-bootstrap sweep remains")

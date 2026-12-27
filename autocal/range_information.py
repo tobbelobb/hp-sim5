@@ -6,7 +6,7 @@ from typing import Optional
 import numpy as np
 
 from autocal.range_model import consistency_residuals, with_sheave_friction
-from autocal.swivel_pulley import home_line_lengths, line_geometry
+from autocal.swivel_pulley import line_geometry
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
 
 # Wide enough for the stretch of any realistic line, narrow enough to keep the offsets
@@ -54,29 +54,8 @@ def geometric_jacobian(
     swivel: Optional[dict] = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Analytic pose-eliminated Jacobian of range residuals w.r.t. reduced anchors and home offsets."""
-    n, d = anchors.shape
-    if swivel is None:
-        columns, direction = range_columns(anchors, positions, measured, machine_type, num_offsets)
-        return project_pose_orthogonal(direction, measured, columns), direction
-
-    anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-    _, dir_to_anchor = line_geometry(anchors, positions, swivel=swivel)
-    direction = -dir_to_anchor * measured[:, :, None]
-    j_anchor = np.empty((len(positions), n, anchor_vec.size))
-    for k in range(anchor_vec.size):
-        step = np.zeros(anchor_vec.size)
-        step[k] = _FD_STEP_MM
-        ap = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, n, d)
-        am = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, n, d)
-        dp = line_geometry(ap, positions, swivel=swivel)[0] - home_line_lengths(ap, swivel=swivel)[None, :]
-        dm = line_geometry(am, positions, swivel=swivel)[0] - home_line_lengths(am, swivel=swivel)[None, :]
-        j_anchor[:, :, k] = (dp - dm) * measured / (2 * _FD_STEP_MM)
-    if num_offsets:
-        j_off = np.broadcast_to(-np.eye(n)[:, -num_offsets:], (len(positions), n, num_offsets)) * measured[:, :, None]
-        j_geom = np.concatenate([j_anchor, j_off], axis=2)
-    else:
-        j_geom = j_anchor
-    return project_pose_orthogonal(direction, measured, j_geom), direction
+    columns, direction = range_columns(anchors, positions, measured, machine_type, num_offsets, swivel=swivel)
+    return project_pose_orthogonal(direction, measured, columns), direction
 
 
 def point_informations(
@@ -98,9 +77,8 @@ def point_informations(
     anchors = np.asarray(anchors, dtype=float)
     n, d = anchors.shape
     measured = np.isfinite(lengths_mm)
-    columns, direction = range_columns(anchors, positions, measured, machine_type,
-                                       n - d if include_home_offsets else 0, swivel=swivel)
-    jacobian = project_pose_orthogonal(direction, measured, columns)
+    jacobian, _ = geometric_jacobian(anchors, positions, measured, machine_type,
+                                     n - d if include_home_offsets else 0, swivel=swivel)
     return np.einsum('pnk,pnl->pkl', jacobian, jacobian) / sigma_mm**2
 
 
@@ -116,7 +94,10 @@ def pose_information(
 ) -> np.ndarray:
     """Information the given length changes carry about anchors and home offsets."""
     if positions is not None:
-        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
+        if swivel is None and stretch is not None:
+            swivel = stretch.get("swivel")
+        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm,
+                                         swivel=swivel), axis=0)
     jacobian = pose_jacobian(anchors, lengths_mm, machine_type=machine_type, stretch=stretch, swivel=swivel)
     return jacobian.T @ jacobian / sigma_mm ** 2
 

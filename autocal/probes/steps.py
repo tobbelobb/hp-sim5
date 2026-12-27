@@ -5,9 +5,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from autocal.flex import FlexModel
-from autocal.probes.material import ProbeCoordinates, ProbeMaterial, ProbeRow
-from autocal.probes.mechanics import _position_at_lengths, _step_terms
+from autocal.probes.material import ProbeRow
+from autocal.probes.mechanics import ProbeGeometry
 from autocal.probes.transients import fit_step_transient, is_antiphase_delta
 
 _MIN_FORCE_STEP_N = 0.05
@@ -51,16 +50,7 @@ def _resolved_shortening(levels, lengths, sensor, mm_per_degree):
 
 def _extract_adjacent_transients(
     row: ProbeRow,
-    anchors_arr: np.ndarray,
-    offsets: np.ndarray,
-    stiffness: float,
-    strands: np.ndarray,
-    advantage: np.ndarray,
-    extra: np.ndarray,
-    *,
-    coordinates: ProbeCoordinates,
-    swivel: Optional[dict] = None,
-    structural_compliance: Optional[np.ndarray] = None,
+    geometry: ProbeGeometry,
 ) -> Dict[int, Dict[str, object]]:
     """Run SLS transient identification on each adjacent level transition with a trace.
 
@@ -68,6 +58,7 @@ def _extract_adjacent_transients(
     transition's endpoints), so reversals and crossings into storage of another winding density
     during settling are replayed rather than scaled by one effective density.
     """
+    coordinates = geometry.coordinates
     levels, sensor = row.levels, row.sensor
     results: Dict[int, Dict[str, object]] = {}
     for m in range(1, len(levels)):
@@ -89,15 +80,10 @@ def _extract_adjacent_transients(
         if ang.ndim != 2 or ang.shape[1] != len(row.mm_per_deg):
             continue
         start, samples, end = coordinates.transients[m]
-        position = _position_at_lengths(anchors_arr, row.lengths_mm[m - 1], offsets, swivel=swivel)
-        terms = _step_terms(
-            anchors_arr, position, sensor, row.held, d_force, end - start,
-            stiffness, strands, advantage, extra,
-            swivel=swivel, structural_compliance=structural_compliance,
-        )
+        terms = geometry.step(row, m - 1, d_force, end - start)
         if terms is None:
             continue
-        a_m, b_m = terms
+        a_m, b_m, _ = terms
         dm_set_m = float(end[sensor] - start[sensor])
         k_set_m = float((dm_set_m - a_m) / b_m)
         deg_delta = ang[:, sensor] - float(ang[0, sensor])
@@ -158,17 +144,8 @@ def _parse_estimator(
 
 def _extract_row_transients(
     rows: Sequence[ProbeRow],
-    anchors_arr: np.ndarray,
-    offsets: np.ndarray,
-    stiffness: float,
-    strands: np.ndarray,
-    advantage: np.ndarray,
-    extra: np.ndarray,
-    probe_material: "ProbeMaterial",
-    material_model: FlexModel,
+    geometries: dict,
     *,
-    swivel: Optional[dict],
-    structural_compliance: np.ndarray,
     use_transient: bool,
     branch: Optional[str] = None,
 ) -> Tuple[List[Dict[int, Dict[str, object]]], bool]:
@@ -176,15 +153,7 @@ def _extract_row_transients(
     companion_rev_ratios: List[float] = []
     run_transient = bool(use_transient and branch != "unloading")
     for row in rows:
-        transients = (
-            _extract_adjacent_transients(
-                row, anchors_arr, offsets, stiffness, strands, advantage, extra,
-                coordinates=probe_material.coordinates(material_model, row),
-                swivel=swivel, structural_compliance=structural_compliance,
-            )
-            if run_transient
-            else {}
-        )
+        transients = _extract_adjacent_transients(row, geometries[row.key]) if run_transient else {}
         row_transients.append(transients)
         if row.phase_role == "antiphase" and 1 in transients and 2 in transients:
             tr1, tr2 = transients[1], transients[2]

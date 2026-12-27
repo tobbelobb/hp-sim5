@@ -8,12 +8,9 @@ import numpy as np
 from autocal.flex import FlexModel
 from autocal.probes.material import ProbeMaterial, _probe_rows
 from autocal.probes.mechanics import (
-    _MIN_STEP_SENSITIVITY_MM,
     _evaluate_step_compatibility,
     _line_description,
-    _position_at_lengths,
-    _step_model_inputs,
-    _structural_compliance_array,
+    probe_geometry,
 )
 from autocal.probes.steps import (
     _MIN_FORCE_STEP_N,
@@ -51,19 +48,17 @@ def _estimate_compliance_scale_at(
     desc = _line_description(dataset)
     if desc is None:
         return None
-    stiffness, strands, advantage, extra = desc
+    stiffness = desc[0]
     anchors_arr = np.asarray(anchors, dtype=float)
     num_anchors = anchors_arr.shape[0]
     offsets = np.zeros(num_anchors, dtype=float) if home_offsets_mm is None else np.asarray(home_offsets_mm, dtype=float)
     if swivel is None:
         swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
-    structural_compliance = _structural_compliance_array(dataset, num_anchors)
 
     rows = list(_probe_rows(dataset))
-    row_transients, rev_detected = _extract_row_transients(
-        rows, anchors_arr, offsets, stiffness, strands, advantage, extra, probe_material, material_model,
-        swivel=swivel, structural_compliance=structural_compliance, use_transient=use_transient, branch=branch,
-    )
+    geometries = {row.key: probe_geometry(dataset, anchors_arr, offsets, row, probe_material, material_model,
+                                          swivel=swivel, reference_ea_n=stiffness) for row in rows}
+    row_transients, rev_detected = _extract_row_transients(rows, geometries, use_transient=use_transient, branch=branch)
     friction_reversal_filtered = bool(pairs is None and rev_detected)
 
     # Verified antiphase pairs are combined into a single cogging-cancelled observation
@@ -74,17 +69,18 @@ def _estimate_compliance_scale_at(
     fallback_unknown_payout_mm = 0.0
     num_traced_probes = 0
     num_transient_steps = 0
-    has_struct_compliance = bool(np.any(structural_compliance > 0.0))
+    has_struct_compliance = material_model.has_structural_compliance
     for row, transients in zip(rows, row_transients):
         sensor, held = row.sensor, row.held
-        forces, lengths = row.forces_n, row.lengths_mm
+        forces = row.forces_n
         levels = row.levels
         level_pairs = _select_level_pairs(
             row, pairs=pairs, est_mode=est_mode, branch=branch,
             friction_reversal_filtered=friction_reversal_filtered,
         )
         probe_steps = []
-        coords = probe_material.coordinates(material_model, row)
+        geometry = geometries[row.key]
+        coords = geometry.coordinates
         material = coords.material_mm
         if coords.traced:
             num_traced_probes += 1
@@ -94,24 +90,10 @@ def _estimate_compliance_scale_at(
             d_force = float(forces[j] - forces[i])
             if abs(d_force) < _MIN_FORCE_STEP_N:
                 continue
-            position = _position_at_lengths(anchors_arr, lengths[i], offsets, swivel=swivel)
-            step_inputs = _step_model_inputs(
-                anchors_arr, position, sensor, held, material[j] - material[i],
-                stiffness, strands, advantage, extra,
-                swivel=swivel, structural_compliance=structural_compliance,
-            )
-            if step_inputs is None:
+            terms = geometry.step(row, i, d_force, material[j] - material[i])
+            if terms is None:
                 continue
-            unit_s, held_s, c_rope_s, c_struct_s, dm_held_s = step_inputs
-            evaluated = _evaluate_step_compatibility(
-                unit_s, sensor, held_s, d_force, dm_held_s, c_rope_s, c_struct_s, k_rope=1.0,
-            )
-            if evaluated is None:
-                continue
-            pred_1, b = evaluated
-            a = float(pred_1 - b)
-            if not (np.isfinite(a) and np.isfinite(b)) or abs(b) < _MIN_STEP_SENSITIVITY_MM:
-                continue
+            a, b, context = terms
             measured = float(material[j, sensor] - material[i, sensor])
             unknown_step = float(coords.unknown_payout_mm[j, sensor] - coords.unknown_payout_mm[i, sensor])
             fallback_unknown_payout_mm += unknown_step
@@ -128,10 +110,7 @@ def _estimate_compliance_scale_at(
                 "start_deg": float(levels[i]["mu_deg"][sensor]),
                 "el_end_deg": float(levels[j]["mu_deg"][sensor]) - creep_deg,
                 "used_transient": used_transient,
-                "ctx": {
-                    "unit": unit_s, "sensor": sensor, "held_idx": held_s, "d_force": d_force,
-                    "dm_held": dm_held_s, "c_rope": c_rope_s, "c_struct": c_struct_s,
-                },
+                "ctx": context,
             })
         _record_probe_steps(row, held, probe_steps, pair_buckets, ungrouped)
 
@@ -175,10 +154,7 @@ def _estimate_compliance_scale_at(
             p_sum = 0.0
             b_sum = 0.0
             for ctx in ctxs:
-                ev = _evaluate_step_compatibility(
-                    ctx["unit"], ctx["sensor"], ctx["held_idx"], ctx["d_force"],
-                    ctx["dm_held"], ctx["c_rope"], ctx["c_struct"], k_rope=k_val,
-                )
+                ev = _evaluate_step_compatibility(**ctx, k_rope=k_val)
                 if ev is None:
                     return None
                 p_sum += ev[0]
@@ -293,6 +269,7 @@ def _estimate_compliance_scale_at(
         else float("nan")
     )
     ea_measured = float(stiffness / k_hat)
+    loaded_count = sum(g.loaded for g in geometries.values())
     return {
         "source": "compliance_probe",
         "estimator": est_mode,
@@ -310,7 +287,8 @@ def _estimate_compliance_scale_at(
         "num_elastic_antiphase_pairs": int(num_elastic_antiphase_pairs),
         "num_transient_steps": int(num_transient_steps),
         "num_traced_probes": int(num_traced_probes),
-        "material_ea_n": float(material_model.rope_stiffness_n()) if material_model.has_spool_physics else None,
+        "loaded_pose_probes": loaded_count,
+        "material_ea_n": float(material_model.rope_stiffness_n()) if material_model.has_spool_physics or loaded_count else None,
         # Sensor payout of untraced probes into storage of unknown winding tension, paid out 1:1.
         "fallback_unknown_payout_mm": float(fallback_unknown_payout_mm),
         "friction_reversal_filtered": bool(friction_reversal_filtered),

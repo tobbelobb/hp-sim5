@@ -11,8 +11,9 @@ from autocal.probes.mechanics import (
     _MAX_STIFFNESS_COND,
     _MIN_STEP_SENSITIVITY_MM,
     _line_description,
-    _position_at_lengths,
-    _structural_compliance_array,
+    _step_response,
+    _step_system,
+    probe_geometry,
 )
 from autocal.probes.scale import _MAX_RELATIVE_K_STD
 from autocal.probes.steps import (
@@ -24,7 +25,7 @@ from autocal.probes.steps import (
     _select_level_pairs,
     _transient_creep_for_step,
 )
-from autocal.swivel_pulley import line_geometry, swivel_geometry_from_m669
+from autocal.swivel_pulley import swivel_geometry_from_m669
 
 _MAX_STRUCTURAL_COMPLIANCE_MM_PER_N = 50.0
 _MAX_JOINT_K_ROPE = 100.0
@@ -51,7 +52,7 @@ def _rope_and_structural_compliance_at(
     desc = _line_description(dataset)
     if desc is None:
         return None
-    stiffness, strands, advantage, extra = desc
+    stiffness = desc[0]
     anchors_arr = np.asarray(anchors, dtype=float)
     num_anchors = anchors_arr.shape[0]
     offsets = np.zeros(num_anchors, dtype=float) if home_offsets_mm is None else np.asarray(home_offsets_mm, dtype=float)
@@ -62,21 +63,24 @@ def _rope_and_structural_compliance_at(
                                     use_intrinsic_storage=bool(dataset.get("spool_trace")))
     if transient_model is None:
         transient_model = flex_model
-    structural_compliance_cfg = _structural_compliance_array(dataset, num_anchors)
     if probe_material is None:
         probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
 
     rows = list(_probe_rows(dataset))
-    row_transients, friction_reversal_filtered = _extract_row_transients(
-        rows, anchors_arr, offsets, stiffness, strands, advantage, extra, probe_material, transient_model,
-        swivel=swivel, structural_compliance=structural_compliance_cfg, use_transient=use_transient,
-    )
+
+    def geometries_at(model):
+        return {row.key: probe_geometry(dataset, anchors_arr, offsets, row, probe_material, model,
+                                        swivel=swivel, reference_ea_n=stiffness) for row in rows}
+
+    geometries = geometries_at(transient_model)
+    row_transients, friction_reversal_filtered = _extract_row_transients(rows, geometries, use_transient=use_transient)
 
     ungrouped: List[Tuple[int, int, Tuple[dict, ...]]] = []
     pair_buckets: Dict[tuple, dict] = {}
     for row, transients in zip(rows, row_transients):
         sensor, held = row.sensor, row.held
-        forces, lengths = row.forces_n, row.lengths_mm
+        forces = row.forces_n
+        geometry = geometries[row.key]
         levels = row.levels
         held_idx = list(held)
         if len(held_idx) < anchors_arr.shape[1] or sensor in held_idx:
@@ -92,27 +96,19 @@ def _rope_and_structural_compliance_at(
             d_force = float(forces[j] - forces[i])
             if abs(d_force) < _MIN_FORCE_STEP_N:
                 continue
-            position = _position_at_lengths(anchors_arr, lengths[i], offsets, swivel=swivel)
-            dist, dir_to_anchor = line_geometry(anchors_arr, position[None, :], swivel=swivel)
-            distance, unit = dist[0], dir_to_anchor[0]
-            c_rope_unit = (advantage * distance + extra) / (stiffness * (advantage ** 2) * strands)
+            unit = geometry.directions[i]
+            c_rope_unit = geometry.rope_mm_per_n[i]
             if not np.all(np.isfinite(c_rope_unit) & (c_rope_unit > 0.0)):
                 continue
-            u_h = unit[held_idx]
-            eigs = np.linalg.eigvalsh((u_h.T * (1.0 / c_rope_unit[held_idx])[None, :]) @ u_h)
+            eigs = np.linalg.eigvalsh(_step_system(unit, held_idx, c_rope_unit)[2])
             if not np.all(np.isfinite(eigs)) or eigs[0] <= 0.0 or (eigs[-1] / eigs[0]) > _MAX_STIFFNESS_COND:
-                continue
-            d_len = lengths[j] - lengths[i]
-            raw_dm_held, raw_dm_s = np.asarray(d_len[held_idx], dtype=float), float(d_len[sensor])
-            if not (np.all(np.isfinite(raw_dm_held)) and np.isfinite(raw_dm_s)):
                 continue
             creep_mm, creep_deg, used_transient = _transient_creep_for_step(
                 transients, i, j, d_force, use_transient=use_transient,
             )
             probe_steps.append({
                 "sensor": sensor, "held_idx": held_idx, "d_force": d_force,
-                "unit": unit, "c_rope_unit": c_rope_unit,
-                "raw_dm_held": raw_dm_held, "raw_dm_s": raw_dm_s, "creep_mm": creep_mm,
+                "c_rope_unit": c_rope_unit, "creep_mm": creep_mm,
                 "i": i, "j": j, "row": row,
                 "traced_probe": row.key if row.key in probe_material.traced.keys else None,
                 "start_deg": float(levels[i]["mu_deg"][sensor]),
@@ -126,34 +122,29 @@ def _rope_and_structural_compliance_at(
     if len(obs_groups) < (2 if fixed_rope_ea else 3):
         return None
 
-    has_spool = bool(flex_model is not None and flex_model.has_spool_physics)
+    loaded_count = sum(g.loaded for g in geometries.values())
     num_traced_steps = int(sum(all(s["traced_probe"] is not None for s in grp) for grp in obs_groups))
 
     def _eval_groups(k_rope: float, c_struct: float) -> Tuple[np.ndarray, np.ndarray]:
-        cand_model = None
-        if has_spool:
-            ea_cand = (float(stiffness) / float(k_rope)) if float(k_rope) > 1e-12 else float("inf")
-            cand_model = flex_model.with_rope_stiffness(ea_cand)
+        trial = geometries
+        if flex_model.has_spool_physics or loaded_count:
+            ea = stiffness / k_rope if k_rope > 1e-12 else float("inf")
+            candidate = flex_model.with_rope_stiffness(ea).with_structural_compliance([c_struct] * num_anchors)
+            trial = geometries_at(candidate)
         res_out = np.empty(len(obs_groups), dtype=float)
         meas_out = np.empty(len(obs_groups), dtype=float)
         for idx, grp in enumerate(obs_groups):
             r_sum = m_sum = 0.0
             for s in grp:
-                sensor, held_idx, d_force, unit = s["sensor"], s["held_idx"], s["d_force"], s["unit"]
-                if cand_model is not None:
-                    mat = probe_material.coordinates(cand_model, s["row"]).material_mm
-                    dm = mat[s["j"]] - mat[s["i"]]
-                    dm_held, measured = np.asarray(dm[held_idx], dtype=float), float(dm[sensor])
-                else:
-                    dm_held, measured = s["raw_dm_held"], s["raw_dm_s"]
-                measured -= s["creep_mm"]
-                c_total = np.maximum(k_rope * s["c_rope_unit"] + c_struct, 1e-12)
-                inv_c = 1.0 / c_total[held_idx]
-                u_h = unit[held_idx]
-                k_sys = (u_h.T * inv_c[None, :]) @ u_h
-                rhs = d_force * unit[sensor] - (u_h.T @ (inv_c * dm_held))
-                dp = np.linalg.solve(k_sys + 1e-12 * np.eye(k_sys.shape[0]), rhs)
-                pred = float(-unit[sensor] @ dp - c_total[sensor] * d_force)
+                sensor, held_idx, d_force = s["sensor"], s["held_idx"], s["d_force"]
+                geometry = trial[s["row"].key]
+                unit = geometry.directions[s["i"]]
+                mat = geometry.coordinates.material_mm
+                dm = mat[s["j"]] - mat[s["i"]]
+                dm_held, measured = dm[held_idx], float(dm[sensor]) - s["creep_mm"]
+                c_total = np.maximum(k_rope * geometry.rope_mm_per_n[s["i"]] + c_struct, 1e-12)
+                system = _step_system(unit, held_idx, c_total, ridge=1e-12)
+                pred, _ = _step_response(unit, sensor, d_force, dm_held, c_total, system)
                 r_sum += measured - pred
                 m_sum += measured
             inv_n = 1.0 / len(grp)
@@ -257,6 +248,7 @@ def _rope_and_structural_compliance_at(
         "signal_rms_mm": signal_rms_mm,
         "num_steps": int(len(obs_groups)),
         "num_traced_steps": num_traced_steps,
+        "loaded_pose_probes": loaded_count,
         "opt_success": opt_ok,
         "at_upper_bound": at_upper_bound,
         "identifiable": export_acceptable,

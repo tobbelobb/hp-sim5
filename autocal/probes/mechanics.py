@@ -19,11 +19,14 @@ least-squares estimate of k and the measured axial stiffness EA_meas = EA_cfg / 
 """
 from __future__ import annotations
 
-from typing import List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
-from autocal.swivel_pulley import home_line_lengths, line_geometry
+from autocal.probes.material import ProbeCoordinates, ProbeRow
+from autocal.range_model import fit_point_positions
+from autocal.swivel_pulley import line_geometry
 
 _MAX_STIFFNESS_COND = 1e4
 _MIN_STEP_SENSITIVITY_MM = 1e-3
@@ -66,67 +69,78 @@ def _structural_compliance_array(dataset: dict, num_anchors: int) -> np.ndarray:
     return arr
 
 
-def _position_at_lengths(
-    anchors: np.ndarray,
-    length_delta_mm: np.ndarray,
-    home_offsets_mm: np.ndarray,
-    *,
-    swivel: Optional[dict] = None,
-) -> np.ndarray:
-    """Solve effector position from one point's length deltas."""
-    anchors = np.asarray(anchors, dtype=float)
-    dims = anchors.shape[1]
-    absolute = home_line_lengths(anchors, swivel=swivel) + np.asarray(home_offsets_mm, dtype=float) + length_delta_mm
-    pos = np.zeros((1, dims), dtype=float)
-    damping = 1e-9 * np.eye(dims)
-    for _ in range(25):
-        dist, dir_to_anchor = line_geometry(anchors, pos, swivel=swivel)
-        direction = -dir_to_anchor[0]
-        misfit = dist[0] - absolute
-        normal = direction.T @ direction + damping
-        grad = direction.T @ misfit
-        pos = pos - np.linalg.solve(normal, grad)[None, :]
-    return pos[0]
+@dataclass(frozen=True)
+class ProbeGeometry:
+    """One pose and linearization per level, shared by every step selection."""
+    coordinates: ProbeCoordinates
+    positions: np.ndarray
+    directions: np.ndarray
+    rope_mm_per_n: np.ndarray
+    support_mm_per_n: np.ndarray
+    loaded: bool
 
-
-def _step_model_inputs(
-    anchors: np.ndarray,
-    position: np.ndarray,
-    sensor: int,
-    held: Sequence[int],
-    d_lengths: np.ndarray,
-    stiffness: float,
-    strands: np.ndarray,
-    advantage: np.ndarray,
-    extra: np.ndarray,
-    *,
-    swivel: Optional[dict] = None,
-    structural_compliance: Optional[np.ndarray] = None,
-) -> Optional[Tuple[np.ndarray, List[int], np.ndarray, np.ndarray, np.ndarray]]:
-    """Build separate rope (`c_rope`) and structural (`c_struct`) compliance inputs for one probe step.
-
-    `d_lengths` is the step's rest-material increment on every axis (`ProbeMaterial`), not raw
-    encoder motion: this function converts nothing.
-    """
-    dims = anchors.shape[1]
-    held_idx = list(held)
-    if len(held_idx) < dims or sensor in held_idx:
-        return None
-    dist, dir_to_anchor = line_geometry(anchors, position[None, :], swivel=swivel)
-    distance = dist[0]
-    unit = dir_to_anchor[0]  # (N, D) unit vectors from effector toward anchor/exit
-    c_rope = (advantage * distance + extra) / (stiffness * (advantage ** 2) * strands)
-    if structural_compliance is None:
-        c_struct = np.zeros_like(c_rope, dtype=float)
-    else:
-        c_struct = np.asarray(structural_compliance, dtype=float)
-        if c_struct.shape != c_rope.shape:
+    def step(self, row, i, d_force, dm):
+        """Linearize the sensor response around the configured rope compliance."""
+        held = row.held
+        if len(held) < self.positions.shape[1] or row.sensor in held:
             return None
-    if not (np.all(np.isfinite(c_rope) & (c_rope > 0.0)) and np.all(np.isfinite(c_struct) & (c_struct >= 0.0))):
-        return None
+        context = dict(unit=self.directions[i], sensor=row.sensor, held_idx=held, d_force=d_force,
+                       dm_held=dm[held], c_rope=self.rope_mm_per_n[i], c_struct=self.support_mm_per_n)
+        result = _evaluate_step_compatibility(**context)
+        if result is None:
+            return None
+        prediction, slope = result
+        if abs(slope) < _MIN_STEP_SENSITIVITY_MM:
+            return None
+        return prediction - slope, slope, context
 
-    dm_held = np.asarray(d_lengths[held_idx], dtype=float)
-    return unit, held_idx, c_rope, c_struct, dm_held
+
+def probe_geometry(dataset, anchors, offsets, row: ProbeRow, material, model, *, swivel, reference_ea_n):
+    """Fit the replayed material directly. Never apply the trace correction twice.
+
+    Older probes can lack the weight or a constant-force command needed to
+    solve equilibrium. Keep their geometric approximation explicit. A loaded
+    home cannot be reconstructed from such incomplete command records.
+    """
+    coordinates = material.coordinates(model, row)
+    n, dims = anchors.shape
+    config = dataset["config"]["m666_before_data_collection"]
+    probe = dataset["sweeps"][row.sweep_idx]["metadata"]["compliance_probes"][row.probe_idx]
+    constants = probe.get("constant_forces_n") or {}
+    known = np.full_like(row.lengths_mm, np.nan)
+    for axis in set(range(n)) - {*row.held, row.sensor}:
+        value = constants.get(str(axis), constants.get(axis))
+        if value is not None:
+            known[:, axis] = float(value)
+    stretch = None
+    weight = 0. if dims == 2 else float(config.get("W", np.nan)) * 9.81
+    if np.isfinite(weight) and len(row.held) == dims and np.isfinite(known[0]).sum() + 1 == n - dims:
+        stretch = dict(model=model, swivel=swivel, sensors=np.full(len(known), row.sensor),
+                       forces=row.forces_n, known=known, passive=0., weight=weight)
+    elif model.has_home_tension:
+        raise ValueError("Loaded home requires probe weight and constant-force commands")
+    positions, _ = fit_point_positions(anchors, coordinates.material_mm, offsets, stretch=stretch, swivel=swivel)
+    distances, directions = line_geometry(anchors, positions, swivel=swivel)
+    rope, _ = model.span_compliance_components(distances, reference_ea_n=reference_ea_n)
+    support = np.array([model.structural_compliance(i) for i in range(n)])
+    return ProbeGeometry(coordinates, positions, directions, rope, support, stretch is not None)
+
+
+def _step_system(unit, held_idx, compliance, *, ridge=0.):
+    held = unit[list(held_idx)]
+    inverse = 1. / compliance[list(held_idx)]
+    stiffness = (held.T * inverse) @ held
+    if ridge:
+        stiffness += ridge * np.eye(stiffness.shape[0])
+    return held, inverse, stiffness
+
+
+def _step_response(unit, sensor, d_force, dm_held, compliance, system):
+    """Solve held-line equilibrium and predict the change in sensor material."""
+    held, inverse, stiffness = system
+    rhs = d_force * unit[sensor] - held.T @ (inverse * dm_held)
+    dp = np.linalg.solve(stiffness, rhs)
+    return float(-unit[sensor] @ dp - compliance[sensor] * d_force), dp
 
 
 def _evaluate_step_compatibility(
@@ -147,15 +161,13 @@ def _evaluate_step_compatibility(
     c_total = float(k_rope) * c_rope + c_struct
     if not np.all(np.isfinite(c_total) & (c_total > 0.0)):
         return None
-    inv_c_held = 1.0 / c_total[list(held_idx)]
-    u_held = unit[list(held_idx)]  # (H, D)
-    k_sys = (u_held.T * inv_c_held[None, :]) @ u_held
+    system = _step_system(unit, held_idx, c_total)
+    u_held, inv_c_held, k_sys = system
     eigs = np.linalg.eigvalsh(k_sys)
     if not np.all(np.isfinite(eigs)) or eigs[0] <= 0.0 or (eigs[-1] / eigs[0]) > _MAX_STIFFNESS_COND:
         return None
-    rhs = d_force * unit[sensor] - (u_held.T @ (inv_c_held * dm_held))
     try:
-        dp = np.linalg.solve(k_sys, rhs)
+        pred, dp = _step_response(unit, sensor, d_force, dm_held, c_total, system)
         # Exact derivative w.r.t. k_rope holding c_struct fixed:
         #   d(K_sys)/dk * dp + K_sys * d(dp)/dk + d/dk(sum_h dm_h/c_h u_h) = 0
         #   => K_sys * d(dp)/dk = sum_h (c_rope_h / c_h) * dT_h * u_h, where dT_h = (u_h.dp + dm_h) / c_h.
@@ -164,46 +176,7 @@ def _evaluate_step_compatibility(
         d_dp_dk = np.linalg.solve(k_sys, rhs_dk)
     except np.linalg.LinAlgError:
         return None
-    pred = float(-unit[sensor] @ dp - c_total[sensor] * d_force)
     b_rope = float(-unit[sensor] @ d_dp_dk - c_rope[sensor] * d_force)
     if not (np.isfinite(pred) and np.isfinite(b_rope)):
         return None
     return pred, b_rope
-
-
-def _step_terms(
-    anchors: np.ndarray,
-    position: np.ndarray,
-    sensor: int,
-    held: Sequence[int],
-    d_force: float,
-    d_lengths: np.ndarray,
-    stiffness: float,
-    strands: np.ndarray,
-    advantage: np.ndarray,
-    extra: np.ndarray,
-    *,
-    swivel: Optional[dict] = None,
-    structural_compliance: Optional[np.ndarray] = None,
-) -> Optional[Tuple[float, float]]:
-    """Compute linearized `(a, b_rope)` at `k_rope = 1` in `dm_s_rest ~= a + k_rope * b_rope`.
-
-    Uses exact elastic compatibility across all held lines (`c_h = k_rope * c_rope_h + c_struct_h`),
-    keeping configured L3 series structural compliance `c_struct` fixed in `a` while `b_rope`
-    is strictly the sensitivity to rope compliance `c_rope` (never scaling `c_struct`).
-    """
-    inputs = _step_model_inputs(
-        anchors, position, sensor, held, d_lengths, stiffness, strands, advantage, extra,
-        swivel=swivel, structural_compliance=structural_compliance,
-    )
-    if inputs is None:
-        return None
-    unit, held_idx, c_rope, c_struct, dm_held = inputs
-    evaluated = _evaluate_step_compatibility(unit, sensor, held_idx, d_force, dm_held, c_rope, c_struct, k_rope=1.0)
-    if evaluated is None:
-        return None
-    pred_1, b_rope = evaluated
-    a = float(pred_1 - b_rope)
-    if not (np.isfinite(a) and np.isfinite(b_rope)) or abs(b_rope) < _MIN_STEP_SENSITIVITY_MM:
-        return None
-    return a, b_rope

@@ -26,7 +26,7 @@ import numpy as np
 from autocal.compliance import estimate_compliance_scale
 from autocal.flex import FlexModel
 from autocal.probes.material import ProbeMaterial, _probe_rows
-from autocal.probes.mechanics import _line_description
+from autocal.probes.mechanics import _line_description, probe_geometry
 from autocal.probes.steps import _extract_adjacent_transients
 from autocal.probes.transients import electrical_phase_shift as electrical_phase_shift
 from autocal.probes.transients import fit_step_transient as fit_step_transient
@@ -73,7 +73,7 @@ def identify_compliance_system(
     desc = _line_description(dataset)
     if desc is None:
         return None
-    stiffness, strands, advantage, extra = desc
+    stiffness = desc[0]
     anchors_arr = np.asarray(anchors, dtype=float)
     num_anchors = anchors_arr.shape[0]
     offsets = np.zeros(num_anchors, dtype=float) if home_offsets_mm is None else np.asarray(home_offsets_mm, dtype=float)
@@ -118,17 +118,9 @@ def identify_compliance_system(
     for row in _probe_rows(dataset):
         sweep_idx, direction, pair_id = row.sweep_idx, row.direction, row.pair_id
         sensor, forces, levels = row.sensor, row.forces_n, row.levels
-        transients = _extract_adjacent_transients(
-            row,
-            anchors_arr,
-            offsets,
-            stiffness,
-            strands,
-            advantage,
-            extra,
-            coordinates=probe_material.coordinates(material_model, row),
-            swivel=swivel,
-        )
+        geometry = probe_geometry(dataset, anchors_arr, offsets, row, probe_material, material_model,
+                                  swivel=swivel, reference_ea_n=stiffness)
+        transients = _extract_adjacent_transients(row, geometry)
         if not transients:
             continue
 

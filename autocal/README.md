@@ -97,6 +97,30 @@ for the allowed G-code observations. Instrumented measurements are available
 for separate research and verification. They cannot enter ordinary fitting,
 planning, stopping or firmware application.
 
+## Where to change the observation model
+
+[JointTravel](joint_travel.py) converts recorded encoder travel to cable mm,
+including configured buildup. The geometry seed uses the same conversion and
+the saved `mm_per_degree`. It cannot infer scale from historical radius fields.
+[Winding replay](spool_replay.py) resolves the command history at a fixed
+winding geometry. Replay it again when the candidate material changes.
+
+[SpanLaw](flex.py) relates material and geometric range at fixed load. It
+subtracts the extension already present at home, including support flex.
+[load_response](range_model.py) evaluates the law at trial poses. Its
+`predict_encoder(offsets_mm)` returns cable travel conditional on the replay.
+The fitted range intercept appears once. The joint fit, force uncertainty
+and rough planner use the same local load response. The point solver uses
+the algebraic inverse. Geometry derivatives hold the loads fixed.
+
+[Probe geometry](probes/mechanics.py) sends replayed material directly to
+that point solver. Each level uses its sensor command and any constant
+force commands. Older probes without sufficient load information retain
+a geometric approximation only for unloaded home. The diagnostic
+`loaded_pose_probes` counts probes with a load solution. The separate
+legacy measurement-strain approximation is limited to eligible HP3 and
+HP4 equal-strain point fits.
+
 ## Replay and diagnostics
 
 Keep `sweeps.json`, `sweeps.rough_bootstrap.json` and

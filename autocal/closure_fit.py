@@ -15,7 +15,7 @@ from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, REJ
 from autocal.joint_travel import joint_ranges
 from autocal.range_information import geometric_jacobian, project_pose_orthogonal
 from autocal.range_model import fit_point_positions, load_response
-from autocal.swivel_pulley import home_line_lengths, line_geometry
+from autocal.swivel_pulley import line_geometry
 from autocal.theoretical_ellipse import (
     anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds,
 )
@@ -83,28 +83,14 @@ def fit_seed(dataset, seed, *, use_noise_mean):
 def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, history):
     """Residual, local derivatives and covariance for each range vector."""
     measured = np.isfinite(lengths)
-    positions, absolute = fit_point_positions(anchors, lengths, offsets, stretch=stretch)
+    positions, _ = fit_point_positions(anchors, lengths, offsets, stretch=stretch)
     loads = load_response(anchors, positions, measured, stretch)
-    residual = np.where(measured, loads.distances_mm - absolute, 0.)
+    residual = loads.residuals(lengths, offsets)
     geometry, direction = geometric_jacobian(
         anchors, positions, measured, machine, len(anchors) - anchors.shape[1], swivel=stretch["swivel"],
     )
-    # Match the unilateral tension law used by the loaded range inversion.
-    tension = np.maximum(0., loads.nominal_n)
-    compliance = np.where(tension > 0., loads.total_mm_per_n, 0.)
-    response = project_pose_orthogonal(direction, measured, loads.per_command * compliance[:, :, None])
-    # A shared relative extension error can be caused by either stiffness
-    # or force realization. It changes no material coordinates or firmware EA.
-    rope_extension = loads.rope_mm_per_n * tension
-    model = stretch["model"]
-    if model.has_home_tension:
-        # The encoder counts from a loaded span. Varying the shared rope
-        # stiffness also varies that reference, independent of support flex
-        # and of the tension used to wind the initial drum material.
-        home = home_line_lengths(anchors, swivel=stretch["swivel"])
-        home_rope, _ = model.span_compliance_components(home[None, :], reference_ea_n=model.effective_stiffness_n(0))
-        rope_extension -= home_rope * model._arrays_for(len(home))["t_home"]
-    span = [rope_extension[:, :, None]]
+    response = project_pose_orthogonal(direction, measured, loads.extension_per_command)
+    span = [loads.rope_extension_mm[:, :, None]]
     if history.retained_mm is not None:
         span.append(history.retained_mm[:, :, None])
     extension = project_pose_orthogonal(direction, measured, np.concatenate(span, axis=2))

@@ -1815,3 +1815,41 @@ def test_remaining3_l3_automatic_export_guards_residuals_bounds_and_antiphase_pa
     assert l3_paired["export_acceptable"] is True
     assert l3_paired["structural_compliance_mm_per_n"] == pytest.approx(0.08, abs=1e-4)
     assert l3_paired["rms_mm"] < 1e-4
+
+
+def test_loaded_probe_estimates_ea_at_the_reconstructed_pose():
+    """Generate the absolute loaded ranges independently of the probe step calculation."""
+    from autocal.compliance import estimate_rope_and_structural_compliance
+
+    anchors = HP3_ANCHORS
+    home = np.linalg.norm(anchors, axis=1)
+    target = 2000.
+    offsets = np.array([-.7, .8, -.1, .2])
+    home_load = np.array([18., 21., 16., 35.])
+    guy = np.array([3500., 200., 300., 400.])
+    support = .03
+    # In the independent step generator a fixed extra length EA*C adds C
+    # mm/N on each direct line. Give the fit the physical guy and support.
+    effective_guy = guy + target * support
+    dataset = _synthetic_probe_dataset(anchors, ea_cfg=3500., ea_true=target, guy=effective_guy)
+    line = dataset["config"]["m666_before_data_collection"]
+    line.update(W=1., T=home_load.tolist(), Y=guy.tolist(), structural_compliance=support)
+    poses = [[150., -120., 200.], [-180., 140., 350.], [90., 210., 100.]]
+    for sweep, pose in zip(dataset["sweeps"], poses):
+        probe, = sweep["metadata"]["compliance_probes"]
+        sensor = probe["sensor_anchor"]
+        distance = np.linalg.norm(anchors - pose, axis=1)
+        directions = (anchors - pose) / distance[:, None]
+        forces = np.linalg.solve(np.vstack([directions.T, np.eye(4)[sensor]]), [0., 0., 9.81, 2.])
+        relative = ((distance + effective_guy) * forces - (home + effective_guy) * home_load) / target
+        for level in probe["levels"]:
+            level["mu_deg"] = (np.array(level["mu_deg"]) - (offsets + relative) / .5).tolist()
+
+    result = estimate_compliance_scale(dataset, anchors, offsets)
+    assert result["loaded_pose_probes"] == 3
+    assert result["material_ea_converged"] and result["material_ea_iterations"] > 0
+    assert result["stiffness_n"] == pytest.approx(target, rel=1e-8)
+    joint = estimate_rope_and_structural_compliance(dataset, anchors, offsets)
+    assert joint["loaded_pose_probes"] == 3
+    assert joint["rope_stiffness_n"] == pytest.approx(target, rel=1e-4)
+    assert joint["structural_compliance_mm_per_n"] == pytest.approx(support, abs=1e-5)

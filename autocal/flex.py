@@ -48,14 +48,39 @@ def _rope_compliance(distance_mm, advantage, guy_mm, stiffness_times_advantage):
     return (distance_mm * advantage + guy_mm) / stiffness_times_advantage
 
 
-def _loaded_distance(material_mm, forces_n, home_flex_mm, guy_mm, span_stiffness,
-                     stiffness_times_advantage, structural_compliance, guy_excess_n=None):
-    """Invert the loaded length law. Only the guy carries the extra drive-side load."""
+@dataclass(frozen=True)
+class SpanLaw:
+    """At fixed load, material is affine in geometric range. Both use mm.
+
+    Only the free span varies with distance. The fixed rope term includes
+    the current guy extension and subtracts the entire loaded home rope.
+    """
+    strain: np.ndarray
+    fixed_rope_mm: np.ndarray
+    support_mm: np.ndarray
+
+    @property
+    def material_per_mm(self):
+        return np.maximum(1. - self.strain, 1e-9)
+
+    def rope_extension_mm(self, distance_mm):
+        return self.strain * distance_mm + self.fixed_rope_mm
+
+    def material_mm(self, distance_mm):
+        return distance_mm * self.material_per_mm - self.fixed_rope_mm - self.support_mm
+
+    def distance_mm(self, material_mm):
+        return (material_mm + self.fixed_rope_mm + self.support_mm) / self.material_per_mm
+
+
+def _span_law(forces_n, home_mm, home_n, guy_mm, span_stiffness, stiffness_times_advantage,
+              structural_compliance, guy_excess_n):
     tension = np.where(np.isfinite(forces_n) & (forces_n > 0.0), forces_n, 0.0)
     guy_tension = tension if guy_excess_n is None else np.maximum(tension + guy_excess_n, 0.0)
-    denom = np.maximum(1.0 - tension / span_stiffness, 1e-9)
-    return (material_mm - home_flex_mm + guy_tension * guy_mm / stiffness_times_advantage
-            + tension * structural_compliance) / denom
+    if home_mm is None:
+        home_n, home_mm = 0., 0.
+    fixed = (guy_tension - home_n) * guy_mm / stiffness_times_advantage - home_n * home_mm / span_stiffness
+    return SpanLaw(tension / span_stiffness, fixed, (tension - home_n) * structural_compliance)
 
 
 def _storage_ratio(strand_n, flattening_per_n, rope_ea_n, strained):
@@ -301,9 +326,9 @@ class FlexModel:
             raise ValueError("unstretched_length_mm and tension_n must have the same shape")
 
         vec = self._arrays_for(axis + 1)
-        home = self.home_flex_mm(home_distance_mm, axis=axis) if home_distance_mm is not None else 0.0
-        return _loaded_distance(unstretched_length_mm, tension_n, home, vec["guy"][axis], vec["s_eff"][axis],
-                                vec["s_eff_ma"][axis], vec["c_struct"][axis])
+        law = _span_law(tension_n, home_distance_mm, vec["t_home"][axis], vec["guy"][axis],
+                        vec["s_eff"][axis], vec["s_eff_ma"][axis], vec["c_struct"][axis], None)
+        return law.distance_mm(unstretched_length_mm)
 
     def _arrays_for(self, num_axes: int) -> Dict[str, np.ndarray]:
         cached = self._vec_cache.get(num_axes)
@@ -401,15 +426,16 @@ class FlexModel:
         `guy_excess_n` is the spool-side tension the guy wire carries beyond `tensions_n`
         (sheave friction), in axis-force units.
         """
-        mat = np.asarray(unstretched_length_mm, dtype=float)
-        t_arr = np.asarray(tensions_n, dtype=float)
-        vec = self._arrays_for(mat.shape[1])
-        home_flex = 0.0
-        if home_distance_mm is not None and self.has_home_tension:
-            hd = np.asarray(home_distance_mm, dtype=float)
-            home_flex = vec["t_home"] * (_rope_compliance(hd, vec["ma"], vec["guy"], vec["s_eff_ma"]) + vec["c_struct"])
-        return _loaded_distance(mat, t_arr, home_flex, vec["guy"], vec["s_eff"], vec["s_eff_ma"],
-                                vec["c_struct"], guy_excess_n)
+        law = self.span_law(tensions_n, home_distance_mm, guy_excess_n)
+        return law.distance_mm(np.asarray(unstretched_length_mm, dtype=float))
+
+    def span_law(self, tensions_n, home_mm, guy_excess_n=None, *, reference_ea_n=None) -> SpanLaw:
+        """Forward and inverse range transforms at one set of span and guy loads."""
+        tension = np.asarray(tensions_n, dtype=float)
+        vec = self._arrays_for(tension.shape[-1])
+        stiffness = vec["s_eff"] if reference_ea_n is None else reference_ea_n * vec["ma"] * vec["strands"]
+        return _span_law(tension, home_mm, vec["t_home"], vec["guy"], stiffness, stiffness * vec["ma"],
+                         vec["c_struct"], guy_excess_n)
 
 
 # Adjacent coils whose rho differs by at most this are merged, conserving material, as

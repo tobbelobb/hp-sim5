@@ -852,3 +852,19 @@ def test_point_friction_sensitivity():
     assert np.all(np.isfinite(sens["tension_amplification"]))
     assert np.all(sens["tension_amplification"] >= 1.0)
     assert np.all(sens["stretch_sensitivity_mm_per_n"] > 0.0)
+
+
+def test_missing_force_samples_cannot_enable_legacy_strain_on_a_loaded_machine():
+    from autocal.pose_observations import _home_strain, dataset_stretch
+
+    data = _dataset()
+    line = dict(S=20000., U=1., Y=200., T=5.)
+    data["config"]["m666_before_data_collection"] = line
+    for sweep in data["sweeps"]:
+        sweep["metadata"] = dict(sensor_force_profile=True, strand_tension_n=2.)
+    assert dataset_stretch(data) is None
+    assert _home_strain(data) is None
+    line["T"] = 0.
+    assert _home_strain(data) is not None
+    data["machine_type"] = "hangprinter_5_pulley_reduced"
+    assert _home_strain(data) is None

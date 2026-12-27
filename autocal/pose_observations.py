@@ -206,11 +206,15 @@ def _home_strain(dataset: dict, *, spring_k_multiplier: float = 1.0) -> Optional
     """Low lines hang slack at encoder zero. Approximate their measurement strain by T/EA.
 
     Applies only to equal-strain sweeps on HP3/HP4 that have no per-point stretch model.
-    Per-point flex models already treat encoder zero as unstretched.
+    Never infer a slack origin when a loaded reference or per-point physics is configured.
     """
-    if int(dataset["num_anchors"]) != int(dataset["dimensions"]) + 1 or not is_equal_strain(dataset):
+    if (dataset.get("machine_type") not in ("hangprinter_3", "hangprinter_4")
+            or int(dataset["num_anchors"]) != 4 or int(dataset["dimensions"]) != 3 or not is_equal_strain(dataset)):
         return None
     m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    model = FlexModel.from_m666(m666, num_axes=4)
+    if model is None or _uses_pose_stretch(dataset, model):
+        return None
     targets = [(s.get("metadata") or {}).get("strand_tension_n") for s in dataset["sweeps"]]
     try:
         targets = np.asarray(targets, dtype=float)
