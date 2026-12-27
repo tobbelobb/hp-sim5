@@ -99,6 +99,11 @@ try {
     }
     drives.advanceTo(Number(line.slice(2)));
     result.bed_alignment = surveyBed(samples, sim.dt, drives.lastEncoderStep, spec.probes);
+    if (spec.velocity_feedforward) {
+      drives.enableVelocityFeedforward();
+      result.velocity_feedforward = Object.fromEntries([...drives.drives.values()]
+        .filter(d => d.leadScale).map(d => [d.axis, d.motor.servoPosGain]));
+    }
     const map = heightMap(result.bed_alignment.plane);
     fs.writeFileSync(path.join(work, 'sys/sim-probe.csv'), map);
     fs.writeFileSync(path.join(out, 'sim-probe.csv'), map);

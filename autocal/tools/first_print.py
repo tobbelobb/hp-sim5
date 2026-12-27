@@ -99,7 +99,7 @@ def check_readback(output, manifest, arm, commands):
         raise ValueError('M666 readback after restart differs from requested configuration')
 
 
-def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, align_bed=True):
+def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, align_bed=True, velocity_feedforward=True):
     folder.mkdir(parents=True, exist_ok=True)
     planar = manifest['machine_type'] == 'slideprinter'
     probes = PROBE_MOVES if align_bed and not planar else []
@@ -107,7 +107,7 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
     scene = (source / 'scene.usda').read_text()
     commands = settings(arm, truth, scene_stiffness_n(scene), scene, manifest['firmware_final']['M666'])
     spec = dict(binary=manifest['rrf_binary'], reload=arm != 'initial', commands=commands, strokes=reference,
-                planar=planar, probes=probes)
+                planar=planar, probes=probes, velocity_feedforward=bool(probes) and velocity_feedforward)
     write(folder / 'job.json', spec)
     (folder / 'job.gcode').write_text(text)
     with (folder / 'simulation.log').open('w') as log:
@@ -132,6 +132,8 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
     if probes:
         if not trace.get('bed_alignment') or 'height map saved to file' not in output:
             raise RuntimeError('No confirmation of bed alignment')
+        if spec['velocity_feedforward'] and not trace.get('velocity_feedforward'):
+            raise RuntimeError('No winch servos enabled velocity feedforward')
         sent = np.loadtxt(folder / 'sim-probe.csv', delimiter=',', skiprows=3)
         applied = np.loadtxt(folder / 'applied.csv', delimiter=',', skiprows=3)
         if applied.shape != (2, 2) or not np.allclose(sent, applied, atol=.00051, rtol=0):
@@ -144,11 +146,11 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
     metrics['time_to_first_print_s'] = manifest['simulated_s'] + metrics['machine_s']
     return dict(status='out-of-tolerance' if failures else 'passed', failures=failures, metrics=metrics,
                 drives=trace['drives'], current_limit_steps=trace['currentLimitSteps'],
-                bed_alignment=trace.get('bed_alignment'),
+                bed_alignment=trace.get('bed_alignment'), velocity_gains=trace.get('velocity_feedforward'),
                 time_to_ready_s=manifest['simulated_s'] + metrics['homing_and_settle_s'] + metrics.get('bed_alignment_s', 0))
 
 
-def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_bed=True):
+def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_bed=True, velocity_feedforward=True):
     source = dataset.with_suffix('.headless')
     manifest = json.loads((source / 'manifest.json').read_text())
     if not (manifest.get('normal_completion') and manifest.get('stop_reason') == 'joint-validation'
@@ -171,7 +173,8 @@ def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_b
     metadata = dict(checkpoint=sha(source / 'print-start.json'), override=sha(source / 'vsd/sys/config-override.g'),
                   limits=limits, half_width_mm=width, machine=machine, revision=manifest['git_revision'],
                   homing='declared-planar-origin' if machine == 'slideprinter' else 'encoder-search',
-                  print_contact=machine != 'slideprinter', align_bed=align_bed and machine != 'slideprinter')
+                  print_contact=machine != 'slideprinter', align_bed=align_bed and machine != 'slideprinter',
+                  velocity_feedforward=velocity_feedforward and align_bed and machine != 'slideprinter')
     output.mkdir(exist_ok=True, parents=True)
     path = output / 'first-print.json'
     previous = json.loads(path.read_text()) if path.exists() else {}
@@ -185,7 +188,8 @@ def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_b
                 continue
             folder = output / mode / arm
             try:
-                trial = evaluate(source, folder, manifest, arm, truth, strokes, mode == 'dry', limits, align_bed=align_bed)
+                trial = evaluate(source, folder, manifest, arm, truth, strokes, mode == 'dry', limits,
+                                 align_bed=align_bed, velocity_feedforward=velocity_feedforward)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 trial = dict(status='infrastructure-error', reason=str(error))
             result['runs'][name] = trial
@@ -232,7 +236,7 @@ def case_inputs(folder, machine, seed, perturbation=None):
     return machine, path, truth
 
 
-def run_case(folder, case, modes, arms, limits, *, align_bed=True):
+def run_case(folder, case, modes, arms, limits, *, align_bed=True, velocity_feedforward=True):
     dataset = folder / 'sweeps.json'
     source = dataset.with_suffix('.headless')
     row = dict(**case, accepted=False)
@@ -262,7 +266,8 @@ def run_case(folder, case, modes, arms, limits, *, align_bed=True):
     try:
         truth = json.loads((folder / 'truth.json').read_text())
         row['calibration'] = benchmark_metrics(dataset, ROOT, truth_mm=truth, scene=source / 'scene.usda')
-        result = evaluate_case(dataset, folder, truth, case['half_width_mm'], modes, arms, limits, align_bed=align_bed)
+        result = evaluate_case(dataset, folder, truth, case['half_width_mm'], modes, arms, limits,
+                               align_bed=align_bed, velocity_feedforward=velocity_feedforward)
     except (OSError, ValueError, RuntimeError) as error:
         return dict(row, status='infrastructure-error', reason=str(error))
     row['runs'] = {name: trial['status'] for name, trial in result['runs'].items()}
@@ -282,7 +287,8 @@ def main():
     parser.add_argument('--seed', type=int, help='Reproduce a blind draw')
     parser.add_argument('--mode', choices=['dry', 'print', 'both'], default='print')
     parser.add_argument('--controls', action='store_true')
-    parser.add_argument('--no-bed-alignment', action='store_true', help='Omit the post-homing bed survey and height map')
+    parser.add_argument('--no-bed-alignment', action='store_true', help='Omit the bed survey, height map and print controller')
+    parser.add_argument('--no-velocity-feedforward', action='store_true', help='Use plain step targets after bed alignment')
     parser.add_argument('--resume', action='store_true', help='Use saved plan and completed calibrations')
     for key, default in DEFAULT_LIMITS.items():
         parser.add_argument('--' + key.replace('_', '-'), type=float, default=default)
@@ -317,6 +323,7 @@ def main():
         root.mkdir(parents=True)
         plan = dict(tier=args.tier, cases=cases, limits=limits, revision=provenance['git_revision'],
                     dirty=provenance['git_dirty'], sources=sources, align_bed=not args.no_bed_alignment,
+                    velocity_feedforward=not (args.no_velocity_feedforward or args.no_bed_alignment),
                     seed=seed if args.tier == 'blind' else None,
                     modes=['print', 'dry'] if args.mode == 'both' else [args.mode],
                     arms=ARMS if args.controls else ['calibrated'])
@@ -330,7 +337,8 @@ def main():
         if not row or row['status'] == 'infrastructure-error' or 'infrastructure-error' in row.get('runs', {}).values():
             start = time.monotonic()
             try:
-                row = run_case(folder, case, plan['modes'], plan['arms'], plan['limits'], align_bed=plan['align_bed'])
+                row = run_case(folder, case, plan['modes'], plan['arms'], plan['limits'],
+                               align_bed=plan['align_bed'], velocity_feedforward=plan['velocity_feedforward'])
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 row = dict(**case, status='infrastructure-error', reason=str(error))
             row['wall_s'] = time.monotonic() - start

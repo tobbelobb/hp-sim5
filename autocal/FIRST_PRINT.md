@@ -60,7 +60,8 @@ extrusion. `--mode both` measures both from the same checkpoint.
    when assessing homing or material performance.
 4. On Hangprinters, measure the bed after homing and load compensation
    before the first stroke. Use `--no-bed-alignment` in a fresh run to omit
-   the whole survey. The same choice applies to every arm and both modes.
+   the whole survey and the post-survey controller described below. The same
+   choice applies to every arm and both modes.
 5. Trace a square at two speeds, both diagonals, opposite-handed circles,
    repeated returns to center and a faster reversal at 25 mm height. A 300 ms
    dwell separates strokes. The scorer matches motion groups in order and
@@ -110,6 +111,36 @@ of absolute Z error over the 2 ms motion samples of intended deposition
 strokes, also in dry mode. It is independent of the deposited dimensions.
 Real hardware would need a calibrated probe and a validated probing procedure.
 Sensor offsets, drift, bed warp and probe repeatability are untested here.
+
+## Winch velocity feedforward
+
+The simulated winch drive normally follows a position target. Its position
+loop requests velocity proportional to the position error. With a gain of
+47 per second, steady travel at 80 mm/s needs about 1.7 mm of following
+error. During braking the extruder can finish while the nozzle is still
+approaching the end of the line.
+
+At the end of the bed survey, the benchmark enables velocity feedforward
+in the simulated drive receiver for the compensated return and the job.
+For each 2 ms interval, it divides the signed commanded spool angle change
+by the interval to get angular velocity. Adding that velocity divided by
+the position gain to the nominal target gives the servo the commanded
+velocity even at zero position error. The lead goes to zero on the first
+idle interval. The nominal step count, RRF commands, extrusion schedule,
+motor limits and scoring are unchanged. This controller uses no actual
+nozzle position or future trajectory samples.
+
+Use `--no-velocity-feedforward` to keep bed alignment and reproduce the
+position-only controller. The plan and per-case metadata record the choice.
+The trace records the participating axes and their position gains under
+`velocity_feedforward`. Slideprinter and unaligned runs retain plain step
+targets. Autocal, homing and the bed survey always use plain step targets.
+
+This is a simulated controller option. A hardware implementation would need
+a drive or step receiver capable of supplying velocity feedforward. The
+benchmark models immediate extrusion, including deposition at the nozzle
+position at the start of each interval. It does not model melt pressure,
+pressure advance or delayed flow through a real hot end.
 
 ## Reading the evidence
 

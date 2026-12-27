@@ -118,8 +118,8 @@ def test_blind_plan_persists_and_resume_only_retries_infrastructure_errors(tmp_p
 
     calls = []
 
-    def run(folder, case, modes, arms, limits, *, align_bed):
-        assert align_bed
+    def run(folder, case, modes, arms, limits, *, align_bed, velocity_feedforward):
+        assert align_bed and velocity_feedforward
         calls.append(case)
         assert modes == ['print', 'dry'] and tuple(arms) == fp.ARMS
         return dict(case, status='infrastructure-error' if len(calls) == 1 else 'rejected')
@@ -199,4 +199,40 @@ def test_drive_link_delivers_filament_in_the_same_bucket_as_winch_motion():
         assert.equal(commands.length, 1);
         assert.equal(commands[0].A, 2 * STEP_ANGLE_RAD);
         assert.ok(Math.abs(commands[0].E - 1) < 1e-8);
+    """], cwd=fp.ROOT, check=True)
+
+
+def test_velocity_feedforward_leads_only_the_servo_and_clears_on_idle():
+    subprocess.run(['node', '--input-type=module', '-e', """
+        import assert from 'node:assert/strict';
+        import { SimulatedDrives } from './integrations/shared/driveLink.mjs';
+        import { STEP_ANGLE_RAD as step } from './integrations/rrf/rrfFirmwareModel.js';
+        const commands = [], motion = [];
+        const remote = { axisToEntity: {}, addCommand: cmd => commands.push(cmd) };
+        const world = { update() {}, getResource: key => key === 'closedLoopMotorsEnabled' ? true : 1 };
+        const drives = new SimulatedDrives({ dt: .002, remote, world },
+            { onStep: (t, moves) => motion.push(!!moves) });
+        const motor = { closedLoop: false, servoPosGain: 50, servoTorqueConstant: .1 };
+        const a = { axis: 'A', angle: 0, mode: 3, motor };
+        drives.drives.set(40, a);
+        drives.drives.set(41, { axis: 'B', angle: 0, mode: 3, motor: { closedLoop: false } });
+        drives.enableVelocityFeedforward();
+        const near = (x,y) => assert.ok(Math.abs(x-y) < 1e-8);
+        drives.handle('C 0,40,0,0,1500,0,2,0,0');
+        drives.handle('C 1,41,0,0,1500,0,3,0,0');
+        drives.handle('C 2,44,0,0,1500,0,95.922,0,0');
+        drives.handle('C 3,44,1500,0,1500,0,47.961,0,0');
+        drives.handle('C 4,40,3000,0,1500,0,-1,0,0');
+        drives.settle();
+        assert.equal(commands.length, 4);
+        near(commands[0].A, (2 + 20) * step);
+        near(commands[0].B, 3 * step);
+        near(commands[0].E, 1);
+        near(commands[1].A, 2 * step);
+        near(commands[1].E, .5);
+        near(commands[2].A, (1 - 10) * step);
+        near(commands[3].A, step);
+        near(a.angle, step);
+        assert.equal(commands[3].E, undefined);
+        assert.deepEqual(motion, [true, true, true, false]);
     """], cwd=fp.ROOT, check=True)
