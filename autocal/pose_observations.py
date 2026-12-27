@@ -142,6 +142,12 @@ def has_extra_sensor_data(dataset: dict) -> bool:
                for point in sweep.get("data_points", []))
 
 
+def accepted_extra_ranges(point: dict) -> dict[int, dict]:
+    """Only resolved motion qualifies a force-controlled spare as a range."""
+    return {int(extra["anchor"]): extra for extra in point.get("extra_sensor_ranges", [])
+            if extra.get("accepted") is True}
+
+
 def dataset_line_lengths(dataset: dict, *, use_noise_mean: bool = True) -> Dict[str, np.ndarray]:
     """Return every point's length change on every line, in mm, with its sweep index."""
     num_anchors = int(dataset["num_anchors"])
@@ -164,9 +170,8 @@ def dataset_line_lengths(dataset: dict, *, use_noise_mean: bool = True) -> Dict[
                     row[anchor] += float(errors[anchor]) * float(mm_per_degree[anchor])
             row[drive] = _point_value(point, "l_drive_mu", "l_drive", use_noise_mean)
             row[sensor] = _point_value(point, "l_sensor_mu", "l_sensor", use_noise_mean)
-            for extra in point.get("extra_sensor_ranges", []):
-                if extra.get("accepted") is True:
-                    row[int(extra["anchor"])] = _point_value(extra, "length_mu_mm", "length_mm", use_noise_mean)
+            for axis, extra in accepted_extra_ranges(point).items():
+                row[axis] = _point_value(extra, "length_mu_mm", "length_mm", use_noise_mean)
             lengths.append(row)
             sweep_index.append(index)
     return {
@@ -206,11 +211,15 @@ def _home_strain(dataset: dict, *, spring_k_multiplier: float = 1.0) -> Optional
     """Low lines hang slack at encoder zero. Approximate their measurement strain by T/EA.
 
     Applies only to equal-strain sweeps on HP3/HP4 that have no per-point stretch model.
-    Per-point flex models already treat encoder zero as unstretched.
+    Never infer a slack origin when a loaded reference or per-point physics is configured.
     """
-    if int(dataset["num_anchors"]) != int(dataset["dimensions"]) + 1 or not is_equal_strain(dataset):
+    if (dataset.get("machine_type") not in ("hangprinter_3", "hangprinter_4")
+            or int(dataset["num_anchors"]) != 4 or int(dataset["dimensions"]) != 3 or not is_equal_strain(dataset)):
         return None
     m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    model = FlexModel.from_m666(m666, num_axes=4)
+    if model is None or _uses_pose_stretch(dataset, model):
+        return None
     targets = [(s.get("metadata") or {}).get("strand_tension_n") for s in dataset["sweeps"]]
     try:
         targets = np.asarray(targets, dtype=float)
@@ -268,13 +277,12 @@ def dataset_stretch(
     has_intrinsic_fit = (rope_stiffness_n is not None and np.isfinite(rope_stiffness_n)
                          and float(rope_stiffness_n) > 0.0)
     model = FlexModel.from_m666(m666, num_axes=num_anchors, spring_k_multiplier=spring_k_multiplier,
+                               structural_compliance_mm_per_n=structural_compliance_mm_per_n,
                                use_intrinsic_storage=has_intrinsic_fit and bool(dataset.get("spool_trace")))
     if model is None:
         return None
     if has_intrinsic_fit:
         model = model.with_rope_stiffness(float(rope_stiffness_n))
-    if structural_compliance_mm_per_n is not None:
-        model = model.with_structural_compliance(structural_compliance_mm_per_n)
     if require_pose_evidence and not _uses_pose_stretch(dataset, model):
         return None
     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]

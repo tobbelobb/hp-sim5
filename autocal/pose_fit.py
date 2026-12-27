@@ -31,7 +31,7 @@ from autocal.pose_observations import (
 )
 from autocal.range_information import HOME_OFFSET_PRIOR_SIGMA_MM, pose_information
 from autocal.range_model import (
-    StaticEquilibrium, consistency_residuals, fit_point_positions, span_forces, stretch_corrected_lengths, with_sheave_friction,
+    consistency_residuals, fit_point_positions, load_response, stretch_corrected_lengths, with_sheave_friction,
 )
 # Historical import paths used by replay tools and recorded research.
 from autocal.spool_replay import (
@@ -193,17 +193,11 @@ def point_friction_sensitivity(
     lengths_mm = np.asarray(lengths_mm, dtype=float)
     eff_swivel = swivel if swivel is not None else stretch.get("swivel")
     positions, _ = fit_point_positions(anchors, lengths_mm, home_offsets_mm, stretch=stretch, swivel=eff_swivel)
-    dist, dirs = line_geometry(anchors, positions, swivel=eff_swivel)
-    num_points = len(lengths_mm)
-    dims = anchors.shape[1]
-    measured = np.isfinite(lengths_mm)
-    known, _ = span_forces(stretch, measured)
-    balance = StaticEquilibrium.from_forces(known, stretch["weight"], dims)
-    response = balance.response(dirs)
+    loads = load_response(anchors, positions, np.isfinite(lengths_mm), {**stretch, "swivel": eff_swivel})
+    rows = np.arange(len(lengths_mm))
     sensors = np.asarray(stretch["sensors"], dtype=int)
-    dT_dF = response[np.arange(num_points), :, dims + sensors]
-    _, total = stretch["model"].span_compliance_components(dist)
-    dL_dF = dT_dF * total
+    dT_dF = loads.per_command[rows, :, sensors]
+    dL_dF = loads.extension_per_command[rows, :, sensors]
     return {
         "dT_dF_sensor": dT_dF,
         "dL_dF_sensor_mm_per_n": dL_dF,
@@ -346,7 +340,7 @@ def _fit_points(
         offsets = np.zeros(num_anchors)
         if home_strain is not None:
             strain, extra_length = home_strain
-            offsets[:3] = strain * (home_line_lengths(anchors[:3], swivel=None) + extra_length)
+            offsets[:3] = strain * (home_line_lengths(anchors, swivel=swivel)[:3] + extra_length)
         offsets[offset_lines] = x[num_anchor_params:]
         return anchors, offsets
 

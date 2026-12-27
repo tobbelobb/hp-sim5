@@ -87,7 +87,7 @@ class PhysicsRegistryTests(unittest.TestCase):
             row = next(line for line in snapshot.splitlines() if line.startswith(f"| {map_id} |"))
             self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
         winding = next(p for p in data["packages"] if p["id"] == "S5-S6")
-        self.assertIn("A13", winding["open_gaps"])
+        self.assertNotIn("A13", winding["open_gaps"])
         self.assertNotIn("A14", winding["open_gaps"])  # closed by the shared material replay
         self.assertEqual(winding["validation"]["cross_layer_parity"], "verified")
         limits = next(p for p in data["packages"] if p["id"] == "L1-L3-S3-S4")
@@ -243,7 +243,8 @@ class PhysicsRegistryTests(unittest.TestCase):
 
     @staticmethod
     def reopen_payout(milestones, packages):
-        """Restore the states before shared material replay and contact transfer were completed."""
+        """Restore the earlier dependency graph, including the deferred home reference."""
+        milestones["S5-S6"]["home-reference"]["state"] = "deferred"
         for package, milestone in (("S5-S6", "material-payout"), ("B1", "contact-transfer")):
             milestones[package][milestone].update(state="open", touches=[])
 
@@ -253,7 +254,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(nodes["S5-S6/material-payout"]["status"], "done")
         self.assertEqual(nodes["M8-X3/hardware-readback"]["status"], "deferred")
         self.assertEqual(nodes["B1/contact-transfer"]["status"], "done")
-        self.assertEqual(nodes["S5-S6/home-reference"]["status"], "deferred")  # A13 is 0 mm < 0.50 mm noise
+        self.assertEqual(nodes["S5-S6/home-reference"]["status"], "done")
         self.assertEqual(nodes["L1-L3-S3-S4/reeving-conversion"]["status"], "ready")
         self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
         self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force-station contract for the winding replay",

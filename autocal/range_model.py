@@ -1,4 +1,4 @@
-"""Static force balance and the point-wise inverse from material payout to pose.
+"""Forward range observations, static force balance and point-wise pose inversion.
 
 Forces here are axis-equivalent newtons. Winding at a proximal strand tension
 is resolved upstream. Geometry and equilibrium both depend on the trial pose.
@@ -10,7 +10,7 @@ from typing import TypedDict
 
 import numpy as np
 
-from autocal.flex import FlexModel
+from autocal.flex import FlexModel, SpanLaw
 from autocal.swivel_pulley import home_line_lengths, line_geometry
 
 
@@ -170,25 +170,13 @@ def fit_point_positions(
                 + np.where(measured, lengths_mm, 0.0))
     positions = np.zeros((lengths_mm.shape[0], dimensions))
     damping = 1e-9 * np.eye(dimensions)
-    loaded = None
-    load_swivel = None
-    if stretch is not None:
-        load_swivel = stretch.get("swivel")
-        # A caller may explicitly use a different geometry for the range residual.
-        load_home = home if load_swivel is eff_swivel else home_line_lengths(anchors, swivel=load_swivel)
-        loaded = LoadedRanges.prepare(absolute, measured, stretch, load_home, dimensions)
-
-    def corrected_ranges(at_positions, directions):
-        if loaded is None:
-            return absolute
-        if load_swivel is not eff_swivel:
-            directions = line_geometry(anchors, at_positions, swivel=load_swivel)[1]
-        return loaded.distances(directions)
+    loaded = (LoadedRanges.prepare(absolute, measured, stretch, home, dimensions)
+              if stretch is not None else None)
 
     for _ in range(25):
         distance, dir_to_anchor = line_geometry(anchors, positions, swivel=eff_swivel)
         direction = -dir_to_anchor * measured[:, :, None]
-        corrected = corrected_ranges(positions, dir_to_anchor)
+        corrected = absolute if loaded is None else loaded.distances(dir_to_anchor)
         misfit = np.where(measured, distance - corrected, 0.0)
         normal = np.einsum("pni,pnj->pij", direction, direction) + damping
         gradient = np.einsum("pni,pn->pi", direction, misfit)
@@ -197,7 +185,7 @@ def fit_point_positions(
         if step.size and float(np.max(np.abs(step))) < 1e-9:
             break
     if loaded is not None:
-        directions = line_geometry(anchors, positions, swivel=load_swivel)[1]
+        directions = line_geometry(anchors, positions, swivel=eff_swivel)[1]
         absolute = loaded.distances(directions)
     return positions, absolute
 
@@ -213,35 +201,83 @@ class LoadResponse:
     nominal_n: np.ndarray
     rope_mm_per_n: np.ndarray
     total_mm_per_n: np.ndarray
+    law: SpanLaw
+    home_mm: np.ndarray
+    spool_mm: np.ndarray | float
+    reference_law: SpanLaw
+    extension_per_command: np.ndarray
+    drive_n: np.ndarray
+
+    @property
+    def rope_extension_mm(self):
+        return self.reference_law.rope_extension_mm(self.distances_mm)
+
+    def predict_encoder(self, offsets_mm):
+        """Expected encoder travel in cable mm, conditional on the recorded winding history.
+
+        JointTravel handles angle scale and buildup outside this range model.
+        Intercepts shift the encoder datum, never the loaded home geometry.
+        """
+        return self.law.material_mm(self.distances_mm) - self.home_mm - offsets_mm - self.spool_mm
+
+    def residuals(self, lengths_mm, offsets_mm):
+        """Express the forward misfit in loaded mm, as in the point solver."""
+        error = self.predict_encoder(offsets_mm) - lengths_mm
+        return np.where(np.isfinite(lengths_mm), error / self.law.material_per_mm, 0.)
+
+    def loaded_sensitivities(self, residual=None):
+        """Negative derivatives of the loaded residual w.r.t. command and rope scale.
+
+        For residual r = error / (1 - strain), the quotient rule evaluates
+        free-span stretch at distance - r. Guy and support lengths stay fixed.
+        """
+        factor = self.law.material_per_mm
+        if residual is None:  # Planned observation at the predicted encoder value.
+            return self.extension_per_command / factor[:, :, None], self.rope_extension_mm / factor
+        strain_per_n = np.divide(self.law.strain, self.nominal_n, out=np.zeros_like(self.nominal_n),
+                                 where=self.nominal_n > 0.)
+        command = self.extension_per_command - (residual * strain_per_n)[:, :, None] * self.per_command
+        rope = self.reference_law.rope_extension_mm(self.distances_mm - residual)
+        return command / factor[:, :, None], rope / factor
 
 
-def force_superposition(directions, measured, basis: StretchInputs, *, force_scale=1.0):
-    """Gravity, unit-command response, known span forces and nominal total at each pose."""
+def load_response(anchors, positions, measured, basis: StretchInputs) -> LoadResponse:
+    """Evaluate the observation and its local load derivatives at fixed poses and replay."""
+    swivel = basis.get("swivel")
+    dist, directions = line_geometry(anchors, positions, swivel=swivel)
+    home = home_line_lengths(anchors, swivel=swivel)
     dimensions = directions.shape[2]
-    if force_scale != 1.0:
-        basis = {**basis, "known": basis["known"] * force_scale, "forces": basis["forces"] * force_scale}
-    known, _ = span_forces(basis, measured)
-    is_known = np.isfinite(known)
+    known, excess = span_forces(basis, measured)
     balance = StaticEquilibrium.from_forces(known, basis["weight"], dimensions)
-    pinv = balance.response(directions)
+    response = balance.response(directions)
+    gravity = response[:, :, dimensions - 1] * balance.weight_n[:, None]
+    unit = response[:, :, dimensions:]
+    nominal = gravity + np.einsum("pnm,pm->pn", unit, balance.commanded)
 
-    t_grav = pinv[:, :, dimensions - 1] * float(basis["weight"])
-    t_unit = pinv[:, :, dimensions:] * is_known[:, None, :]
-    t_cmd = np.einsum("pnm,pm->pn", t_unit, np.nan_to_num(known, nan=0.0))
-    t_nom = t_grav + t_cmd
-
-    return t_grav, t_unit, known, t_nom
-
-
-def load_response(anchors, positions, measured, basis: StretchInputs, *, force_scale=1.0) -> LoadResponse:
-    """Separate gravity from drive setpoints for stiffness and force-scale estimation."""
-    anchors = np.asarray(anchors, dtype=float)
-    positions = np.asarray(positions, dtype=float)
-    measured = np.asarray(measured, dtype=bool)
-    dist, dirs_to_anchor = line_geometry(anchors, positions, swivel=basis.get("swivel"))
-
-    t_grav, t_unit, known, t_nom = force_superposition(dirs_to_anchor, measured, basis, force_scale=force_scale)
     model = basis["model"]
-    # VarPro and its design criterion estimate one EA relative to the first axis.
-    rope, total = model.span_compliance_components(dist, reference_ea_n=model.effective_stiffness_n(0))
-    return LoadResponse(dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, rope, total)
+    law = model.span_law(nominal, home, excess)
+    # The joint fit and sweep design use one relative rope column referenced
+    # to axis zero. Actual command sensitivities use each span's own EA.
+    ea = model.effective_stiffness_n(0)
+    rope, total = model.span_compliance_components(dist, reference_ea_n=ea)
+    reference_law = model.span_law(nominal, home, excess, reference_ea_n=ea)
+    _, compliance = model.span_compliance_components(dist)
+    drive = balance.commanded
+    if excess is not None:
+        # A drive below the sheave loss still stretches the guy. A held
+        # line can have a taut span and a slack guy on the opposite branch.
+        clipped = balance.constrained & (known <= 0.)
+        unit = unit * ~clipped[:, None, :]
+        guy, _ = model.span_compliance_components(np.zeros_like(dist))
+        compliance = compliance - np.where(nominal + excess <= 0., guy, 0.)
+        drive = np.where(balance.constrained, known + excess, 0.)
+    per_command = unit * np.where(nominal > 0., compliance, 0.)[:, :, None]
+    if excess is not None:
+        per_command += np.eye(len(anchors)) * np.where(clipped & (drive > 0.), guy, 0.)[:, :, None]
+    spool = basis.get("spool_correction_mm")
+    return LoadResponse(
+        distances_mm=dist, directions=directions, gravity_n=gravity, per_command=unit, known_n=known,
+        nominal_n=nominal, rope_mm_per_n=rope, total_mm_per_n=total, law=law, home_mm=home,
+        spool_mm=0. if spool is None else spool, reference_law=reference_law,
+        extension_per_command=per_command, drive_n=drive,
+    )

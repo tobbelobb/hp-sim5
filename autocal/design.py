@@ -18,7 +18,7 @@ from autocal.range_model import fit_point_positions
 from autocal.rough_bootstrap import JOINT_PATH_PREFIX, JOINT_SWEEPS, write_bootstrap_state
 from autocal.stiffness_acceptance import StiffnessAcceptance
 from autocal.sweep_strategy import MIN_PROFILED_PATHS, JointBudgetExhausted
-from autocal.swivel_pulley import swivel_geometry_from_m669
+from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 from autocal.workspace import joint_grid as _joint_grid
 
 
@@ -34,10 +34,14 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
     travel = JointTravel.from_dataset(dataset)
     ranges = joint_ranges(dataset, use_noise_mean=use_noise_mean)
     lengths = ranges["lengths_mm"]
-    positions, _ = fit_point_positions(anchors, lengths, np.zeros(n))
+    model = PosePhysicalModel(use_noise_mean=use_noise_mean, winding_anchors=tuple(map(tuple, anchors)))
+    stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
+    swivel = stretch["swivel"] if stretch is not None else swivel_geometry_from_m669(dataset["config"].get("m669"), n)
+    home = home_line_lengths(anchors, swivel=swivel)
+    positions, _ = fit_point_positions(anchors, lengths, np.zeros(n), stretch=stretch, swivel=swivel)
 
     def information(lengths, positions):
-        return point_informations(anchors, lengths, positions, machine_type=machine, sigma_mm=1.)
+        return point_informations(anchors, lengths, positions, machine_type=machine, sigma_mm=1., swivel=swivel)
 
     observed = information(lengths, positions)
     groups = np.array([observed[ranges["sweep_index"] == i].sum(axis=0)
@@ -52,7 +56,7 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
         # four-line machines, or more if a rejection tightened the bracket.
         top = n - 1
         low, high = bounds[top]
-        limit = travel.collector(-.50 * np.linalg.norm(anchors[top]), top)
+        limit = travel.collector(-.50 * home[top], top)
         low = max(low, float(limit))
         bounds[top] = low, high
         deltas = sorted({*deltas, low})
@@ -81,7 +85,7 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
         curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
         if not len(curve):
             continue
-        predicted = np.linalg.norm(curve[:, None] - anchors, axis=2)
+        predicted, _ = line_geometry(anchors, curve, swivel=swivel)
         if n == 5:
             # The extra line can lose contact near either end of the arc.
             spare, = set(range(n)) - {*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor}
@@ -91,7 +95,7 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
         room = True
         if reserve is not None:
             for axis in (cfg.drive_anchor, cfg.sensor_anchor):
-                delta = predicted[:, axis] - np.linalg.norm(anchors[axis])
+                delta = predicted[:, axis] - home[axis]
                 if np.ptp(travel.collector(delta, axis)) < count * reserve[axis]:
                     room = False
         # Overall information can keep growing without resolving the least

@@ -137,7 +137,6 @@
       ],
       "open_gaps": [
         "A5",
-        "A13",
         "A15"
       ],
       "tests": [
@@ -152,6 +151,8 @@
         "tests/python/test_swivel_pulleys.py",
         "tests/python/test_rrf_spool_history.py",
         "autocal/tests/test_material_payout.py",
+        "autocal/tests/test_range_model.py",
+        "autocal/tests/test_compliance.py",
         "tests/python/test_kinematics_bindings.py",
         "tests/python/test_homing.py"
       ],
@@ -166,6 +167,7 @@
         "s5-s6-defaults",
         "semantic-counterexamples",
         "home-reference-audit",
+        "autocal-loaded-home",
         "a14-material-payout",
         "native-winding-replay",
         "strain-storage-tuning",
@@ -210,7 +212,7 @@
         {
           "id": "home-reference",
           "title": "Use one home reference in every calibration step",
-          "state": "deferred",
+          "state": "done",
           "gaps": [
             "A13"
           ],
@@ -219,14 +221,6 @@
               "milestone": "material-payout",
               "provides": "Shared material replay boundary"
             }
-          ],
-          "touches": [
-            "autocal/pose_fit.py",
-            "autocal/closure_fit.py",
-            "autocal/compliance.py",
-            "autocal/probes/material.py",
-            "autocal/probes/mechanics.py",
-            "autocal/range_model.py"
           ]
         },
         {
@@ -1424,16 +1418,7 @@
     },
     {
       "id": "A13",
-      "title": "Calibration steps don't share one home reference",
-      "why": "The joint fit and range inverse agree at loaded home. Probe pose reconstruction still uses a geometric estimate.",
-      "ablation": {
-        "status": "measured",
-        "metric": "autocal_anchor_mm",
-        "noise_mm": 0.5,
-        "impact_mm": 0.0,
-        "basis": "Stock HP3/HP5/HP5r configure M666 T=0 N, so loaded-home VarPro mismatch is 0 mm on stock machines; reopen when nonzero M666 T calibration is needed.",
-        "source": "home-reference-audit"
-      }
+      "title": "Calibration steps share one loaded home reference"
     },
     {
       "id": "A14",
