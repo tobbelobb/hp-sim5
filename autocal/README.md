@@ -23,7 +23,8 @@ For RRF hardware, omit `--headless-sim` and pass the server with
 `--collector-args --server http://printer-address`. Put `--collector-args`
 last. The same collector and acceptance checks run on hardware and in
 simulation. On simulation builds, `--collector-args --line-layering` selects
-a catalogued layered configuration where one exists.
+a [catalogued layered configuration](../machines/README.md) where one exists,
+including HP5 and pulley-reduced HP5 (`hp5r`).
 
 Simulated closed-loop motors run the scenes' ODrive servo drives, like every
 collection world. `--servo-speedup perfect` selects perfect tracking, and

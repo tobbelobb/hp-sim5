@@ -39,9 +39,10 @@ git show 5ed1c4a2:RRF/run/vsd/sys/config_hp3.g
 git log --follow -p -- autocal/data/references/23_april_2026.json
 ```
 
-RRF configurations live in `RRF/run/vsd/sys/config_*.g`; machine/config aliases
-are in [`machine_type.mjs`](../../control/primitives/machine_type.mjs).
-`hangprinter_4`/`hp3` uses the HP3 configuration, not the HP4 scene name.
+RRF configurations live in `RRF/run/vsd/sys/config_*.g`; current machine aliases and
+firmware pairings are in the [catalogue](../../../machines/catalog.json).
+Today `hp3` selects `hangprinter_3` and `hp4` selects `hangprinter_4`. Check the
+collector revision for historical naming.
 At `54ab341b`, Slideprinter scene definitions were under `examples/usd_scenes/`
 and browser selection/mapping in `hp-sim/assets/hp-sim.js`; at `5ed1c4a2`,
 HP3 definitions were in `public/usd_scenes/hp3_rigid_body.usda` and

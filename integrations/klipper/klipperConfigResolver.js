@@ -1,36 +1,13 @@
 import path from 'node:path';
-import { findMachine, machineForScene } from '../../machines/catalog.js';
+import { findMachine, machineForScene, MACHINES, SCENES } from '../../machines/catalog.js';
 
 export function normalizeMachineType(value) {
-  switch (String(value || '').trim()) {
-    case 'hp3':
-    case 'hangprinter3':
-    case 'hangprinter_3':
-    case 'hangprinter-v3':
-    case 'hangprinter_v3':
-      return 'hp3';
-    case 'hp4':
-    case 'hangprinter4':
-    case 'hangprinter_4':
-    case 'hangprinter-v4':
-    case 'hangprinter_v4':
-      return 'hp4';
-    case 'hp5':
-    case 'hangprinter5':
-    case 'hangprinter_5':
-    case 'hangprinter-v5':
-    case 'hangprinter_v5':
-      return 'hp5';
-    case 'hp5_pulley_reduced':
-    case 'hangprinter_5_pulley_reduced':
-      return 'hp5_pulley_reduced';
-    case 'slideprinter':
-    case 'skycam':
-    case 'cubecorners':
-      return String(value).trim();
-    default:
-      throw new Error(`unsupported machine type: ${value}`);
-  }
+  const machine = findMachine(value);
+  if (!machine) throw new Error(`unsupported machine type: ${value}`);
+  // Keep the terminal's short names, including "skycam" for Four High Anchors.
+  const type = SCENES[machine.scene].machine_type;
+  const short = type?.replace(/^hangprinter_(?=\d)/u, 'hp');
+  return machine.nicknames.includes(short) ? short : machine.nicknames[0];
 }
 
 export function isBuildupFlag(value) {
@@ -67,6 +44,11 @@ export function resolveKlipperConfigFromMachine(machineType, { buildup } = {}) {
 }
 
 export function resolveKlipperConfigFromRrfConfig(value) {
+  // Prefer the actual pair, including scenes without a sweep profile. The
+  // legacy config_<alias>.g selectors still work even when no such file exists.
+  const text = String(value ?? '').trim().replace(/^sys\//u, '');
+  const pair = MACHINES.find(entry => entry.rrf_config === `RRF/run/vsd/sys/${text}`);
+  if (pair) return `./${pair.klipper_config}`;
   const parsed = normalizeRrfConfigName(value);
   if (!parsed) {
     return null;

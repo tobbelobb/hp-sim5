@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SWEEP_PROFILES } from '../../../machines/catalog.js';
 import {
   computeMmPerDegree, parseM666, parseM666_1, parseM92, parseM669, runMoveWithWait, sleep as baseSleep,
 } from '../primitives/encoder_utils.mjs';
@@ -17,32 +18,24 @@ import { FORCE_TUNING_DEFAULTS, tuneForce } from './force_tuning.mjs';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 
-export const MACHINE_CONFIGS = {
-  slideprinter: { numAnchors: 3, dimensions: 2, axes: ['X', 'Y', 'Z'], mustBeInFixedSet: [] },
-  hangprinter_4: {
-    numAnchors: 4, dimensions: 3, axes: ['X', 'Y', 'Z', 'U'], mustBeInFixedSet: [3],
-    fixedTargetBoundsByAnchor: { 3: { maxFixed: 0 } }, measuredMaxTravelScale: 0.8,
+export const MACHINE_CONFIGS = Object.fromEntries(Object.entries(SWEEP_PROFILES).map(([name, profile]) => [
+  name, {
+    numAnchors: profile.axes.length,
+    dimensions: profile.dimensions,
+    axes: [...profile.axes],
+    mustBeInFixedSet: [...(profile.must_be_fixed_anchors ?? [])],
+    fixedTargetBoundsByAnchor: Object.fromEntries(
+      (profile.nonpositive_fixed_anchors ?? []).map(axis => [axis, { maxFixed: 0 }]),
+    ),
+    defaultFixedTargetScale: profile.default_fixed_target_scale,
+    measuredMaxTravelScale: profile.measured_max_travel_scale,
   },
-  hangprinter_5: {
-    numAnchors: 5, dimensions: 3, axes: ['X', 'Y', 'Z', 'U', 'V'], mustBeInFixedSet: [4],
-    fixedTargetBoundsByAnchor: Object.fromEntries(range(5).map((axis) => [axis, { maxFixed: 0 }])),
-    defaultFixedTargetScale: -1, measuredMaxTravelScale: 0.8,
-  },
-  cubecorners: { numAnchors: 8, dimensions: 3, axes: ['X', 'Y', 'Z', 'U', 'V', 'W', 'A', 'B'], mustBeInFixedSet: [] },
-  skycam: { numAnchors: 4, dimensions: 3, axes: ['X', 'Y', 'Z', 'U'], mustBeInFixedSet: [] },
-};
-MACHINE_CONFIGS.hangprinter_5_pulley_reduced = MACHINE_CONFIGS.hangprinter_5;
-MACHINE_CONFIGS.hangprinter_3 = MACHINE_CONFIGS.hangprinter_4;
+]));
 
-export const MOTOR_IDS_BY_MACHINE = {
-  slideprinter: ['40.0', '41.0', '42.0'],
-  hangprinter_3: ['40.0', '41.0', '42.0', '43.0'],
-  hangprinter_4: ['40.0', '41.0', '42.0', '43.0'],
-  hangprinter_5: ['40.0', '41.0', '42.0', '43.0', '44.0'],
-  hangprinter_5_pulley_reduced: ['40.0', '41.0', '42.0', '43.0', '44.0'],
-  cubecorners: ['40.0', '41.0', '42.0', '43.0', '44.0', '45.0', '46.0', '47.0'],
-  skycam: ['40.0', '41.0', '42.0', '43.0'],
-};
+// The simulator assigns consecutive CAN addresses from 40, in M584 axis order.
+export const MOTOR_IDS_BY_MACHINE = Object.fromEntries(Object.entries(MACHINE_CONFIGS).map(([name, config]) => [
+  name, config.axes.map((_, i) => `${40 + i}.0`),
+]));
 
 const DEFAULT_SWEEP_POINTS = 10;
 const DEFAULT_MAX_SWEEPS = 6;
