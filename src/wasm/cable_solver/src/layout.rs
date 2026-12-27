@@ -371,7 +371,7 @@ pub mod joint {
     pub const LEN: usize = 39;
 }
 
-/// The scratch record `engine::geometry` fills for `attachment_data`: one
+/// The scratch record `engine::routing::geometry` fills for `attachment_data`: one
 /// block of `END` slots per end (`side * END + field`), then the results.
 pub mod attachment {
     /// The end's world centre, and its centre when the attachments were
