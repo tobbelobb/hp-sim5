@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include "flex.hpp"
+#include "probe_settings.hpp"
 
 namespace {
 bool nextNonEmptyLine(std::string &line) {
@@ -28,6 +28,10 @@ int runTrajectoryMode() {
     if (!(iss >> n >> algorithm >> ignoreG >> ignoreP)) {
       continue;
     }
+    if (n < 1 || n > HANGPRINTER_MAX_ANCHORS) {
+      std::cout << "invalid\n";
+      continue;
+    }
     FlexConfig c;
     int steps = 0;
     if (!(iss >> c.moverWeightKg >> c.lambdaReg >> c.spoolBuildupFactor >> c.spoolFlattening >> c.strainedSpoolStorage >> steps)) {
@@ -42,46 +46,9 @@ int runTrajectoryMode() {
     for (int i = 0; i < (int)n; ++i) iss >> c.pulleyRadii[i];
     for (int i = 0; i < (int)n; ++i) for (auto &v : c.swivelAxes[i]) iss >> v;
     for (int i = 0; i < (int)n; ++i) iss >> c.homeTension[i];
-    // Optional S6 initial storage tension (defaults to 0.0F when omitted),
-    // optionally followed by "L3 <c0> ... <c_{n-1}>" structural compliance (mm/N).
-    for (int i = 0; i < (int)n; ++i) {
-      std::string tok;
-      if (!(iss >> tok)) break;
-      if (tok == "L3") {
-        for (int j = 0; j < (int)n; ++j) {
-          std::string ctok;
-          if (!(iss >> ctok)) { c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN(); break; }
-          try {
-            size_t pos = 0;
-            float cVal = std::stof(ctok, &pos);
-            c.structuralCompliance[j] = (pos == ctok.size()) ? cVal : std::numeric_limits<float>::quiet_NaN();
-          } catch (...) {
-            c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN();
-          }
-        }
-        break;
-      }
-      try {
-        size_t pos = 0;
-        float zVal = std::stof(tok, &pos);
-        c.initialStorageTension[i] = (pos == tok.size()) ? zVal : std::numeric_limits<float>::quiet_NaN();
-      } catch (...) {
-        c.initialStorageTension[i] = std::numeric_limits<float>::quiet_NaN();
-      }
-    }
-    std::string extraTag;
-    if (iss >> extraTag && extraTag == "L3") {
-      for (int j = 0; j < (int)n; ++j) {
-        std::string ctok;
-        if (!(iss >> ctok)) { c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN(); break; }
-        try {
-          size_t pos = 0;
-          float cVal = std::stof(ctok, &pos);
-          c.structuralCompliance[j] = (pos == ctok.size()) ? cVal : std::numeric_limits<float>::quiet_NaN();
-        } catch (...) {
-          c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN();
-        }
-      }
+    if (!read_probe_settings(iss, n, c)) {
+      std::cout << "invalid\n";
+      continue;
     }
     c.ignoreGravity = ignoreG; c.ignorePretension = ignoreP;
     c.useTikhonov = algorithm; c.providedAnchors = n;
@@ -140,12 +107,21 @@ int main(int argc, char **argv) {
   if (argc == 2 && std::string_view(argv[1]) == "--trajectory") {
     return runTrajectoryMode();
   }
-  const bool showTrace = argc == 2 && std::string_view(argv[1]) == "--line-trace";
+  const bool detailed = argc == 2 && std::string_view(argv[1]) == "--trace";
+  const bool showTrace = detailed || (argc == 2 && std::string_view(argv[1]) == "--line-trace");
+  if (detailed) {
+    std::cout << "axis routed_mm spring_mm direction_N strand_N proximal_N span_correction_mm "
+                 "rest_mm one_minus_rho storage_correction_mm payout_mm steps rounding_mm\n";
+  }
   std::string line;
   while (nextNonEmptyLine(line)) {
     std::istringstream iss(line);
     int n = 0, algorithm = 0, ignoreG = 0, ignoreP = 0;
     if (!(iss >> n >> algorithm >> ignoreG >> ignoreP)) {
+      continue;
+    }
+    if (n < 1 || n > HANGPRINTER_MAX_ANCHORS) {
+      std::cout << "invalid\n";
       continue;
     }
     FlexConfig c;
@@ -163,46 +139,9 @@ int main(int argc, char **argv) {
     for (int i=0; i<n; ++i) iss >> c.pulleyRadii[i];
     for (int i=0; i<n; ++i) for (auto &v : c.swivelAxes[i]) iss >> v;
     for (int i=0; i<n; ++i) iss >> c.homeTension[i];
-    // Optional S6 initial storage tension (defaults to 0.0F when omitted),
-    // optionally followed by "L3 <c0> ... <c_{n-1}>" structural compliance (mm/N).
-    for (int i=0; i<n; ++i) {
-      std::string tok;
-      if (!(iss >> tok)) break;
-      if (tok == "L3") {
-        for (int j = 0; j < n; ++j) {
-          std::string ctok;
-          if (!(iss >> ctok)) { c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN(); break; }
-          try {
-            size_t pos = 0;
-            float cVal = std::stof(ctok, &pos);
-            c.structuralCompliance[j] = (pos == ctok.size()) ? cVal : std::numeric_limits<float>::quiet_NaN();
-          } catch (...) {
-            c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN();
-          }
-        }
-        break;
-      }
-      try {
-        size_t pos = 0;
-        float zVal = std::stof(tok, &pos);
-        c.initialStorageTension[i] = (pos == tok.size()) ? zVal : std::numeric_limits<float>::quiet_NaN();
-      } catch (...) {
-        c.initialStorageTension[i] = std::numeric_limits<float>::quiet_NaN();
-      }
-    }
-    std::string extraTag;
-    if (iss >> extraTag && extraTag == "L3") {
-      for (int j = 0; j < n; ++j) {
-        std::string ctok;
-        if (!(iss >> ctok)) { c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN(); break; }
-        try {
-          size_t pos = 0;
-          float cVal = std::stof(ctok, &pos);
-          c.structuralCompliance[j] = (pos == ctok.size()) ? cVal : std::numeric_limits<float>::quiet_NaN();
-        } catch (...) {
-          c.structuralCompliance[j] = std::numeric_limits<float>::quiet_NaN();
-        }
-      }
+    if (!read_probe_settings(iss, n, c)) {
+      std::cout << "invalid\n";
+      continue;
     }
     c.ignoreGravity = ignoreG; c.ignorePretension = ignoreP;
     c.useTikhonov = algorithm; c.providedAnchors = n;
@@ -226,6 +165,15 @@ int main(int argc, char **argv) {
     if (showTrace) {
       for (int i = 0; i < n; ++i) {
         const auto &line = trace[i];
+        if (detailed) {
+          const auto &r = line.prediction;
+          std::cout << i << ' ' << line.routedLengthMm << ' ' << r.spring_length_mm << ' '
+                    << line.directionForceN << ' ' << r.strand_n << ' ' << r.proximal_n << ' '
+                    << r.span_correction_mm << ' ' << r.rest_payout_mm << ' ' << r.winding_omr << ' '
+                    << r.storage_correction_mm << ' ' << line.requestedPayoutMm << ' ' << motors[i]
+                    << ' ' << line.roundingErrorMm << '\n';
+          continue;
+        }
         std::cout << line.routedLengthMm << ' ' << line.elasticCorrectionMm << ' '
                   << line.storageCorrectionMm << ' ' << line.requestedPayoutMm << ' '
                   << line.roundingErrorMm << '\n';

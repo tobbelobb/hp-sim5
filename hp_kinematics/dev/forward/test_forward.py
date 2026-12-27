@@ -28,6 +28,8 @@ def run(cases):
     for c,enabled,reduced,lines,seed in cases:
         values=[len(c['anchors']),enabled,reduced,0,c.get("anchor_mode",0),c['flattening'],c['strained'],
                 *c['anchors'].ravel(),*c['radius'],*c['axis'].ravel(),*c['home'],*lines,*seed,*c['initial_storage']]
+        if 'effector_reeving' in c:
+            values.extend(['RETURN', *c['effector_reeving']])
         rows.append(' '.join(map(str,values)))
     p=subprocess.run([str(os.environ.get('FORWARD_TEST_DRIVER',ROOT/'build/test_forward_driver'))],input='\n'.join(rows)+'\n',
                      capture_output=True,text=True,check=True)
@@ -37,6 +39,19 @@ def run(cases):
 
 
 class ForwardTests(unittest.TestCase):
+    def test_return_lengths_in_forward_correction(self):
+        extra = np.array([85.512, 130., 190., 225., 0.])
+        samples = []
+        for pose in ([220., -311., 92.], [50., 70., -45.], [-180., 290., 210.]):
+            c = case(pose, reduced=True, home=np.full(5, 4.), initial_storage=np.full(5, 15.),
+                     buildup=0., flattening=.015, strained=1, effector_reeving=extra)
+            # With no sheave loss the guy and return have equal tension.
+            expected = lengths(dict(c, guy=c['guy'] + extra), True)
+            samples.append((c, 1, 1, expected, np.zeros(3)))
+        recovered = run(samples)
+        self.assertTrue(np.all(recovered[:, 0] == 1))
+        np.testing.assert_allclose(recovered[:, 1:4], [s[0]['p'] for s in samples], atol=.002, rtol=0)
+
     def test_truncated_encoder_record_produces_one_failure(self):
         result = subprocess.run([ROOT/'build/solver_quadratic'], input='4 0 25 0\n',
                                 text=True, capture_output=True, check=True)

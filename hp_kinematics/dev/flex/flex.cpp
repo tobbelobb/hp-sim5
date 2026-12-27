@@ -18,17 +18,14 @@ void Flex::Recalc() {
   for (size_t i = 0; i < numAnchors; ++i) attachmentRadiusSq += fsquare(norm(attachments[i]));
   invAttachmentRadius = attachmentRadiusSq > 1e-9F ? std::sqrt(numAnchors / attachmentRadiusSq) : 0.0F;
 
-  float stepsPerUnitTimesRTmp[HANGPRINTER_MAX_ANCHORS] = {0.0F};
   for (size_t i = 0; i < numAnchors; ++i) {
-    stepsPerUnitTimesRTmp[i] =
+    const float stepsTimesRadius =
         ((float)(mechanicalAdvantage[i]) * fullStepsPerMotorRev[i] * microsteps * spoolGearTeeth[i]) / (2.0F * Pi * motorGearTeeth[i]);
 
-    k2[i] = -(float)(mechanicalAdvantage[i] * linesPerSpool[i]) * spoolBuildupFactor;
-    stepsPerMmAtOrigin[i] = stepsPerUnitTimesRTmp[i] / spoolRadii[i];
-    k0[i] = std::abs(k2[i]) <= 1e-9F ? 0.0F : 2.0F * stepsPerUnitTimesRTmp[i] / k2[i];
-    homeFlex[i] = hp_total_span_extension(
-      homeTension[i], SpringK(distancesOrigin[i] * mechanicalAdvantage[i] + guyWireLengths[i]),
-      mechanicalAdvantage[i], linesPerAxis[i], structuralCompliance[i]);
+    drums[i] = hp_drum_model(spoolRadii[i], stepsTimesRadius, mechanicalAdvantage[i],
+                             linesPerSpool[i], spoolBuildupFactor, 1e-9F);
+    const auto span = SpanModel(i);
+    homeFlex[i] = hp_span_at_distance(&span, distancesOrigin[i], homeTension[i]);
   }
   if (!hasCustomPhysicsState) {
     defaultPhysicsState = MakeHomePhysicsState();
@@ -60,40 +57,17 @@ hp_physics_state Flex::MakeHomePhysicsState() const noexcept {
 // Line length from the anchor (a swivel pulley's entry point) to the mover,
 // and where the line leaves the anchor towards it
 float Flex::LineLength(const float pos[3], size_t i, float exit[3]) const noexcept {
-  if (!(pulleyRadii[i] > 0.0F)) {
-    std::copy_n(anchors[i], 3, exit);
-    return hyp3(pos, anchors[i]);
-  }
-  double const entry[3] = { anchors[i][0], anchors[i][1], anchors[i][2] };
-  double const axis[3] = { swivelAxes[i][0], swivelAxes[i][1], swivelAxes[i][2] };
-  double const p[3] = { pos[0], pos[1], pos[2] };
-  double out[3];
-  double const length = hp_swivel_length(entry, axis, pulleyRadii[i], p, out);
-  for (int j = 0; j < 3; ++j) exit[j] = (float)out[j];
-  return (float)length;
-}
-
-// How much of the free span's sideways curvature the turning fork takes away,
-// across the wheel plane with the given normal (see hp_swivel_turn)
-float Flex::LineTurn(const float pos[3], size_t i, const float exit[3], float normal[3]) const noexcept {
-  std::fill_n(normal, 3, 0.0F);
-  if (!(pulleyRadii[i] > 0.0F)) return 0.0F;
-  double const entry[3] = { anchors[i][0], anchors[i][1], anchors[i][2] };
-  double const axis[3] = { swivelAxes[i][0], swivelAxes[i][1], swivelAxes[i][2] };
-  double const p[3] = { pos[0], pos[1], pos[2] };
-  double const e[3] = { exit[0], exit[1], exit[2] };
-  double n[3];
-  double const k = hp_swivel_turn(entry, axis, pulleyRadii[i], p, e, n);
-  for (int j = 0; j < 3; ++j) normal[j] = (float)n[j];
-  return (float)k;
+  const hp_line_geometry line{anchors[i], swivelAxes[i], pulleyRadii[i]};
+  return hp_routed_length(&line, pos, exit);
 }
 
 void Flex::LineExits(const float pos[3], float exits[HANGPRINTER_MAX_ANCHORS][3]) const noexcept {
   for (size_t i = 0; i < numAnchors; ++i) LineLength(pos, i, exits[i]);
 }
 
-float Flex::SpringK(float const springLength) const noexcept {
-  return springKPerUnitLength / springLength;
+hp_span_model Flex::SpanModel(size_t i) const noexcept {
+  return {mechanicalAdvantage[i], linesPerAxis[i], guyWireLengths[i], effectorReevingLengths[i],
+          springKPerUnitLength, structuralCompliance[i], 0.0F};
 }
 
 void Flex::StaticForces(float const machinePos[3], float F[HANGPRINTER_MAX_ANCHORS]) const noexcept {
@@ -134,6 +108,9 @@ void Flex::ApplyConfig(FlexConfig const &cfg, size_t numAnchorsOverride) {
     if (!std::isfinite(cfg.structuralCompliance[idx]) || cfg.structuralCompliance[idx] < 0.0F) {
       throw std::invalid_argument("Structural compliance must be finite and >= 0");
     }
+    if (!std::isfinite(cfg.effectorReevingLengths[idx]) || cfg.effectorReevingLengths[idx] < 0.0F) {
+      throw std::invalid_argument("Effector reeving length must be finite and >= 0");
+    }
     const auto &route = cfg.sheaveRoutes[idx];
     if (!route.contacts.empty()) {
       if (!hp_valid_sheave_route({route.carryingBefore, route.contacts.size(), route.contacts.data()},
@@ -161,7 +138,6 @@ void Flex::ApplyConfig(FlexConfig const &cfg, size_t numAnchorsOverride) {
     size_t const idx = clampIdx(i);
     sheaveRoutes[i] = cfg.sheaveRoutes[idx];
     spoolRadii[i] = cfg.spoolRadii[idx];
-    spoolRadiiSq[i] = spoolRadii[i] * spoolRadii[i];
     mechanicalAdvantage[i] = cfg.mechanicalAdvantage[idx];
     linesPerSpool[i] = cfg.linesPerSpool[idx];
     minPlannedForce[i] = cfg.minPlannedForce[idx];
@@ -170,6 +146,7 @@ void Flex::ApplyConfig(FlexConfig const &cfg, size_t numAnchorsOverride) {
     spoolGearTeeth[i] = cfg.spoolGearTeeth;
     motorGearTeeth[i] = cfg.motorGearTeeth;
     guyWireLengths[i] = cfg.guyWireLengths[idx];
+    effectorReevingLengths[i] = cfg.effectorReevingLengths[idx];
     linesPerAxis[i] = cfg.linesPerAxis[idx];
     std::copy_n(cfg.attachments[idx].data(), 3, attachments[i]);
     pulleyRadii[i] = cfg.pulleyRadii[idx];
@@ -263,19 +240,12 @@ Flex::EvaluateMotorCommand(const float machinePos[3], ssize_t motorPos[],
 }
 
 float Flex::MotorStepsToRelativePayout(const float motorPos, size_t axis) const noexcept {
-  if (std::abs(k2[axis]) <= 1e-9F) return motorPos / stepsPerMmAtOrigin[axis];
-  const float deltaRadius = motorPos / k0[axis];
-  return deltaRadius * (2.0F * spoolRadii[axis] + deltaRadius) / k2[axis];
+  return hp_drum_payout(&drums[axis], motorPos);
 }
 
 float Flex::RelativePayoutToMotorSteps(float payout, size_t i) const noexcept
 {
-  if (std::abs(k2[i]) <= 1e-9F)
-  {
-    return payout * stepsPerMmAtOrigin[i];
-  }
-  const float radius = fastSqrtf(spoolRadiiSq[i] + payout * k2[i]);
-  return payout * (k0[i] * k2[i]) / (radius + spoolRadii[i]);
+  return hp_drum_motor(&drums[i], payout, HP_DRUM_REJECT);
 }
 
 void Flex::RoutedLengths(const float pos[3], float lengths[]) const noexcept
@@ -287,25 +257,17 @@ void Flex::RoutedLengths(const float pos[3], float lengths[]) const noexcept
   }
 }
 
-void Flex::AxisElasticAndSpoolOmr(float routedLength, float directionForce, size_t i,
-                                   float &elastic, double &omr) const noexcept {
-  const float springLength = routedLength * mechanicalAdvantage[i] + guyWireLengths[i];
-  elastic = homeFlex[i] - hp_total_span_extension(directionForce, SpringK(springLength),
-                                                  mechanicalAdvantage[i], linesPerAxis[i],
-                                                  structuralCompliance[i]);
-  float tension = directionForce / (mechanicalAdvantage[i] * linesPerAxis[i]);
+hp_axis_prediction Flex::PredictAxis(float routedLength, float directionForce, size_t i,
+                                     const hp_spool_axis_state *spool) const noexcept {
+  const auto span = SpanModel(i);
+  const hp_winding_model winding{spoolRadii[i], spoolFlattening, strainedSpoolStorage,
+                                 IsSpoolHistoryTracked()};
   const auto &route = sheaveRoutes[i];
-  if (!route.contacts.empty()) {
-    const float proximal = hp_proximal_tension(directionForce / linesPerAxis[i],
-        route.carryingBefore, route.contacts.data(), route.contacts.size());
-    elastic -= (proximal - tension) * guyWireLengths[i]
-               / (springKPerUnitLength * mechanicalAdvantage[i]);
-    tension = proximal;
-  }
-  omr = IsSpoolHistoryTracked()
-      ? hp_spool_one_minus_rho_strand((double)tension, spoolRadii[i], spoolFlattening,
-                                      strainedSpoolStorage ? 1 : 0, springKPerUnitLength)
-      : 0.0;
+  const hp_sheave_route contacts{route.carryingBefore, route.contacts.size(), route.contacts.data()};
+  hp_axis_prediction prediction;
+  hp_predict_axis(&span, &winding, routedLength, directionForce, distancesOrigin[i],
+                  homeFlex[i], &contacts, spool, &prediction);
+  return prediction;
 }
 
 void Flex::PayoutCorrections(float const machinePos[3],
@@ -331,22 +293,16 @@ void Flex::PayoutCorrections(float const machinePos[3], float const routedLength
   const bool historyActive = IsSpoolHistoryActive();
 
   for (size_t i = 0; i < numAnchors; ++i) {
-    float elastic = 0.0F;
-    double omrNow = 0.0;
-    AxisElasticAndSpoolOmr(routedLengths[i], directionForces[i], i, elastic, omrNow);
-    corrections[i] = elastic;
-    const float restPayout = hp_relative_payout(routedLengths[i], distancesOrigin[i], elastic);
-    float storage = 0.0F;
-    if (outOmr) outOmr[i] = omrNow;
-    if (historyActive) {
-      const double encTarget = hp_spool_preview_enc(&st->spool[i], (double)restPayout, omrNow);
-      storage = (float)(encTarget - (double)restPayout);
-    }
+    const auto prediction = PredictAxis(routedLengths[i], directionForces[i], i,
+                                        historyActive ? &st->spool[i] : nullptr);
+    corrections[i] = prediction.correction_mm;
+    if (outOmr) outOmr[i] = prediction.winding_omr;
     if (trace) {
-      (*trace)[i].elasticCorrectionMm = elastic;
-      (*trace)[i].storageCorrectionMm = storage;
+      (*trace)[i].directionForceN = directionForces[i];
+      (*trace)[i].prediction = prediction;
+      (*trace)[i].elasticCorrectionMm = prediction.span_correction_mm;
+      (*trace)[i].storageCorrectionMm = prediction.storage_correction_mm;
     }
-    corrections[i] += storage;
   }
 }
 
@@ -358,10 +314,7 @@ void Flex::RebasePhysicsStateToPose(const float machinePos[3], hp_physics_state 
     StaticForces(machinePos, directionForces);
     double newRest[HANGPRINTER_MAX_ANCHORS] = {};
     for (size_t i = 0; i < numAnchors && i < HP_PHYSICS_MAX_AXES; ++i) {
-      float elastic = 0.0F;
-      double dummyOmr = 0.0;
-      AxisElasticAndSpoolOmr(routedLengths[i], directionForces[i], i, elastic, dummyOmr);
-      newRest[i] = (double)hp_relative_payout(routedLengths[i], distancesOrigin[i], elastic);
+      newRest[i] = PredictAxis(routedLengths[i], directionForces[i], i).rest_payout_mm;
     }
     (void)hp_physics_state_rebase_rest(&state, newRest);
   } else {
@@ -390,8 +343,7 @@ void Flex::AdvancePhysicsStateToPose(const float machinePos[3], hp_physics_state
     float directionForces[HANGPRINTER_MAX_ANCHORS] = { 0.0F };
     StaticForces(machinePos, directionForces);
     for (size_t i = 0; i < numAnchors && i < HP_PHYSICS_MAX_AXES; ++i) {
-      float dummyElastic = 0.0F;
-      AxisElasticAndSpoolOmr(routedLengths[i], directionForces[i], i, dummyElastic, omrNow[i]);
+      omrNow[i] = PredictAxis(routedLengths[i], directionForces[i], i).winding_omr;
     }
   }
   hp_physics_state_set_spool_active(&state, historyTracked ? 1 : 0);
@@ -431,10 +383,9 @@ void Flex::AdvancePhysicsStateByMotorSteps(const ssize_t motorPos[], hp_physics_
   hp_physics_state_set_spool_active(&state, historyTracked ? 1 : 0);
 
   for (size_t i = 0; i < numAnchors && i < HP_PHYSICS_MAX_AXES; ++i) {
-    float dummyElastic = 0.0F;
     double omrNow = historyTracked ? state.spool[i].omr_init : 0.0;
     if (historyTracked && poseHint != nullptr) {
-      AxisElasticAndSpoolOmr(distancesOrigin[i], directionForces[i], i, dummyElastic, omrNow);
+      omrNow = PredictAxis(distancesOrigin[i], directionForces[i], i).winding_omr;
     }
     const double encMm = (double)MotorStepsToRelativePayout((float)motorPos[i], i);
     const double prevEnc = state.spool[i].enc_mm;

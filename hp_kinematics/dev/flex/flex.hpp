@@ -4,12 +4,13 @@
 
 #include <util.hpp>
 #define HP_PHYSICS_MAX_AXES HANGPRINTER_MAX_ANCHORS
-#include "../../include/swivel_pulley.h"
+#include "../../include/line_geometry.h"
 #include "../../include/line_transforms.h"
-#include "../../include/sheave_route.h"
+#include "../../include/axis_prediction.h"
+#include "../../include/drum_transform.h"
 #include "../../include/physics_state.h"
 
-struct SolverResult;
+struct hp_forward_result;
 
 static const float defaultMoverWeight_kg = 2.0; // 2.0 in auto-calibration-simulation-for-hangprinter
 
@@ -110,6 +111,7 @@ struct FlexConfig {
   std::array<float, HANGPRINTER_MAX_ANCHORS> initialStorageTension{};
   // L3 series structural compliance per axis in mm/N (frame, anchors, drives; default 0.0, never enters S4 spool storage)
   std::array<float, HANGPRINTER_MAX_ANCHORS> structuralCompliance{};
+  std::array<float, HANGPRINTER_MAX_ANCHORS> effectorReevingLengths{};
   std::array<SheaveRoute, HANGPRINTER_MAX_ANCHORS> sheaveRoutes{};
   bool hasPhysicsState{false};
   hp_physics_state physicsState{};
@@ -144,6 +146,8 @@ struct StaticForcesConfig {
 // Signed per-anchor contributions in effector-equivalent millimetres.
 struct LineTransformTrace {
   float routedLengthMm{};
+  float directionForceN{};
+  hp_axis_prediction prediction{};
   float elasticCorrectionMm{};
   float storageCorrectionMm{};
   float requestedPayoutMm{};
@@ -166,7 +170,7 @@ private:
       {{0.0f, -1900.0f, 0.0f}, {1645.448f, 949.99999f, 0.0f}, {-1645.448f, 949.99999f, 0.0f}}};
   // Most defaults are set in the constructor
   std::array<float, HANGPRINTER_MAX_ANCHORS> spoolRadii = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> spoolRadiiSq = { 0.0F };
+  std::array<hp_drum, HANGPRINTER_MAX_ANCHORS> drums{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> mechanicalAdvantage = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> fullStepsPerMotorRev = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> spoolGearTeeth = { 0.0F };
@@ -183,8 +187,6 @@ private:
   std::array<float, HANGPRINTER_MAX_ANCHORS> maxPlannedForce = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> distancesOrigin = { 0.0F };
   std::array<float, HANGPRINTER_MAX_ANCHORS> guyWireLengths = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> k0 = { 0.0F };
-  std::array<float, HANGPRINTER_MAX_ANCHORS> k2 = { 0.0F };
   bool ignoreGravity{false};
   bool ignorePretension{false};
   float lambdaReg{1e-3F};
@@ -198,11 +200,11 @@ private:
   std::array<float, HANGPRINTER_MAX_ANCHORS> homeTension{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> initialStorageTension{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> structuralCompliance{};
+  std::array<float, HANGPRINTER_MAX_ANCHORS> effectorReevingLengths{};
   std::array<SheaveRoute, HANGPRINTER_MAX_ANCHORS> sheaveRoutes{};
   // Stretch present at the origin because of homeTension
   std::array<float, HANGPRINTER_MAX_ANCHORS> homeFlex{};
   std::array<float, HANGPRINTER_MAX_ANCHORS> linesPerAxis{};
-  std::array<float, HANGPRINTER_MAX_ANCHORS> stepsPerMmAtOrigin{};
   bool flexEnabled = true;
   bool useTikhonov = false;
   float spoolFlattening = 0.0F;
@@ -222,13 +224,12 @@ private:
     return IsSpoolHistoryCompensated();
   }
   double InitialStorageOmrForAxis(size_t i) const noexcept;
-  void AxisElasticAndSpoolOmr(float routedLength, float directionForce, size_t i,
-                              float &elastic, double &omr) const noexcept;
-  float SpringK(float const springLength) const noexcept;
+  hp_span_model SpanModel(size_t axis) const noexcept;
+  hp_axis_prediction PredictAxis(float routedLength, float directionForce, size_t i,
+                                 const hp_spool_axis_state *spool = nullptr) const noexcept;
   void RoutedLengths(const float pos[3], float lengths[]) const noexcept;
   float RelativePayoutToMotorSteps(float payout, size_t i) const noexcept;
   float LineLength(const float pos[3], size_t i, float exit[3]) const noexcept;
-  float LineTurn(const float pos[3], size_t i, const float exit[3], float normal[3]) const noexcept;
   void LineExits(const float pos[3], float exits[HANGPRINTER_MAX_ANCHORS][3]) const noexcept;
 
   void StaticForcesQp(
@@ -247,19 +248,7 @@ private:
                      float flex[HANGPRINTER_MAX_ANCHORS],
                      const hp_physics_state *state = nullptr, double *outOmr = nullptr) const noexcept;
 
-  float ResidualsAndDerivatives(
-          const float linePositions[HANGPRINTER_MAX_ANCHORS],
-          float const pos[3],
-          float residuals[HANGPRINTER_MAX_ANCHORS],
-          float jacobian[HANGPRINTER_MAX_ANCHORS][3],
-          float (*hessians)[3][3]) const noexcept;
-
-  void AccumulateJtJandGrad(
-         float const J[HANGPRINTER_MAX_ANCHORS][3],
-         float const residuals[HANGPRINTER_MAX_ANCHORS],
-         float JTJ[3][3], float grad[3]) const noexcept;
-
-  friend SolverResult SolveHybrid(const Flex &flex,
+  friend hp_forward_result SolveHybrid(const Flex &flex,
                                   const float linePositions[HANGPRINTER_MAX_ANCHORS],
                                   float initial[3],
                                   float eta,
@@ -291,7 +280,6 @@ public:
       }
       size_t const idx = i < defaultSpoolR.size() ? i : defaultSpoolR.size() - 1;
       spoolRadii[i] = defaultSpoolR[idx];
-      spoolRadiiSq[i] = spoolRadii[i] * spoolRadii[i];
       size_t const advIdx = i < defaultMechanicalAdvantage.size() ? i : defaultMechanicalAdvantage.size() - 1;
       mechanicalAdvantage[i] = defaultMechanicalAdvantage[advIdx];
       fullStepsPerMotorRev[i] = 25;

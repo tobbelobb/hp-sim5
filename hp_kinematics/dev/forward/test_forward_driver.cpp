@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include "../flex/probe_settings.hpp"
 int main() {
   std::cout << std::setprecision(10);
   std::string lineStr;
@@ -15,6 +16,10 @@ int main() {
     size_t n; int enabled, reduced, tikhonov;
     float flattening; int strained;
     if (!(iss >> n >> enabled >> reduced >> tikhonov >> g_anchorMode >> flattening >> strained)) continue;
+    if (n < 1 || n > HANGPRINTER_MAX_ANCHORS) {
+      std::cout << "invalid\n";
+      continue;
+    }
     std::vector<std::array<float,3>> a(n);
     for (auto &v : a) for (auto &x : v) iss >> x;
     FlexConfig c;
@@ -32,15 +37,18 @@ int main() {
     float lines[HANGPRINTER_MAX_ANCHORS]{}, seed[3];
     for (size_t i=0;i<n;++i) iss >> lines[i];
     for (auto &v : seed) iss >> v;
-    for (size_t i=0;i<n;++i) {
-      float zVal = 0.0F;
-      if (iss >> zVal) c.initialStorageTension[i] = zVal;
-      else break;
+    if (!read_probe_settings(iss, n, c)) {
+      std::cout << "invalid\n";
+      continue;
     }
-    Flex f(a); f.ApplyConfig(c,n);
+    Flex f(a);
+    try { f.ApplyConfig(c,n); } catch (std::invalid_argument const &) {
+      std::cout << "invalid\n";
+      continue;
+    }
     auto start=std::chrono::steady_clock::now();
     auto r=SolveHybrid(f,lines,seed,1e-3F,1e-3F,3,30,n);
     double us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
-    std::cout << r.converged << ' ' << r.pos[0] << ' ' << r.pos[1] << ' ' << r.pos[2] << ' ' << r.cost << ' ' << r.iterations << ' ' << us << '\n';
+    std::cout << (r.status == HP_FORWARD_CONVERGED) << ' ' << r.pos[0] << ' ' << r.pos[1] << ' ' << r.pos[2] << ' ' << r.cost << ' ' << r.iterations << ' ' << us << '\n';
   }
 }

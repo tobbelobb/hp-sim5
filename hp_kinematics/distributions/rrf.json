@@ -1,12 +1,17 @@
 {
   "sha256": {
-    "ForwardWorkspace.h": "50ba9083be3ae354f6088d1b950ec28ed80b6bf00bede4af1b4e5635bc934e19",
-    "SwivelPulley.h": "06bf36a1dc039d12842f5b05a8d320a8fb35fdf1c9d957a5d4d26c3e6e115b10",
+    "ForwardWorkspace.h": "d82f4b1c866b8e96b49c0fd57ba41238a660bf064d878bafab2264b714e32438",
+    "SwivelPulley.h": "c28b961be75e9a0864abc3373c40cf6e20a89b7a3e6a789ef4b94f72b94e560b",
+    "axis_prediction.h": "0f6e2f8812d807b7086119448efc50e4eda4b59394ae947fea6270dad7eeafaa",
+    "drum_transform.h": "54d37403e9c87f454a41a4857e3c159c0b6e83aea5325d8ef9f7a51fc582679a",
+    "equilibrium.h": "358e668954614fe9043e0eeae69d44010caceeebbf75b0976e3aa82e742b79c9",
+    "forward_solver.h": "080ae87cfafa9c63fbabd3315a5bcb916844ca81a179fc0555b56e25efddcb3b",
     "hangprinter_homing.h": "5c3821f3de64d6be4b20a7c932ce04e5616396684eb4672eec8ce53f0780b9c9",
+    "line_geometry.h": "981636ebeffb4e0ce2a1f75b271b0e2bd94108f24dc8546572c34e1245c5ff28",
     "line_transforms.h": "173a39f59c2da4a8a5d8e70098d49663ad8b9d7feccc9507c90abfe3f272b38f",
-    "physics_state.h": "45467c1eb017b6f789d4a7a3ad763f24357db155277287adc47426a318e353d9",
-    "sheave_route.h": "1bd956f4d6f7081aa1628121d5523a384a586ec7e919d917f9c863c25a8de301",
-    "spool_history.h": "3b49a763aa6688462f6ca2ec4bca731d5ece6672f27efd8ee00056d540a8eb4a"
+    "physics_state.h": "d4ab906ea8a9aa653873ea2193abf09ff6d71faeeedf8f2dff2feb76dac9c59e",
+    "sheave_route.h": "a41e2f06e1156e1632b2b1ef2e6345a5a05501cdf38c7dd82c497760f52d99b9",
+    "spool_history.h": "10950186be0dc812b5449e999be773982ff23c7e96d2f604e1e9fc53d4492c38"
   },
-  "version": "0.1.0"
+  "version": "0.4.1"
 }

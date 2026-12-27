@@ -108,7 +108,7 @@ hp_physics_state_init_home(hp_physics_state *st, uint16_t num_axes,
     int spool_active = (active_flags & HP_PHYSICS_FLAG_SPOOL_HISTORY) ? 1 : 0;
     int uncertain = (active_flags & HP_PHYSICS_FLAG_UNCERTAIN) ? 1 : 0;
     for (uint16_t i = 0u; i < (uint16_t)HP_PHYSICS_MAX_AXES; ++i) {
-        double omr0 = (omr_init_per_axis && i < n) ? omr_init_per_axis[i] : 0.0;
+        double omr0 = (omr_init_per_axis && i < n) ? omr_init_per_axis[i] : 0;
         hp_spool_axis_init(&st->spool[i], omr0, (i < n && spool_active) ? 1 : 0);
         if (i < n && uncertain)
             hp_spool_mark_uncertain(&st->spool[i], 1);
@@ -204,7 +204,7 @@ hp_physics_state_commit_axes(hp_physics_state *st, const double *targets,
         int moved = 0;
         for (uint16_t i = 0u; i < n; ++i) {
             double prev = by_enc ? st->spool[i].enc_mm : st->spool[i].rest_mm;
-            if (!isfinite(prev) || fabs(targets[i] - prev) > 0.0) {
+            if (!isfinite(prev) || fabs(targets[i] - prev) > 0) {
                 moved = 1;
                 st->spool[i].count = 0u;
             }

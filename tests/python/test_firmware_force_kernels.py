@@ -1,7 +1,6 @@
 """Compare the actual firmware QP kernels with an independent bounded solve."""
 import ctypes
 from pathlib import Path
-import re
 import subprocess
 
 import numpy as np
@@ -13,51 +12,54 @@ ANCHORS = np.array([[0., -1900., -280.], [1900., 0., -280.], [0., 1900., -280.],
                     [-1900., 0., -280.], [0., 0., 1900.]])
 
 
-def function(source, name):
-    match = re.search(r'static\s+(?:inline\s+)?(?:void|bool|int)\s+' + name + r'\([^;]*?\)\s*\{', source)
-    assert match, name
-    end, depth = match.end(), 1
-    while depth:
-        depth += (source[end] == '{') - (source[end] == '}')
-        end += 1
-    return source[match.start():end]
-
-
 @pytest.fixture(scope='module', params=['rrf', 'klipper'])
 def kernel(request, tmp_path_factory):
     rrf = request.param == 'rrf'
-    path = ('RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp'
-            if rrf else 'klipper/klippy/chelper/kin_winch.c')
-    source = (ROOT / path).read_text()
-    names = ['chol_decompose', 'chol_solve', 'factor_gram', 'solve_box_min_norm'] if rrf else [
-        'chol_decompose_spd', 'chol_solve_spd', 'factor_gram', 'solve_box_min_norm']
-    scalar = 'float' if rrf else 'double'
-    code = '''#include <cmath>
-#include <algorithm>
-#define HANGPRINTER_MAX_ANCHORS 8
-#define HANGPRINTER_MAX_ROWS 6
-#define WINCH_MAX_ANCHORS 26
-#define WINCH_MAX_ROWS 6
-'''
-    code += '\n'.join(function(source, name) for name in names)
-    code += f'''
-extern "C" void probe(int rows, int n, const double *matrix, const double *load,
-                      const double *lower, const double *upper, double *result) {{
-    {scalar} a[6*26], f[6], l[26], u[26], t[26];
+    include = ROOT / ('RRF/ReprapFirmware/src/Movement/Kinematics' if rrf else 'klipper/klippy/chelper')
+    code = r"""
+#ifdef __cplusplus
+#define HP_EQ_MAX_AXES 8
+#else
+#define HP_EQ_MAX_AXES 26
+#endif
+#include "equilibrium.h"
+#ifdef __cplusplus
+extern "C"
+#endif
+int probe(int rows, int n, const double *matrix, const double *load,
+          const double *lower, const double *upper, double *result, int soft, int ignore) {
+    hp_line_scalar a[6*HP_EQ_MAX_AXES], f[6], l[HP_EQ_MAX_AXES], u[HP_EQ_MAX_AXES], t[HP_EQ_MAX_AXES];
+    if (rows < 1 || rows > 6 || n < 1 || n > HP_EQ_MAX_AXES) return HP_FORCE_INVALID;
     for (int i=0; i<rows*n; ++i) a[i]=matrix[i];
     for (int i=0; i<rows; ++i) f[i]=load[i];
-    for (int i=0; i<n; ++i) {{ l[i]=lower[i]; u[i]=upper[i]; }}
-    solve_box_min_norm(a,rows,n,f,.001,l,u,100,.001,t);
-    for (int i=0; i<n; ++i) result[i]=t[i];
-}}
-'''
+    for (int i=0; i<n; ++i) { l[i]=lower[i]; u[i]=upper[i]; }
+    const hp_force_problem problem = {rows,n,a,f,.001,.001,100};
+    const hp_force_limits limits = {l,u,ignore};
+    int status;
+    if (soft) {
+        hp_soft_workspace work;
+        status = hp_solve_soft_forces(&problem, &limits, HP_FORCE_TENSION_ONLY, .75, &work, t);
+    } else {
+        hp_box_workspace work;
+        status = hp_solve_bounded_tensions(&problem, &limits, &work, t);
+    }
+    if (status != HP_FORCE_INVALID)
+        for (int i=0; i<n; ++i) result[i]=t[i];
+    return status;
+}
+"""
     directory = tmp_path_factory.mktemp('firmware-force')
-    cpp, library = directory / 'probe.cpp', directory / 'probe.so'
-    cpp.write_text(code)
-    subprocess.run(['g++', '-std=c++17', '-O2', '-shared', '-fPIC', str(cpp), '-o', str(library)], check=True)
-    solve = ctypes.CDLL(str(library)).probe
+    source, library = directory / ('probe.cpp' if rrf else 'probe.c'), directory / 'probe.so'
+    source.write_text(code)
+    compiler = ['g++', '-std=c++17'] if rrf else ['gcc', '-std=c99']
+    subprocess.run([*compiler, '-I', include, '-O2', '-shared', '-fPIC', source, '-lm', '-o', library], check=True)
+    probe = ctypes.CDLL(str(library)).probe
     array = np.ctypeslib.ndpointer(dtype=np.float64, flags='C_CONTIGUOUS')
-    solve.argtypes = [ctypes.c_int, ctypes.c_int, *([array]*5)]
+    probe.argtypes = [ctypes.c_int, ctypes.c_int, *([array]*5), ctypes.c_int, ctypes.c_int]
+
+    def solve(*args, soft=False, ignore=False):
+        return probe(*args, soft, ignore)
+
     return solve, rrf
 
 
@@ -80,38 +82,40 @@ def test_qp_continues_when_a_released_cable_reaches_its_opposite_bound(kernel):
             if rrf:
                 matrix, load, lower, upper = [v.astype(np.float32).astype(np.float64) for v in (matrix, load, lower, upper)]
             result = np.zeros(5)
-            solve(len(load), 5, matrix, load, lower, upper, result)
+            assert solve(len(load), 5, matrix, load, lower, upper, result) == 1
             reference = lsq_linear(np.vstack([matrix, np.sqrt(.001)*np.eye(5)]),
                 np.r_[load, np.zeros(5)], bounds=(lower, upper), tol=1e-12).x
             np.testing.assert_allclose(result, reference, atol=.002, rtol=0)
             assert np.all(result >= lower-1e-5) and np.all(result <= upper+1e-5)
 
 
-@pytest.fixture(scope='module')
-def rrf_tikhonov(tmp_path_factory):
-    """Compile the real RRF Tikhonov body against the standalone flex harness."""
-    directory = tmp_path_factory.mktemp('rrf-tikhonov')
-    dev = ROOT / 'hp_kinematics/dev/flex'
-    source = (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp').read_text()
-    start = source.index('void HangprinterKinematics::StaticForcesTikhonov(')
-    end = source.index('void HangprinterKinematics::StaticForcesQp(', start)
-    body = source[start:end].replace('HangprinterKinematics::', 'Flex::').replace('HANGPRINTER_MAX_ROWS', '6')
-    (directory / 'tikhonov.cpp').write_text('#include "force_solver.hpp"\n' + body)
-    executable = directory / 'probe'
-    subprocess.run(['g++', '-O2', '-std=c++20', f'-I{dev}', str(dev/'flex.cpp'),
-        str(dev/'flex_qp.cpp'), str(directory/'tikhonov.cpp'), str(dev/'test_driver.cpp'),
-        '-o', str(executable)], check=True)
-    return executable
+def test_full_capacity_rank_deficient_and_pinned_axes(kernel):
+    solve, rrf = kernel
+    n = 8 if rrf else 26
+    # Coincident directions make the Gram matrix singular without the ridge.
+    matrix = np.zeros((6, n))
+    matrix[2] = 1.
+    load = np.array([0., 0., 2.*n, 0., 0., 0.])
+    lower, upper = np.zeros(n), np.full(n, np.inf)
+    lower[0] = upper[0] = 3.
+    result = np.zeros(n)
+    assert solve(6, n, matrix, load, lower, upper, result) == 1
+    assert result[0] == 3.
+    np.testing.assert_allclose(result[1:], (2.*n - 3.) / (n - 1 + .001), atol=1e-5, rtol=0)
 
 
-def test_rrf_tikhonov_keeps_soft_minimum_and_hard_physical_limits(rrf_tikhonov):
+def test_tikhonov_keeps_soft_minimum_and_hard_physical_limits(kernel):
+    probe, _ = kernel
+
     def solve(position, mass=.081, upper=170., ignore_pretension=0):
-        values = [5, 1, 0, ignore_pretension, mass, .001, 0., 0., 0, *position,
-                  *ANCHORS.ravel(), *([3.]*5), *([upper]*5),
-                  *([1.]*5), *([1.]*5), *([0.]*5), *([0.]*15)]
-        result = subprocess.run([str(rrf_tikhonov)], input=' '.join(map(str, values))+'\n',
-                                text=True, capture_output=True, check=True)
-        return np.array(list(map(float, result.stdout.split())))[:5]
+        vectors = ANCHORS - position
+        matrix = np.ascontiguousarray((vectors / np.linalg.norm(vectors, axis=1)[:, None]).T)
+        load = np.array([0., 0., mass*9.81])
+        result = np.zeros(5)
+        assert probe(3, 5, matrix, load, np.full(5, 3.), np.full(5, upper), result,
+                     soft=True, ignore=ignore_pretension) >= 0
+        return result
+
     tensions = solve([0., 0., 0.])
     assert .2 < max(3.-tensions) < .3
     for ignore in (0, 1):

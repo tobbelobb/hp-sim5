@@ -42,6 +42,7 @@ def main():
                 "-q", "-o", "addopts=", "tests/python/test_swivel_pulleys.py",
                 "tests/python/test_rrf_spool_history.py", "tests/python/test_rrf_sheave_numeric.py",
                 "tests/python/test_kinematics_contract.py",
+                "tests/python/test_comparison_ranges.py",
             ])
         finally:
             os.environ.pop("HP_KINEMATICS_STAGE")

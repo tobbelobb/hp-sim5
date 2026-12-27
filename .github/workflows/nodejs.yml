@@ -204,6 +204,35 @@ jobs:
       - name: Fast tests
         if: github.event_name == 'push' && matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh core
+      - name: Cache the RRF release compiler archive
+        if: github.event_name == 'push' && matrix.suite == 'services'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rrf-arm.tar.xz
+          key: rrf-arm-gnu-15.2.rel1-x86_64-59789328
+      - name: Cross-compile the Hangprinter and planner objects for three Duet boards
+        if: github.event_name == 'push' && matrix.suite == 'services'
+        run: |
+          git submodule update --init --depth 1 --jobs 2 RRF/CoreN2G RRF/FreeRTOS
+          archive="$RUNNER_TEMP/rrf-arm.tar.xz"
+          if [[ ! -f "$archive" ]]; then
+            curl --fail --location --retry 3 --output "$archive" \
+              https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz
+          fi
+          echo "597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/rrf-arm"
+          tar -xJf "$archive" -C "$RUNNER_TEMP/rrf-arm" --strip-components=1 --wildcards \
+            '*/bin/arm-none-eabi-g++' '*/bin/arm-none-eabi-as' '*/bin/arm-none-eabi-size' '*/bin/arm-none-eabi-nm' \
+            '*/arm-none-eabi/bin/as' '*/arm-none-eabi/include/*' '*/libexec/gcc/arm-none-eabi/*/cc1plus' \
+            '*/lib/gcc/arm-none-eabi/*/include/*' '*/lib/gcc/arm-none-eabi/*/include-fixed/*'
+          .venv/bin/python hp_kinematics/tools/check_rrf_board.py --planner \
+            --prefix "$RUNNER_TEMP/rrf-arm/bin/arm-none-eabi-" --json "$RUNNER_TEMP/rrf-board.json"
+      - name: Save RRF object sizes and stack frames
+        if: github.event_name == 'push' && matrix.suite == 'services'
+        uses: actions/upload-artifact@v6
+        with:
+          name: rrf-board
+          path: ${{ runner.temp }}/rrf-board.json
       - name: Research and firmware tests
         if: github.event_name == 'push' && matrix.suite == 'services'
         run: scripts/run_ci_tests.sh services

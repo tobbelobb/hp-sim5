@@ -20,6 +20,8 @@ def headers(target):
         name, data = path.name, path.read_bytes()
         if target == "rrf":
             name = RRF_NAMES.get(name, name)
+            for original, installed in RRF_NAMES.items():
+                data = data.replace(f'#include "{original}"'.encode(), f'#include "{installed}"'.encode())
         elif name == "line_transforms.h":
             # Keep the existing chelper ABI without touching other numeric types.
             declaration = b"typedef float hp_line_scalar;"

@@ -1,4 +1,3 @@
-#include <limits>
 #include "force_solver.hpp"
 
 void Flex::StaticForcesQp(
@@ -22,27 +21,14 @@ void Flex::StaticForcesQp(
 	if (!cfg.ignoreGravity) {
 		wrench[2] = cfg.massKg * cfg.g;
 	}
-	out.requestedForce[0] = wrench[0];
-	out.requestedForce[1] = wrench[1];
-	out.requestedForce[2] = wrench[2];
-
-	float L[HANGPRINTER_MAX_ANCHORS];
-	float U[HANGPRINTER_MAX_ANCHORS];
-	std::fill_n(L, numAnchors, 0.0);
-	std::fill_n(U, numAnchors, std::numeric_limits<float>::infinity());
-	for (size_t i = 0; i < numAnchors; ++i) {
-		const float li = cfg.ignorePretension ? 0.0 : (cfg.Tmin ? cfg.Tmin[i] : 0.0);
-		float ui = (cfg.Tmax ? cfg.Tmax[i] : std::numeric_limits<float>::infinity());
-		if (ui < li) {
-			ui = li;
-		}
-		L[i] = li;
-		U[i] = ui;
+	std::copy_n(wrench, 3, out.requestedForce);
+	const hp_force_problem problem = { hasAttachments ? 6 : 3, static_cast<int>(numAnchors), A, wrench,
+	                                   hasAttachments ? cfg.lambdaMoments : cfg.lambda, cfg.tol, cfg.maxItersTarget };
+	const hp_force_limits limits = { cfg.Tmin, cfg.Tmax, cfg.ignorePretension };
+	hp_box_workspace work;
+	if (hp_solve_bounded_tensions(&problem, &limits, &work, T) == HP_FORCE_INVALID) {
+		std::fill_n(T, numAnchors, 0.0F);
 	}
-
-	solve_box_min_norm(A, hasAttachments ? 6 : 3, numAnchors, wrench,
-		hasAttachments ? cfg.lambdaMoments : cfg.lambda, L, U,
-		cfg.maxItersTarget, cfg.tol, T);
 
 	applyA(A, numAnchors, T, out.achievedForce);
 	out.residual[0] = out.requestedForce[0] - out.achievedForce[0];

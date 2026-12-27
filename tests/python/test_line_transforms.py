@@ -316,3 +316,90 @@ int main(void) {
     assert ext_short == pytest.approx(50.0 * (1000.0 / 20000.0 + 0.1), abs=1e-5)
     assert ext_long == pytest.approx(50.0 * (3000.0 / 20000.0 + 0.1), abs=1e-5)
     assert omr_med == pytest.approx((50.0 / 20000.0) / (1.0 + 50.0 / 20000.0), abs=1e-12)
+
+
+@pytest.fixture(scope='module')
+def hp5r_spring_replay():
+    """An instrumented, unlayered simulator fixture, kept outside Autocal."""
+    from machines import machine
+
+    machine_spec = machine('hp5_pulley_reduced')
+    assert not machine_spec['line_layering']
+    config = (ROOT / machine_spec['rrf_config']).read_text()
+    fields = {'M666': {}, 'M669': {}}
+    for line in config.splitlines():
+        words = line.partition(';')[0].split()
+        if words and words[0] in fields:
+            for word in words[1:]:
+                fields[words[0]][word[0]] = tuple(map(float, word[1:].split(':')))
+    replay = subprocess.run(
+        ['node', ROOT / 'tests/fixtures/kinematics/hp5r_spring_replay.mjs'],
+        cwd=ROOT, check=True, text=True, capture_output=True)
+    data = json.loads(replay.stdout)
+    assert len(data['frames']) == 32
+    assert {path['name'] for path in data['paths']} == (
+        {f'CablePath{axis}{side}' for axis in 'ABCD' for side in 'LR'}
+        | {f'CablePathI{i}' for i in range(4)})
+    return fields['M666'], fields['M669'], data
+
+
+@pytest.mark.parametrize('directory,compiler', HEADERS)
+def test_hp5r_spring_length_matches_free_spans_and_realised_tension(
+        directory, compiler, tmp_path, hp5r_spring_replay):
+    params, anchors, data = hp5r_spring_replay
+    source = tmp_path / ('spring.c' if compiler == 'cc' else 'spring.cpp')
+    source.write_text(r'''
+#include <stdio.h>
+#include "axis_prediction.h"
+int main(void) {
+    double u, n, guy, extra, ea, home, distance, tension;
+    while (scanf("%lf%lf%lf%lf%lf%lf%lf%lf", &u, &n, &guy, &extra, &ea, &home, &distance, &tension) == 8) {
+        const hp_span_model span = {(hp_line_scalar)u, (hp_line_scalar)n, (hp_line_scalar)guy,
+            (hp_line_scalar)extra, (hp_line_scalar)ea, 0, 0};
+        const hp_winding_model winding = {0, 0, 0, 0};
+        hp_axis_prediction result;
+        if (!hp_predict_axis(&span, &winding, distance, tension * u * n, home, 0, NULL, NULL, &result))
+            return 1;
+        printf("%.12g %.12g\n", (double)hp_spring_length(&span, home), -result.span_correction_mm * u);
+    }
+    return 0;
+}
+''')
+    binary = tmp_path / 'spring'
+    subprocess.run([compiler, '-I', ROOT / directory, source, '-lm', '-o', binary], check=True)
+
+    inputs, observations = [], []
+    for path_index, path in enumerate(data['paths']):
+        axis = path['name'].removeprefix('CablePath')[0]
+        index = 'ABCDI'.index(axis)
+        u, n, guy = (params[key][index] for key in ('U', 'N', 'Y'))
+        assert params['S'][0] == path['ea']
+        # A-D each have three free segments between the two effector
+        # pinholes. The I paths have no such return. Exclude wheel storage.
+        extra = 0. if axis == 'I' else 85.512
+        if extra:
+            assert sum(path['spans'][2:5]) == pytest.approx(extra, abs=.001)
+        home = math.hypot(*anchors[axis])
+        for frame in data['frames']:
+            sample = frame['samples'][path_index]
+            distance = math.dist(anchors[axis], frame['xyz'])
+            for length in (extra, 0.):
+                inputs.append((u, n, guy, length, path['ea'], home, distance, sample['tension']))
+            observations.append((path, sample, extra))
+
+    run = subprocess.run([binary], check=True, text=True, capture_output=True,
+                         input=''.join(' '.join(map(str, row)) + '\n' for row in inputs))
+    rows = [tuple(map(float, row.split())) for row in run.stdout.splitlines()]
+    assert len(rows) == 2 * len(observations)
+    errors, omitted = [], []
+    for (path, sample, extra), (spring, stretch), (_, baseline) in zip(observations, rows[::2], rows[1::2]):
+        assert spring == pytest.approx(sum(path['spans']), abs=.05)
+        # Compare extension at the realised per-strand load, independent of
+        # which load the static controller would have chosen for this pose.
+        assert sample['stretch'] > 0
+        errors.append(abs(stretch / sample['stretch'] - 1))
+        if extra:
+            omitted.append(1 - baseline / sample['stretch'])
+    print(f'{directory}: worst relative error {max(errors):.5%}, omitted return {min(omitted):.5%}–{max(omitted):.5%}')
+    assert max(errors) < .005
+    assert .018 < min(omitted) <= max(omitted) < .021
