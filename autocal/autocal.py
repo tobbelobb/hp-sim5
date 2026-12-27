@@ -9,6 +9,7 @@ from pathlib import Path
 import queue
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -64,6 +65,20 @@ from autocal.sweep_strategy import (
 )
 
 
+# Exit code of collect_sweep_data.mjs when it could not confirm that the motors hold position.
+MOTORS_NOT_HELD_EXIT_CODE = 4
+# The collector may spend 5 s putting the motors back in position mode before it exits.
+COLLECTOR_STOP_TIMEOUT_S = 10.0
+
+
+def _stop_collector(process, log) -> None:
+    """Stop the collector, leaving it time to hold the motors, and say so if it could not."""
+    _stop_process(process, COLLECTOR_STOP_TIMEOUT_S)
+    if process.wait() in (MOTORS_NOT_HELD_EXIT_CODE, -signal.SIGKILL):
+        log("; MOTORS MAY STILL BE PULLING: the collector could not confirm position mode. "
+            "Use the emergency stop if the machine is not at rest.")
+
+
 class BrowserCollector:
     """Run sequential collection commands over one persistent simulator bridge process."""
 
@@ -100,8 +115,7 @@ class BrowserCollector:
         process, self.process = self.process, None
         try:
             if force:
-                _stop_process(process)
-                process.wait()
+                _stop_collector(process, self.log_line)
                 return
             try:
                 process.stdin.close()
@@ -109,8 +123,7 @@ class BrowserCollector:
                 pass
             process.wait(timeout=12)
         except subprocess.TimeoutExpired:
-            _stop_process(process)
-            process.wait()
+            _stop_collector(process, self.log_line)
         finally:
             with process.stdout:
                 for line in process.stdout:
@@ -589,7 +602,7 @@ def _full_auto_loop(
             if code:
                 raise subprocess.CalledProcessError(code, cmd)
         finally:
-            _stop_process(process)
+            _stop_collector(process, _log_console)
 
     if _full_auto_stop_path(dataset_path).exists():
         _log_console("; Stop requested. No settings applied.")

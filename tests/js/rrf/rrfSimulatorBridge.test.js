@@ -339,6 +339,8 @@ test.each([
     await expect(context.sendGcodeLine('G1 X400')).rejects.toThrow(/RRF reply failed.*HPSIM_RESET/);
     await expect(context.sendGcodeLine('G1 X0')).rejects.toThrow(context.motionGuard.fault);
     expect(calls).toBe(1);
+    // Holding real motors must not wait for a reset that only a simulator can acknowledge.
+    expect((await context.sendUrgentGcodeLine('M569.4 P40.0 T0.0')).reply).toBe('ok');
     const { session } = context.motionGuard.prepare({ type: 'reset' });
     context.motionGuard.observe({ type: 'reset_ack', session });
     expect((await context.sendGcodeLine('M114')).reply).toBe('ok');

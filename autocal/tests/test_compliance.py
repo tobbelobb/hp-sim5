@@ -1127,7 +1127,7 @@ def test_adaptive_probe_schedule_during_joint_collection(tmp_path, monkeypatch):
         ))
         monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
         monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
-        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
+        monkeypatch.setattr(ac, "_stop_collector", lambda *_args: None)
         monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
         monkeypatch.setattr(ac, "apply_calibration", lambda *a, **kw: None)
 

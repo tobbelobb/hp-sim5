@@ -280,12 +280,12 @@ def _start_rrf_simulator(port: int, *, sim_config: Optional[str] = None) -> subp
     )
 
 
-def _stop_process(proc: Optional[subprocess.Popen]) -> None:
+def _stop_process(proc: Optional[subprocess.Popen], timeout_s: float = 3.0) -> None:
     if not proc or proc.poll() is not None:
         return
     proc.terminate()
     try:
-        proc.wait(timeout=3.0)
+        proc.wait(timeout=timeout_s)
     except subprocess.TimeoutExpired:
         proc.kill()
 

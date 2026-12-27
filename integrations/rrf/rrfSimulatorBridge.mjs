@@ -83,10 +83,14 @@ export function createGcodeBridge({
     return result;
   };
 
+  // Stopping real motors must still work after a lost reply has failed the motion session.
+  const sendUrgentGcodeLine = sim ? sendGcodeLine : (line, options) => bridge.sendGCode(line, options);
+
   return {
     bridge,
     ...helpers,
     sendGcodeLine,
+    sendUrgentGcodeLine,
     simulationClock,
   };
 }
