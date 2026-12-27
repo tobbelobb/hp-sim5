@@ -942,6 +942,9 @@ def test_bundle_workspace_excludes_heavy_artifacts(tmp_path):
     assert "autocal/autocal.py" in names
     assert "scripts/autocal_headless.mjs" in names
     assert "RRF/CMakeLists.txt" in names
+    assert {"RRF/copy_kinematics.cmake", "hp_kinematics/bindings/calibration.mjs",
+            "tests/fixtures/kinematics/autocal-stress-spools.json", "scripts/first_print.mjs", "scripts/bed_plane.mjs",
+            "autocal/tools/first_print.py", "autocal/tools/print_artifact.py"} <= names
     assert "public/wasm/cable_solver.wasm" in names
     assert not any(n.startswith("node_modules/") or "/.git/" in n or n.startswith("autocal/data/references/") for n in names)
 

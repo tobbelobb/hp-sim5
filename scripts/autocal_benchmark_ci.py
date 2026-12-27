@@ -39,7 +39,7 @@ def should_run(candidate, rows, parent):
                 and row.get('settings') == candidate['settings'] and row.get('scorer') == candidate['scorer']
                 and row.get('runner_arch') == candidate.get('runner_arch')]
     last = max(matching, key=lambda row: row['recorded_at'], default={})
-    return last.get('status') != 'ok'
+    return last.get('status') != 'ok' or last.get('first_print', {}).get('status') == 'infrastructure-error'
 
 
 def metrics_table(current, baseline=None):
@@ -57,6 +57,13 @@ def metrics_table(current, baseline=None):
 def review_measurement(current, rows, *, smoke=None):
     machine, commit = current['machine'], current['commit']
     heading = [f'### Autocal {machine} at {commit[:12]}', '']
+    if trial := current.get('first_print'):
+        line = f"First print **{trial['status']}**."
+        if 'path_p95_mm' in trial:
+            line += (f" Path p95 {trial['path_p95_mm']:.3f} mm."
+                     f" Maximum dimension error {trial['dimension_max_mm']:.3f} mm."
+                     f" Ready after {trial['time_to_ready_s']:.1f} simulated seconds.")
+        heading += [line, '']
     if smoke in ('success', 'failure'):
         heading += [f'HP5r replay and smoke on this revision: **{smoke}**.', '']
     if current['status'] != 'ok':

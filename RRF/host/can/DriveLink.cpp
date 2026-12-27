@@ -79,6 +79,14 @@ void HostDriveLink::SendRow(const std::string& row) noexcept
     if (Connected()) Write("C " + row + "\n");
 }
 
+bool HostDriveLink::RequestBedMap() noexcept
+{
+    std::lock_guard<std::recursive_mutex> lock(gLinkMutex);
+    std::string answer;
+    return Connected() && Write("B " + std::to_string(HostCanCapture::Now()) + "\n")
+        && ReadLine(answer) && answer == "ready";
+}
+
 HostDriveLink::Event HostDriveLink::Send(const CanMessageBuffer& frame) noexcept
 {
     std::lock_guard<std::recursive_mutex> lock(gLinkMutex);

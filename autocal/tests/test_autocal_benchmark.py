@@ -67,6 +67,7 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
     output.mkdir(parents=True, exist_ok=True)
     row = measurement(git('rev-parse', 'HEAD'), machine, ci=True)
     log = output / f'{machine}-{row["measurement_id"].replace(":", "-")}.log'
+    first_print = os.environ.get('AUTOCAL_FIRST_PRINT') == '1'
     try:
         row['environment'] = dependency_environment((ROOT / 'node_modules').resolve())
         base, scene, truth_mm = prepare_benchmark_scene(machine, dataset.parent, ROOT)
@@ -75,6 +76,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         override = {'scene': scene} if scene is not None and not use_default_scene else {}
         if os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1':
             override['prebuilt'] = True
+        if first_print:
+            override['save_print_start'] = True
         result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)
@@ -109,6 +112,23 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
             if source.is_file():
                 diagnostics.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, diagnostics / source.name)
+    if first_print:
+        # Keep the calibration timing and status independent of print results.
+        from autocal.tools.first_print import DEFAULT_LIMITS, evaluate_case
+        row['first_print'] = dict(status='infrastructure-error')
+        try:
+            report = evaluate_case(dataset, output, truth_mm, 75, ['print'], ['calibrated'], DEFAULT_LIMITS)
+            trial = report['runs']['print/calibrated']
+            row['first_print'] = dict(status=trial['status'], homing=report['homing'], align_bed=report['align_bed'],
+                                      failures=trial.get('failures', []))
+            if scores := trial.get('metrics'):
+                row['first_print'].update(path_p95_mm=scores['path']['p95_mm'],
+                                          dimension_max_mm=scores['dimensions']['max_mm'],
+                                          time_to_ready_s=trial['time_to_ready_s'])
+        finally:
+            (output / name).write_text(results_text([row]))
+        print(machine, 'first print', row['first_print'], trial.get('reason', ''))
+        assert trial['status'] != 'infrastructure-error', trial
 
 
 @pytest.mark.slow
