@@ -87,8 +87,9 @@ from the identical post-collection state. `initial` boots the original settings
 without M501. `exact-anchors` replaces only anchor coordinates, expressed in
 Autocal's print convention with the last anchor over the origin for 3D machines.
 `exact-config` also supplies the scene's common rope EA and the fixed-radius
-flattening parameter where specified. Friction, hysteresis and servo dynamics
-remain in the plant. The paired statistic is calibrated path p95 minus control
+flattening parameter where specified. Every arm uses the same perfect
+tracking and retains the scene's cable friction and hysteresis settings.
+The paired statistic is calibrated path p95 minus control
 path p95 in mm. Negative values favor calibration. Check pair counts because
 a failed search yields no geometric score.
 
