@@ -54,10 +54,11 @@ export function createMotorHold(motorIds, sendGcode, {
 
   const hold = async () => {
     await settle(inFlightWaitMs);
+    // Checked before the hold: a command answered while the hold awaits its reply may have undone it.
+    const hadPending = pending.size > 0;
     let problem = await sendHold();
-    if (pending.size) {
+    if (hadPending) {
       await settle(lateWaitMs);
-      // The late command may have undone the first hold.
       if (!pending.size) problem = await sendHold();
     }
     if (!problem && (pending.size || lost)) {

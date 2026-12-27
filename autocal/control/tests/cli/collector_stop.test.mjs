@@ -76,6 +76,22 @@ describe('stopping a collection holds the motors', () => {
     expect(result.code).toBe(143);
   }, 15000);
 
+  test('a command answered while the first hold awaits its reply is followed by another hold', async () => {
+    const events = [];
+    const result = await stopCollectorMidCommand(async line => {
+      if (line === HOLD) {
+        events.push('hold');
+        await wait(800);
+        return HELD;
+      }
+      await wait(1400);
+      events.push('command');
+      return '';
+    }, child => child.kill('SIGTERM'));
+    expect(events).toEqual(['hold', 'command', 'hold']);
+    expect(result.code).toBe(143);
+  }, 15000);
+
   test('losing the reader of its output stops the collector', async () => {
     const result = await stopCollectorMidCommand(slowly(300), child => {
       child.stdout.destroy();
@@ -127,6 +143,18 @@ describe('createMotorHold', () => {
     motors.run(() => wait(100).then(() => sent.push(TORQUE)));
     expect(await motors.stop()).toBe(true);
     expect(sent).toEqual([HOLD, TORQUE, HOLD]);
+  });
+
+  test('holds again when a torque command takes effect before the first hold is acknowledged', async () => {
+    const applied = [];
+    const motors = createMotorHold(MOTORS, async line => {
+      applied.push(line);
+      await wait(200);
+      return { reply: HELD };
+    }, { inFlightWaitMs: 20 });
+    motors.run(() => wait(100).then(() => applied.push(TORQUE)));
+    expect(await motors.stop()).toBe(true);
+    expect(applied).toEqual([HOLD, TORQUE, HOLD]);
   });
 
   test.each([
