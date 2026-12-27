@@ -120,8 +120,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
             report = evaluate_case(dataset, output, truth_mm, 75, ['print'], ['calibrated'], DEFAULT_LIMITS)
             trial = report['runs']['print/calibrated']
             row['first_print'] = dict(status=trial['status'], homing=report['homing'], align_bed=report['align_bed'],
-                                      velocity_feedforward=report['velocity_feedforward'],
-                                      failures=trial.get('failures', []))
+                                      servo_tracking=report['servo_tracking'],
+                                      calibration_tracking=report['calibration_tracking'], failures=trial.get('failures', []))
             if scores := trial.get('metrics'):
                 row['first_print'].update(path_p95_mm=scores['path']['p95_mm'],
                                           dimension_max_mm=scores['dimensions']['max_mm'],

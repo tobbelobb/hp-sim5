@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
+import { closedLoopServoSpeedupOf, normalizeServoSpeedup, reportedServoSpeedup } from '../hp-sim-3d/app/servo-tracking.js';
 import { ExtruderComponent } from '../hp-sim-3d/app/hangprinter_extruder.js';
 import { PositionComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { sampleForceObservation } from '../hp-sim-3d/app/forceObservation.js';
@@ -25,7 +26,7 @@ if (hash(scene) !== start.baked_scene_sha256 || start.queue_length !== 0 || star
 }
 const sim = createHeadlessWorld(scene, {
   baked: true, printContact: true, closedLoopMotorsEnabled: true,
-  closedLoopServoSpeedup: 1, physicsSubsteps: 16, lineLayeringEnabled: start.settings.enableLayering,
+  closedLoopServoSpeedup: normalizeServoSpeedup(spec.servo_tracking), physicsSubsteps: 16, lineLayeringEnabled: start.settings.enableLayering,
 });
 const { world, remote } = sim;
 const engine = world.getResource('cableSolverBackend');
@@ -49,7 +50,6 @@ remote.setExtrusionListener(({ length, pos, landedPos, beadHeight }) => {
   deposits.push([samples.length, length, ...pos.map(v => v * 1000)]);
   if (landedPos) beads.push([samples.length, ...landedPos.map(v => v * 1000), beadHeight * 1000]);
 });
-const currentLimitSteps = {};
 const drives = new SimulatedDrives(sim, { onStep(time, motion) {
   if (time > 180) throw new Error('Drive link exceeded 180 simulated seconds');
   const xyz = tip();
@@ -57,12 +57,6 @@ const drives = new SimulatedDrives(sim, { onStep(time, motion) {
     throw new Error(`Invalid simulation at ${time}s`);
   }
   samples.push([time, ...xyz, motion ? 1 : 0, motion?.get('E') ?? 0, tool?.bedN ?? 0]);
-  for (const { axis, motor } of drives.drives.values()) {
-    const limit = motor.servoCurrentLimit * motor.servoTorqueConstant * motor.servoGearRatio;
-    if (limit > 0 && Math.abs(motor.driveTorque) >= .999 * limit) {
-      currentLimitSteps[axis] = (currentLimitSteps[axis] ?? 0) + 1;
-    }
-  }
   if (samples.length % 10 === 0) {
     const { motors } = sampleForceObservation(world, remote.axisToEntity, Object.keys(remote.axisToEntity),
       { step: samples.length, time });
@@ -88,7 +82,8 @@ try {
   }
   fs.writeFileSync(path.join(work, 'sys/config.g'), [config, ...spec.commands, 'M109 S200', ''].join('\n'));
   fs.copyFileSync(path.join(out, 'job.gcode'), path.join(work, 'gcodes/job.g'));
-  const result = { initial_mm: tip(), dt_s: sim.dt, samples, deposits, loads, beads, currentLimitSteps,
+  const result = { initial_mm: tip(), dt_s: sim.dt, samples, deposits, loads, beads,
+    servo_tracking: reportedServoSpeedup(closedLoopServoSpeedupOf(world)),
     print_contact: Boolean(tool), physics_substeps: world.getResource('physicsSubsteps') };
   // M375 is a synchronous boundary in the same RRF job. Process only the
   // motion sent so far and publish the probe result before RRF plans more.
@@ -99,11 +94,6 @@ try {
     }
     drives.advanceTo(Number(line.slice(2)));
     result.bed_alignment = surveyBed(samples, sim.dt, drives.lastEncoderStep, spec.probes);
-    if (spec.velocity_feedforward) {
-      drives.enableVelocityFeedforward();
-      result.velocity_feedforward = Object.fromEntries([...drives.drives.values()]
-        .filter(d => d.leadScale).map(d => [d.axis, d.motor.servoPosGain]));
-    }
     const map = heightMap(result.bed_alignment.plane);
     fs.writeFileSync(path.join(work, 'sys/sim-probe.csv'), map);
     fs.writeFileSync(path.join(out, 'sim-probe.csv'), map);
@@ -111,7 +101,7 @@ try {
   } }, socket, error => { failure = error; });
   const log = fs.openSync(path.join(out, 'rrf.log'), 'w');
   const child = spawn(spec.binary, ['--vsd', work, '-c', 'sys/config.g', '--gcode', 'gcodes/job.g',
-    '--can-log', 'disable', '--drive-link', socket], { cwd: work, stdio: ['ignore', log, log], timeout: 180000 });
+    '--can-log', 'disable', '--drive-link', socket, ...(spec.probes.length ? ['--simulate-bed-probe'] : [])], { cwd: work, stdio: ['ignore', log, log], timeout: 180000 });
   fs.closeSync(log);
   result.exit_code = await new Promise((resolve, reject) => {
     child.once('error', reject);

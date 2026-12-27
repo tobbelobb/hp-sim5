@@ -50,43 +50,14 @@ export class SimulatedDrives {
     while (this.stepsDone < target) this.step();
   }
 
-  // Optional controller on the receiving side of the step stream. In the
-  // servo's position loop Kp * (target - position), adding velocity/Kp
-  // to the target supplies the planned velocity before tracking error builds.
-  // Keep the nominal step count separate so this lead never accumulates.
-  enableVelocityFeedforward() {
-    const allClosed = this.world.getResource?.('closedLoopMotorsEnabled');
-    const speedup = this.world.getResource?.('closedLoopServoSpeedup') ?? 1;
-    for (const drive of this.drives.values()) {
-      const { servoPosGain, servoTorqueConstant, closedLoop } = drive.motor;
-      if ((allClosed || closedLoop) && servoTorqueConstant > 0 && servoPosGain > 0 && Number.isFinite(speedup)) {
-        drive.leadScale = 1 / (this.dt * servoPosGain * speedup);
-      }
-    }
-    this.leading = new Set();
-  }
-
   step() {
     const turns = this.motion.get(this.stepsDone);
-    if (turns || this.leading?.size) {
+    if (turns) {
       this.motion.delete(this.stepsDone);
       const move = { type: 'Move' };
-      // Zero velocity on a missing axis or the first idle tick. This is
-      // a controller update, not another step or an extrusion event.
-      if (this.leading) {
-        for (const drive of this.leading) move[drive.axis] = drive.angle;
-        this.leading.clear();
-      }
-      for (const [drive, value] of turns ?? []) {
+      for (const [drive, value] of turns) {
         if (drive === 'E') move.E = value;
-        else {
-          drive.angle += value;
-          move[drive.axis] = drive.angle;
-          if (drive.leadScale && drive.mode === POSITION_CONTROL) {
-            move[drive.axis] += value * drive.leadScale;
-            this.leading.add(drive);
-          }
-        }
+        else move[drive.axis] = drive.angle += value;
       }
       this.remote.addCommand(move);
     }
@@ -98,7 +69,7 @@ export class SimulatedDrives {
   // Finish all motion received so far, and let the machine come to rest
   settle(seconds = 0) {
     const steps = Math.round(seconds / this.dt);
-    while (this.stepsDone <= this.lastMotionStep || this.leading?.size) this.step();
+    while (this.stepsDone <= this.lastMotionStep) this.step();
     for (let i = 0; i < steps; i++) this.step();
   }
 

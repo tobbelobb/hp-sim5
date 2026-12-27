@@ -59,6 +59,8 @@ def review_measurement(current, rows, *, smoke=None):
     heading = [f'### Autocal {machine} at {commit[:12]}', '']
     if trial := current.get('first_print'):
         line = f"First print **{trial['status']}**."
+        if trial.get('servo_tracking') == 'perfect':
+            line += ' Perfect servo tracking for the print.'
         if 'path_p95_mm' in trial:
             line += (f" Path p95 {trial['path_p95_mm']:.3f} mm."
                      f" Maximum dimension error {trial['dimension_max_mm']:.3f} mm."

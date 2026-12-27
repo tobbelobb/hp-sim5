@@ -1,7 +1,6 @@
 #include <Storage/MassStorage.h>
 
 #include <Storage/CRC32.h>
-#include <can/DriveLink.h>
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
@@ -15,6 +14,9 @@ namespace fs = std::filesystem;
 
 namespace
 {
+fs::path providedFile;
+MassStorage::FileProvider fileProvider = nullptr;
+
 fs::path& RootPath() noexcept
 {
     static fs::path root = fs::absolute("host/vsd");
@@ -151,9 +153,16 @@ bool EnsureRootSubdirs() noexcept
 void MassStorage::SetHostRoot(const std::string& absolutePath) noexcept
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
+    fileProvider = nullptr;
     RootPath() = fs::absolute(absolutePath);
     RootString() = RootPath().string();
     EnsureRootSubdirs();
+}
+
+void MassStorage::SetFileProvider(const char* relativePath, FileProvider prepare) noexcept
+{
+    std::lock_guard<std::mutex> lock(FilesMutex());
+    fileProvider = ResolvePath(relativePath, providedFile) ? prepare : nullptr;
 }
 
 void MassStorage::SetSysConfigOverride(const std::string& absolutePath) noexcept
@@ -189,18 +198,18 @@ void MassStorage::Init() noexcept
 FileStore* MassStorage::OpenFile(const char* filePath, OpenMode mode,
                                  uint32_t preAllocSize) noexcept
 {
+    std::unique_lock<std::mutex> lock(FilesMutex());
     fs::path hostPath;
     if (!ResolvePath(filePath, hostPath)) return nullptr;
 
-    // The host can plan an entire job ahead of the simulated drives. For this
-    // virtual probe file only, let the drives catch up before M375 reads it.
-    if (mode == OpenMode::read && hostPath == RootPath() / "sys/sim-probe.csv"
-        && HostDriveLink::Connected() && !HostDriveLink::RequestBedMap())
+    if (mode == OpenMode::read && fileProvider && hostPath == providedFile)
     {
-        return nullptr;
+        const auto prepare = fileProvider;
+        lock.unlock();
+        if (!prepare()) return nullptr;
+        lock.lock();
     }
 
-    std::lock_guard<std::mutex> lock(FilesMutex());
     if (mode == OpenMode::read)
     {
         if (const auto& overridePath = ConfigOverridePath(); overridePath && IsSysConfigPath(hostPath))

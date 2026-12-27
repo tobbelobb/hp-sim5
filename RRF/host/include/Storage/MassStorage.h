@@ -34,6 +34,9 @@ enum class ErrorMessageMode : uint8_t
 namespace MassStorage
 {
 void SetHostRoot(const std::string& absolutePath) noexcept;
+// Optional host-provided file. Prepare it synchronously just before reading.
+using FileProvider = bool (*)() noexcept;
+void SetFileProvider(const char* relativePath, FileProvider prepare) noexcept;
 void SetSysConfigOverride(const std::string& absolutePath) noexcept;
 void ClearSysConfigOverride() noexcept;
 

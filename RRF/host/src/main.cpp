@@ -62,6 +62,7 @@ struct CommandLineOptions
     bool serverMode{false};
     uint16_t serverPort{8080};
     std::string driveLink;
+    bool simulateBedProbe{false};
 };
 
 constexpr unsigned int kDefaultCanBuffers = 64;
@@ -78,7 +79,7 @@ void PrintUsage() noexcept
     std::cout << "Usage: rrf_simulator [--vsd|-s <path>] [--gcode|-g <file.gcode>] "
                  "[--config|-c <file>] [--can-log|-l <path|disable>]"
                  " [--server|-S] [--port|-p <port>]"
-                 " [--drive-link <host:port or socket path>]\n";
+                 " [--drive-link <host:port or socket path> [--simulate-bed-probe]]\n";
 }
 
 std::string ToLower(std::string value) noexcept
@@ -364,6 +365,10 @@ bool ParseCommandLine(int argc, char** argv, CommandLineOptions& options,
             }
             options.driveLink = argv[++i];
         }
+        else if (arg == "--simulate-bed-probe")
+        {
+            options.simulateBedProbe = true;
+        }
         else if (arg == "--server" || arg == "-S")
         {
             options.serverMode = true;
@@ -397,6 +402,11 @@ bool ParseCommandLine(int argc, char** argv, CommandLineOptions& options,
             error = "Unknown option '" + arg + "'";
             return false;
         }
+    }
+    if (options.simulateBedProbe && options.driveLink.empty())
+    {
+        error = "--simulate-bed-probe requires --drive-link";
+        return false;
     }
     return true;
 }
@@ -829,6 +839,12 @@ int main(int argc, char** argv)
         if (!options.driveLink.empty())
         {
             if (!HostDriveLink::Connect(options.driveLink)) { cleanup(); return 1; }
+            // M375 must wait for the simulated probe to finish its survey
+            // even when the firmware plans moves ahead of the plant.
+            if (options.simulateBedProbe)
+            {
+                MassStorage::SetFileProvider("sys/sim-probe.csv", HostDriveLink::RequestBedMap);
+            }
             HostCanCapture::LogRemoteDriverDirections();
         }
 
