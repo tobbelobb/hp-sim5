@@ -195,6 +195,8 @@ export class QualityMonitor {
     this.entryIndex = 0;
     this.matchedArc = 0;
     this.matchedIndex = 0;
+    this.shapeMatchedArc = 0;
+    this.shapeMatchedIndex = 0;
     this.nextCornerIndex = 0;
     this.activeCorners = [];
     this.sampleCount = 0;
@@ -398,19 +400,25 @@ export class QualityMonitor {
     };
     const distanceToRunSq = (endIndex) => {
       const ref = this.referenceArrays;
-      const minArc = ref.arcEnd[endIndex] - this.contourMaxLagWindow;
+      const endEntry = entries[endIndex];
+      const fCur = clamp((this.extrusionCursor - endEntry.extrusionStart) / endEntry.extrusion, 0, 1);
+      const curArc = endEntry.arcStart + fCur * endEntry.length;
+      const minArc = curArc - this.contourMaxLagWindow;
       let bestSq = Infinity;
       let j = endIndex;
       while (true) {
+        const segStart = ref.arcStart[j];
+        const segLen = ref.arcEnd[j] - segStart;
+        const tMin = segLen > 0 && minArc > segStart ? (minArc - segStart) / segLen : 0;
         const ax = ref.startX[j], ay = ref.startY[j], az = ref.startZ[j];
         const bx = ref.deltaX[j], by = ref.deltaY[j], bz = ref.deltaZ[j];
         const inv = ref.inverseLengthSq[j];
         let t = ((sx - ax) * bx + (sy - ay) * by + (sz - az) * bz) * inv;
-        t = t < 0 ? 0 : (t > 1 ? 1 : t);
+        t = t < tMin ? tMin : (t > 1 ? 1 : t);
         const dx = sx - (ax + t * bx), dy = sy - (ay + t * by), dz = sz - (az + t * bz);
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < bestSq) bestSq = d2;
-        if (j === 0 || !entries[j].contiguous || ref.arcStart[j] <= minArc) break;
+        if (j === 0 || !entries[j].contiguous || segStart <= minArc) break;
         j -= 1;
       }
       return bestSq;
@@ -465,7 +473,7 @@ export class QualityMonitor {
     this._intendedZ = entry.start[2] + f * entry.delta[2];
   }
 
-  _scanArcWindow(low, high, seedIndex, x, y, z, sx, sy, sz) {
+  _scanPointWindow(low, high, seedIndex, px, py, pz) {
     const ref = this.referenceArrays;
     let first = seedIndex;
     while (first > 0 && ref.arcEnd[first - 1] >= low) first -= 1;
@@ -489,65 +497,69 @@ export class QualityMonitor {
       const bx = ref.deltaX[i], by = ref.deltaY[i], bz = ref.deltaZ[i];
       const inv = ref.inverseLengthSq[i];
 
-      let t = ((x - ax) * bx + (y - ay) * by + (z - az) * bz) * inv;
+      let t = ((px - ax) * bx + (py - ay) * by + (pz - az) * bz) * inv;
       t = t < tMin ? tMin : (t > tMax ? tMax : t);
-      let dx = x - (ax + t * bx), dy = y - (ay + t * by), dz = z - (az + t * bz);
-      let d2 = dx * dx + dy * dy + dz * dz;
+      const dx = px - (ax + t * bx), dy = py - (ay + t * by), dz = pz - (az + t * bz);
+      const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < this._scanBest) {
         this._scanBest = d2;
-        this._contourDx = dx; this._contourDy = dy; this._contourDz = dz;
-        this._scanContourArc = segStart + t * segLen;
-        this._scanContourIndex = i;
-      }
-
-      t = ((sx - ax) * bx + (sy - ay) * by + (sz - az) * bz) * inv;
-      t = t < tMin ? tMin : (t > tMax ? tMax : t);
-      dx = sx - (ax + t * bx); dy = sy - (ay + t * by); dz = sz - (az + t * bz);
-      d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < this._scanShapeBest) {
-        this._scanShapeBest = d2;
-        this._shapeDx = dx; this._shapeDy = dy; this._shapeDz = dz;
+        this._scanDx = dx; this._scanDy = dy; this._scanDz = dz;
+        this._scanArc = segStart + t * segLen;
+        this._scanIndex = i;
       }
     }
   }
 
-  _scanReference(x, y, z, sx, sy, sz) {
+  _scanPoint(px, py, pz, matchedArc, matchedIndex) {
     const w = this.contourSearchWindow;
-    const intendedLow = this._intendedArc - w;
-    const intendedHigh = this._intendedArc + w;
     const minLagArc = Math.max(0, this._intendedArc - this.contourMaxLagWindow);
-    const anchorArc = clamp(this.matchedArc, minLagArc, this._intendedArc);
-    const lagLow = anchorArc - w;
+    const intendedLow = Math.max(minLagArc, this._intendedArc - w);
+    const intendedHigh = this._intendedArc + w;
+    const anchorArc = clamp(matchedArc, minLagArc, this._intendedArc);
+    const lagLow = Math.max(minLagArc, anchorArc - w);
     const lagHigh = anchorArc + w;
 
     this._scanBest = Infinity;
-    this._scanShapeBest = Infinity;
-    this._contourDx = 0; this._contourDy = 0; this._contourDz = 0;
-    this._shapeDx = 0; this._shapeDy = 0; this._shapeDz = 0;
-    this._scanContourArc = anchorArc;
-    this._scanContourIndex = this.matchedIndex;
+    this._scanDx = 0; this._scanDy = 0; this._scanDz = 0;
+    this._scanArc = anchorArc;
+    this._scanIndex = matchedIndex;
 
     if (lagHigh >= intendedLow) {
-      this._scanArcWindow(lagLow, intendedHigh, this.entryIndex, x, y, z, sx, sy, sz);
+      this._scanPointWindow(lagLow, intendedHigh, this.entryIndex, px, py, pz);
     } else {
-      this._scanArcWindow(lagLow, lagHigh, this.matchedIndex, x, y, z, sx, sy, sz);
-      this._scanArcWindow(intendedLow, intendedHigh, this.entryIndex, x, y, z, sx, sy, sz);
+      this._scanPointWindow(lagLow, lagHigh, matchedIndex, px, py, pz);
+      this._scanPointWindow(intendedLow, intendedHigh, this.entryIndex, px, py, pz);
     }
 
-    this._contourDistance = Math.sqrt(this._scanBest);
-    this._shapeDistance = Math.sqrt(this._scanShapeBest);
-
-    const nextMatchedArc = clamp(this._scanContourArc, Math.max(this.matchedArc, minLagArc), this._intendedArc);
-    if (nextMatchedArc > this.matchedArc) {
-      this.matchedArc = nextMatchedArc;
-      this.matchedIndex = clamp(this._scanContourIndex, 0, this.entryIndex);
-    } else if (this.matchedArc < minLagArc) {
-      this.matchedArc = minLagArc;
+    const nextArc = clamp(this._scanArc, Math.max(matchedArc, minLagArc), this._intendedArc);
+    let nextIndex = matchedIndex;
+    if (nextArc > matchedArc) {
+      nextIndex = clamp(this._scanIndex, 0, this.entryIndex);
+    } else if (matchedArc < minLagArc) {
       const ref = this.referenceArrays;
-      while (this.matchedIndex < this.entryIndex && ref.arcEnd[this.matchedIndex] < this.matchedArc) {
-        this.matchedIndex += 1;
+      while (nextIndex < this.entryIndex && ref.arcEnd[nextIndex] < nextArc) {
+        nextIndex += 1;
       }
     }
+    this._scanNextArc = nextArc;
+    this._scanNextIndex = nextIndex;
+  }
+
+  _scanReference(x, y, z, sx, sy, sz) {
+    this._scanPoint(x, y, z, this.matchedArc, this.matchedIndex);
+    this._contourDistance = Math.sqrt(this._scanBest);
+    this._contourDx = this._scanDx; this._contourDy = this._scanDy; this._contourDz = this._scanDz;
+    this.matchedArc = this._scanNextArc;
+    this.matchedIndex = this._scanNextIndex;
+
+    // Track the offset-corrected shape match independently so rigid placement
+    // offsets and following lag cannot cancel in raw coordinates and hide the
+    // shape match's true arc position.
+    this._scanPoint(sx, sy, sz, this.shapeMatchedArc, this.shapeMatchedIndex);
+    this._shapeDistance = Math.sqrt(this._scanBest);
+    this._shapeDx = this._scanDx; this._shapeDy = this._scanDy; this._shapeDz = this._scanDz;
+    this.shapeMatchedArc = this._scanNextArc;
+    this.shapeMatchedIndex = this._scanNextIndex;
   }
 
   _recordNormalizedExtrusion(x, y, z, length, sourceEvent = null) {

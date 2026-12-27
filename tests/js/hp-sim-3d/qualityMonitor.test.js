@@ -324,6 +324,63 @@ describe('QualityMonitor 3D extrusion scoring', () => {
     expect(penalties.at(-1)).toBe(1);
     // Smooth ramp through intermediate pink values rather than an instant 0 -> 1 cliff.
     expect(penalties.some((p) => p > 0.1 && p < 0.9)).toBe(true);
+    // Stall begins at x = 10 mm (i = 50, step = 0.2 mm). At 25 mm lag (i = 175)
+    // penalty is still 0; at 26.6 mm lag (i = 183, > 25 + 1.5 mm) it is saturated.
+    expect(penalties[175]).toBe(0);
+    expect(penalties[183]).toBe(1);
+  });
+
+  test('a small vertical disturbance on the next layer does not snap back to the start of the previous line', () => {
+    // Two identical 100 mm lines on consecutive layers separated by 0.2 mm in Z;
+    // the first sample on layer 2 is displaced downward by 0.15 mm.
+    const reference = [
+      segment([0, 0, 0], [0.1, 0, 0]),
+      segment([0, 0, 0.0002], [0.1, 0, 0.0002]),
+    ];
+    const monitor = createMonitor(reference);
+    for (let segIdx = 0; segIdx < reference.length; segIdx += 1) {
+      const seg = reference[segIdx];
+      const count = 100;
+      for (let i = 0; i < count; i += 1) {
+        const x = 0.1 * (i / count);
+        const z = seg.start[2] - (segIdx === 1 && i === 0 ? 0.00015 : 0);
+        monitor.recordExtrusion({ pos: [x, 0, z], length: seg.extrusion / count });
+      }
+    }
+    monitor.runFinalCheck();
+    const metrics = monitor.getMetrics();
+    expect(metrics.trackingMax).toBeCloseTo(0.00015, 6);
+    expect(metrics.contourMax).toBeLessThan(0.0002);
+  });
+
+  test('a rigid offset combined with following lag keeps shape error near zero', () => {
+    // A Y-directed move establishes an 8 mm rigid X offset, followed by an
+    // X-directed move where 8 mm of following lag cancels the +8 mm X offset in
+    // raw coordinates. Shape matching must track the offset-corrected position
+    // independently of the raw nozzle match.
+    const reference = [
+      segment([0, 0, 0], [0, 0.05, 0]),
+      segment([0, 0.05, 0], [0.08, 0.05, 0]),
+    ];
+    const monitor = createMonitor(reference);
+    const offsetX = 0.008;
+    const lag = 0.008;
+    const step = 0.0002;
+    const yCount = Math.round(0.05 / step);
+    for (let i = 0; i < yCount; i += 1) {
+      const y = Math.max(0, 0.05 * (i / yCount) - lag);
+      monitor.recordExtrusion({ pos: [offsetX, y, 0], length: reference[0].extrusion / yCount });
+    }
+    const xCount = Math.round(0.08 / step);
+    for (let i = 0; i < xCount; i += 1) {
+      const x = Math.max(0, 0.08 * (i / xCount) - lag);
+      monitor.recordExtrusion({ pos: [x + offsetX, 0.05, 0], length: reference[1].extrusion / xCount });
+    }
+    monitor.runFinalCheck();
+    const metrics = monitor.getMetrics();
+    expect(metrics.meanOffset[0]).toBeCloseTo(offsetX, 3);
+    expect(metrics.shapeP95).toBeLessThan(0.0005);
+    expect(metrics.score).toBeGreaterThan(80);
   });
 
   test('extrusion without motion (a prime) keeps the stream in sync with the path', () => {
