@@ -110,8 +110,8 @@ The preferred order of implementation is:
     longer able to "swallow" or silently cancel out other effects. Reaching such degradations in performance despite incresing the granularity of the physics model is the
     sign that we should soon stop increasing granularity. There exists a sweet spot where the model is granular enough but also simple and practical enough at the same
     time. We want to stay in that sweet spot, we don't want to increase correctness/granularity forever at any cost.
-    To enforce that stopping rule, open gaps in [physics/status.json](physics/status.json) are ranked by measured millimetres from ablations on held-out error, print accuracy,
-    or Autocal anchor error ([physics/README.md](physics/README.md#gaps-measured-ablations-and-stopping-rule)). Any effect whose measured impact falls below its benchmark noise floor is deferred rather than modeled further.
+    To enforce that stopping rule, open gaps in [physics/status.json](physics/status.json) are ranked by the millimetres a tested correction removes from held-out error, print error,
+    or Autocal anchor error ([physics/README.md](physics/README.md#gaps-measured-ablations-and-stopping-rule)). Any effect that moves results by less than its benchmark noise floor is deferred rather than modeled further.
  4. Learn to simulate the phenomenon in hp-sim-3d so that it fits measured data.
  5. Implement the translation step, both forward and inverse as needed, in
     [hp_kinematics](hp_kinematics/README.md). Exercise it with the

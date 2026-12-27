@@ -26,7 +26,7 @@ Each dashboard card answers these questions:
 |---|---|
 | Established | The `**Established:**` line under the work package title |
 | Remaining | The `**Remaining:**` line under the work package title |
-| Ready | Generated: the package's open milestones whose needs are all done, largest measured millimetre impact first |
+| Ready | Generated: the package's open milestones whose needs are all done, most error removed first |
 | Waiting on | Generated: unfinished milestones of other packages that this package's open milestones need |
 | Evidence | Generated from the package's `validation` states |
 
@@ -63,8 +63,9 @@ The `gaps` list in status.json has an entry for every open asymmetry finding (A)
 ```json
 {"id": "A2", "title": "Worn pulleys distort the top anchor height",
  "ablation": {
-   "status": "measured", "metric": "autocal_anchor_mm", "noise_mm": 0.50, "impact_mm": 2.33,
-   "basis": "HP5r worn bearings live trial top-Z error -2.334 mm vs +0.104 mm with true strand loads.",
+   "status": "measured", "metric": "autocal_anchor_mm", "noise_mm": 0.50,
+   "sensitivity_mm": 1.32, "removed_mm": 1.32,
+   "basis": "Matched refits of one worn HP5r recording: true strand loads cut worst-anchor error from 1.743 to 0.423 mm.",
    "source": "b1-matched-contact"
  },
  "why": "With worn pulleys, the top anchor height was off by more than 2 mm in the last live trial."}
@@ -73,7 +74,10 @@ The `gaps` list in status.json has an entry for every open asymmetry finding (A)
 | Field | Meaning |
 |---|---|
 | `title` | A plain name for the problem, at most 70 characters |
-| `ablation` | Required while the gap is open. Measures how much toggling or fixing the effect changes held-out error, print accuracy, or Autocal anchor error in millimetres against a declared noise floor (`status`: `"measured"` or `"unmeasured"`, `metric`, `noise_mm`, `impact_mm`, `basis`, `source` in `evidence.json`) |
+| `ablation` | Required while the gap is open. Two measurements in millimetres on one benchmark `metric`, with its `noise_mm`, a one-line `basis` and a `source` in `evidence.json`. `status` is `"measured"` or `"unmeasured"` |
+| `sensitivity_mm` | How far the result moves when the effect is toggled, for better or worse. It bounds what the gap can matter. It does not show that closing the gap helps |
+| `removed_mm` | Error a correction took off in a matched comparison: same recording or run settings, before and after. Negative when the tested correction made the error worse. A regression between two revisions counts as sensitivity until a correction recovers it. `null` when none has been tested, or when the scored model already has the effect |
+| `counted_with` | Optional. Another gap whose number comes from the same comparison, so that both count once |
 | `why` | Optional. One or two plain sentences saying why it matters. Keep the scientific meaning of the map text; do not add causes it does not establish |
 
 | Benchmark metric | Noise floor | Basis |
@@ -82,11 +86,13 @@ The `gaps` list in status.json has an entry for every open asymmetry finding (A)
 | `print_accuracy_mm` | `0.10 mm` | Paired HP4 Print Logo nozzle-tip RMS; matches the approved EX1 payout bound and cross-firmware round-trip tolerance |
 | `autocal_anchor_mm` | `0.50 mm` | Autocal worst-anchor error (translates ~1:1 to print positioning); matches robustness pass margin and split-fit repeatability |
 
-**Stopping rule:** if a gap's measured impact is below its benchmark noise floor (`impact_mm < noise_mm`), defer its milestones and stop adding model granularity for it unless new evidence or a larger operating envelope pushes it above the noise floor. Below-noise gaps contribute `0 mm` to open-work ranking. Run [`scripts/reference_data/ablate_physics_gaps.mjs`](../scripts/reference_data/ablate_physics_gaps.mjs) to measure or refresh print-accuracy and COPacabana held-out ablations.
+**Stopping rule:** if a gap's sensitivity is below its benchmark noise floor (`sensitivity_mm < noise_mm`), defer its milestones and stop adding model granularity for it unless new evidence or a larger operating envelope pushes it above the noise floor. Run [`scripts/reference_data/ablate_physics_gaps.mjs`](../scripts/reference_data/ablate_physics_gaps.mjs) to measure or refresh print-accuracy and COPacabana held-out ablations.
 
-Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. Closing a gap in the map needs no change to its entry; its impact stops counting.
+Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. Closing a gap in the map needs no change to its entry; its numbers stop counting.
 
-A milestone's addressable impact (in mm) is the sum of the distinct above-noise open gaps it helps close, directly or through open milestones that wait on it. Each gap counts once, so splitting work into more milestones does not raise the score. Ties go to the largest single gap, then unmeasured gaps needing an ablation, then the milestone with more open work waiting on it. Deferred work adds nothing until it resumes. A prerequisite of a multi-millimetre gap therefore ranks by the error it unblocks, while work whose gaps are all below noise is deferred.
+Milestones rank by `removed_mm`, summed over the distinct open gaps they help close, directly or through open milestones that wait on them. Amounts below the noise floor count as zero. Each gap counts once, and so does each comparison shared through `counted_with`, so splitting work or evidence does not raise the score. Milestones with sensitivity alone come next, shown as `±` and ordered by their largest sensitivity, then those with unmeasured gaps. Ties go to the milestone with more open work waiting on it. Deferred work adds nothing until it resumes.
+
+To move a gap up from sensitivity alone, test a correction and score it before and after on the same benchmark.
 
 The `glossary` list explains terms that titles cannot avoid: `{"term": "HP5r", "means": "..."}`. The page shows the explanation on hover or click.
 
@@ -94,12 +100,12 @@ The `glossary` list explains terms that titles cannot avoid: `{"term": "HP5r", "
 
 Only the milestone fields above and the gap entries are maintained by hand. The generator derives the rest:
 
-- **Ready:** open milestones whose needs are all done, ordered by measured millimetre impact, with maintainer decisions listed apart. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
+- **Ready:** open milestones whose needs are all done, ordered by error removed, with maintainer decisions listed apart. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
 - **Blocked:** open milestones with an unfinished need. A deferred need blocks like any other.
 - **Waiting on another package:** unfinished milestones with an unfinished need in another package.
 - **Holding up other work:** unfinished milestones, including deferred ones, that other work needs. *Makes ready* lists the open milestones whose only unfinished need it is.
 - **Dependencies already met:** needs whose milestone is done.
-- **Deferred (below noise floor):** milestones stopped automatically under the stopping rule because every gap they serve measures below its benchmark noise floor.
+- **Deferred (below noise floor):** milestones stopped automatically under the stopping rule because every gap they serve has a sensitivity below its benchmark noise floor.
 
 Add a need only when the milestone cannot be completed without the other result. Exploratory work that can use simulator truth or synthetic inputs does not need production observation. A deferred milestone keeps its genuine needs.
 
