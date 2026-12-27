@@ -33,7 +33,7 @@ import {
   SWEEP_DEFAULTS,
 } from '../behaviors/sweep_data_collection.mjs';
 import { FORCE_TUNING_DEFAULTS } from '../behaviors/force_tuning.mjs';
-import { applyForceModeState } from '../primitives/uncalibrated_actions.mjs';
+import { createMotorHold, MOTORS_NOT_HELD_EXIT_CODE } from '../primitives/motor_hold.mjs';
 import { createSpoolTrace } from '../primitives/spool_trace.mjs';
 
 // Calibration sees the same G-code reply envelope on all transports.
@@ -66,13 +66,16 @@ function getSourceLineFromStack(stack, { skipMatches = 0 } = {}) {
   return { file, line };
 }
 
-async function waitForEnter(message) {
+async function waitForEnter(message, onStop) {
   if (!process.stdin.isTTY) {
     console.log(message);
     return;
   }
   if (!stepReadline) {
     stepReadline = readline.createInterface({ input: process.stdin, output: process.stdout });
+    // readline takes Ctrl-C from the terminal, so no signal reaches the process.
+    stepReadline.on('SIGINT', onStop);
+    stepReadline.on('close', onStop);
   }
   await new Promise((resolve) => stepReadline.question(message, resolve));
 }
@@ -626,7 +629,13 @@ async function collect(argv, session) {
   const browserSim = args.sim && !args.headlessUrl;
   session.browserSim ||= browserSim;
   const reference = session.reference;
-  let send = null;
+  // Set while this collection owns the motors, so that any way of ending it early holds them.
+  const motors = session.motors = createMotorHold(motorIds, async (line, options) => {
+    reference.emit('motor_hold', { line }, bridgeCtx.simulationClock);
+    const result = await (bridgeCtx.sendUrgentGcodeLine ?? bridgeCtx.sendGcodeLine)(line, options);
+    reference.emit('motor_hold_reply', { line, result }, bridgeCtx.simulationClock);
+    return result;
+  });
   try {
     reference.emit('collection_start', { argv: [...process.argv.slice(0, 2), ...argv], speedup, machineType,
       timing_source: bridgeCtx.simulationClock?.source ?? bridgeCtx.simulationClock?.backend ?? 'collector.Date.now',
@@ -641,7 +650,7 @@ async function collect(argv, session) {
         : 'collector.Date.now',
       replyStamped: bridgeCtx.simulationClock?.replyStamped === true,
     });
-    send = async (line, options = {}) => {
+    const send = async (line, options = {}) => {
       const source = getSourceLineFromStack(new Error().stack, { skipMatches: 1 });
       const trimmed = line?.trim?.();
       if (args.stepGcode && trimmed) {
@@ -651,6 +660,7 @@ async function collect(argv, session) {
         const sourceLabel = source ? `${source.file}:${source.line}` : SOURCE_FILE_LABEL;
         await waitForEnter(
           `Send: ${trimmed}\n  Enter to send (normal pre-wait ${Math.round(normalPreWaitMs)}ms; from ${sourceLabel}) `,
+          () => session.stop(130),
         );
       } else if (args.debugGcode && trimmed) {
         console.log(`[rrf_gcode] ${trimmed}`);
@@ -659,7 +669,7 @@ async function collect(argv, session) {
       reference.emit('gcode_send', { commandId, line, options, source }, bridgeCtx.simulationClock);
       let res;
       try {
-        res = await bridgeCtx.sendGcodeLine(line, options);
+        res = await motors.run(() => bridgeCtx.sendGcodeLine(line, options));
       } catch (error) {
         reference.emit('gcode_error', { commandId, error: String(error) }, bridgeCtx.simulationClock);
         throw error;
@@ -752,29 +762,25 @@ async function collect(argv, session) {
     await reference.artifact(args.outputFile, bridgeCtx.simulationClock);
     reference.emit('collection_complete', { outputFile: args.outputFile }, bridgeCtx.simulationClock);
     await reference.flush();
+    session.motors = null;
     return true;
   } catch (err) {
     console.error(`Failed to collect sweeps: ${err?.message || err}`);
-    if (send && !session.closing) {
-      try {
-        await applyForceModeState(send, { motorIds, modes: motorIds.map(() => 'position') });
-      } catch (holdError) {
-        console.error(`Failed to hold motors after collection error: ${holdError?.message || holdError}`);
-      }
-    }
+    session.motorsHeld = await motors.stop();
     return false;
   }
 }
 
 async function main() {
   const argv = process.argv.slice(2);
-  const session = { reference: createReferenceLogger() };
+  const session = { reference: createReferenceLogger(), motorsHeld: true };
   let cleanup;
+  // Hold the motors first: everything below takes away the means to reach them.
   const close = () => cleanup ??= (async () => {
-    session.closing = true;
+    if (session.motors) session.motorsHeld = await session.motors.stop();
     if (session.rrfProcess && !session.persistRrfSimulator) stopProcess(session.rrfProcess);
     if (session.klippyProcess) stopKlippyApiServer(session.klippyProcess);
-    stepReadline?.close();
+    stepReadline?.removeAllListeners('close').close();
     // Stop an idle browser simulator from spinning a CPU after autocal, whatever the outcome.
     if (session.browserSim) session.bridge.broadcast({ type: 'pause' });
     const clients = [...(session.bridge?.wss?.clients ?? [])];
@@ -790,21 +796,28 @@ async function main() {
     if (failure) console.error(`Extended recording degraded: ${failure.message ?? failure}`);
   })();
 
-  process.once('SIGINT', () => close().finally(() => process.exit(130)));
-  process.once('SIGTERM', () => close().finally(() => process.exit(143)));
-  process.once('SIGHUP', () => close().finally(() => process.exit(129)));
+  const exitCode = code => session.motorsHeld ? code : MOTORS_NOT_HELD_EXIT_CODE;
+  session.stop = code => { close().finally(() => process.exit(exitCode(code))); };
+  // These stay installed during the hold, so that a repeated signal cannot cut it short.
+  process.on('SIGINT', () => session.stop(130));
+  process.on('SIGTERM', () => session.stop(143));
+  process.on('SIGHUP', () => session.stop(129));
+  // Nobody reads the output any more: the parent process is gone.
+  process.stdout.on('error', () => session.stop(1));
+  process.stderr.on('error', () => session.stop(1));
+  process.on('uncaughtException', error => { console.error(error); session.stop(1); });
 
   try {
     if (argv.length !== 1 || argv[0] !== '--autocal-session') {
-      return (await collect(argv, session)) ? 0 : 1;
+      return (await collect(argv, session)) ? 0 : exitCode(1);
     }
 
     const commands = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
     // The parent owns this session. EOF also covers a parent killed during collection.
-    process.stdin.once('end', () => close().finally(() => process.exit(0)));
+    process.stdin.once('end', () => session.stop(0));
     for await (const line of commands) {
       const success = await collect(JSON.parse(line), session);
-      if (!success) return 1;
+      if (!success) return exitCode(1);
       process.stdout.write('AUTOCAL_COLLECTOR_COMPLETE\n');
     }
     return 0;
