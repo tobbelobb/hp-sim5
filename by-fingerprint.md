@@ -793,7 +793,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| 4b20892361 | v2 807d66a03caee960b212 | 2026-12-26T13:52 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
+| 4b20892361 | v2 807d66a03caee960b212 | 2026-12-26T13:52 | 0/2 | – | – | – | – | – |  | failed | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 2d8e274107 | v2 b30260bdef07ddbf6fdc | 2026-12-25T22:31 | 4/4 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Slim repo, generate physics map, and add fast T0 semantic invariants |
 | 8de729141b | v2 b30260bdef07ddbf6fdc | 2026-12-24T22:37 | 2/2 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Merge pull request #291 from tobbelobb/t3/bake-scene-lifts-into-usda |
 | c1a3ab2913 | v2 76f0c8dbf3ff3ba62f46 | 2026-12-24T20:37 | 1/1 | 1.32 | 0.87 | 811 | 822 | 9 | joint-validation | ok | Merge pull request #290 from tobbelobb/t3/slideprinter-rest-on-bed |

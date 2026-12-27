@@ -944,6 +944,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 84e2e63f3a | v2 807d66a03caee960b212 | 2026-12-27T07:13 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #299 from tobbelobb/t3/deterministic-force-trial-test |
 | 4b20892361 | v2 807d66a03caee960b212 | 2026-12-26T13:52 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #294 from tobbelobb/t3/cross-boundary-invariants |
 | 01ee9ab22f | v2 b30260bdef07ddbf6fdc | 2026-12-26T09:03 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Keep both clay printing downloads available on Pages from the pinned release |
 | 914cd565b6 | v2 b30260bdef07ddbf6fdc | 2026-12-26T08:59 | 1/1 | 1.21 | 0.32 | 742 | 753 | 8 | joint-validation | ok | Publish the tested simulator and physics dashboard directly to Pages with compre |
