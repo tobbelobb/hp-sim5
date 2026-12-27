@@ -60,7 +60,9 @@ def review_measurement(current, rows, *, smoke=None):
     if trial := current.get('first_print'):
         line = f"First print **{trial['status']}**."
         if trial.get('servo_tracking') == 'perfect':
-            line += ' Perfect servo tracking for the print.'
+            line += ' Separate calibration and print with perfect servo tracking.'
+        if trial['status'] == 'rejected':
+            line += f" Calibration stopped at {trial['stop_reason']}."
         if 'path_p95_mm' in trial:
             line += (f" Path p95 {trial['path_p95_mm']:.3f} mm."
                      f" Maximum dimension error {trial['dimension_max_mm']:.3f} mm."

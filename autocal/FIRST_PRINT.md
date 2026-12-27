@@ -163,8 +163,9 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
 * Existing CI jobs append a 150 mm print to successful HP4 benchmarks on
   branch pushes and to every selected case on the default branch. These
   jobs keep the ordinary Autocal benchmark's original motor settings for
-  historical comparability. Only the appended print stage uses perfect
-  tracking. Both settings appear in the CI history row. The step
+  historical comparability. They share the binaries and perform a separate
+  calibration with perfect tracking for the print test. This avoids
+  switching the actuator model on an existing checkpoint. The step
   summary, benchmark artifact and history row keep the result separate from
   calibration timing and success. Infrastructure errors fail the job. Print
   quality is reported for review while the thresholds are provisional.

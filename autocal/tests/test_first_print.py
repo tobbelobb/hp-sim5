@@ -102,8 +102,30 @@ def test_standalone_calibration_requests_perfect_tracking_and_checks_the_checkpo
 
     monkeypatch.setattr(fp, 'run_autocal', collect)
     monkeypatch.setattr(fp, 'case_inputs', lambda *args: ('hangprinter_4', None, None))
-    with pytest.raises(ValueError, match='calibration servo tracking'):
-        fp.run_case(tmp_path, dict(machine='hangprinter_4', seed=None), ['print'], fp.ARMS, fp.DEFAULT_LIMITS)
+    monkeypatch.setattr(fp, 'benchmark_metrics', lambda *args, **kwargs: {})
+    result = fp.run_case(tmp_path, dict(machine='hangprinter_4', seed=None, half_width_mm=75), ['print'], fp.ARMS, fp.DEFAULT_LIMITS)
+    assert result['status'] == 'infrastructure-error'
+    assert 'calibration servo tracking' in result['reason']
+
+
+def test_ci_runs_a_separate_perfect_calibration_and_records_rejections(tmp_path, monkeypatch):
+    from autocal.tests.test_autocal_benchmark import run_first_print
+
+    def collect(machine, dataset, *args, **kwargs):
+        assert machine == 'hangprinter_4' and dataset.parent == tmp_path / 'first-print'
+        assert kwargs['prebuilt'] and kwargs['extra_args'] == ('--servo-speedup', 'perfect')
+        source = dataset.with_suffix('.headless')
+        source.mkdir()
+        (source / 'manifest.json').write_text(json.dumps(dict(stop_reason='joint-budget-exhausted')))
+        return 1
+
+    monkeypatch.setenv('AUTOCAL_BENCHMARK_PREBUILT', '1')
+    monkeypatch.setattr(fp, 'run_autocal', collect)
+    monkeypatch.setattr(fp, 'case_inputs', lambda *args: ('hangprinter_4', None, None))
+    summary = run_first_print('hangprinter_4', tmp_path / 'first-print')
+    assert summary['servo_tracking'] == 'perfect'
+    assert summary['status'] == 'rejected' and summary['stop_reason'] == 'joint-budget-exhausted'
+    assert (tmp_path / 'first-print/result.json').is_file()
 
 
 def test_print_requires_beads_and_planar_has_no_vertical_moves():

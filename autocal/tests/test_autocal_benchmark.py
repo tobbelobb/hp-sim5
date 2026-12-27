@@ -76,8 +76,6 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         override = {'scene': scene} if scene is not None and not use_default_scene else {}
         if os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1':
             override['prebuilt'] = True
-        if first_print:
-            override['save_print_start'] = True
         result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)
@@ -113,23 +111,36 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
                 diagnostics.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, diagnostics / source.name)
     if first_print:
-        # Keep the calibration timing and status independent of print results.
-        from autocal.tools.first_print import DEFAULT_LIMITS, evaluate_case
+        # A finite-servo checkpoint is not a valid starting state for the
+        # perfect-tracking benchmark. Only share the built executables.
         row['first_print'] = dict(status='infrastructure-error')
         try:
-            report = evaluate_case(dataset, output, truth_mm, 75, ['print'], ['calibrated'], DEFAULT_LIMITS)
-            trial = report['runs']['print/calibrated']
-            row['first_print'] = dict(status=trial['status'], homing=report['homing'], align_bed=report['align_bed'],
-                                      servo_tracking=report['servo_tracking'],
-                                      calibration_tracking=report['calibration_tracking'], failures=trial.get('failures', []))
-            if scores := trial.get('metrics'):
-                row['first_print'].update(path_p95_mm=scores['path']['p95_mm'],
-                                          dimension_max_mm=scores['dimensions']['max_mm'],
-                                          time_to_ready_s=trial['time_to_ready_s'])
+            row['first_print'] = run_first_print(machine, output / 'first-print' / log.stem)
         finally:
             (output / name).write_text(results_text([row]))
-        print(machine, 'first print', row['first_print'], trial.get('reason', ''))
-        assert trial['status'] != 'infrastructure-error', trial
+        print(machine, 'first print', row['first_print'])
+        assert row['first_print']['status'] != 'infrastructure-error', row['first_print']
+
+
+def run_first_print(machine, folder):
+    from autocal.tools.first_print import DEFAULT_LIMITS, SERVO_TRACKING, run_case, write
+
+    folder.mkdir(parents=True, exist_ok=True)
+    case = dict(machine=machine, seed=None, half_width_mm=75)
+    result = run_case(folder, case, ['print'], ['calibrated'], DEFAULT_LIMITS,
+                      prebuilt=os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1')
+    write(folder / 'result.json', result)
+    summary = dict(status=result['status'], servo_tracking=SERVO_TRACKING, stop_reason=result.get('stop_reason'))
+    if not result['accepted'] or 'runs' not in result:
+        return dict(summary, reason=result.get('reason'))
+    report = json.loads((folder / 'first-print.json').read_text())
+    trial = report['runs']['print/calibrated']
+    summary.update(homing=report['homing'], align_bed=report['align_bed'], calibration_tracking=report['calibration_tracking'],
+                   failures=trial.get('failures', []), reason=trial.get('reason'))
+    if scores := trial.get('metrics'):
+        summary.update(path_p95_mm=scores['path']['p95_mm'], dimension_max_mm=scores['dimensions']['max_mm'],
+                       time_to_ready_s=trial['time_to_ready_s'])
+    return summary
 
 
 @pytest.mark.slow

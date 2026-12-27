@@ -155,11 +155,14 @@ def checkpoint_tracking(source):
     settings = json.loads((source / 'print-start.json').read_text())['settings']
     if not settings['closedLoopMotorsEnabled']:
         raise ValueError('Expected closed-loop motors in calibration checkpoint')
+    if settings['closedLoopServoSpeedup'] != SERVO_TRACKING:
+        raise ValueError('Unexpected calibration servo tracking mode')
     return settings['closedLoopServoSpeedup']
 
 
 def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_bed=True):
     source = dataset.with_suffix('.headless')
+    calibration_tracking = checkpoint_tracking(source)
     manifest = json.loads((source / 'manifest.json').read_text())
     if not (manifest.get('normal_completion') and manifest.get('stop_reason') == 'joint-validation'
             and manifest.get('saved_parameters_permanent') and manifest.get('owned_rrf')
@@ -178,7 +181,6 @@ def evaluate_case(dataset, output, truth, width, modes, arms, limits, *, align_b
         anchors, _ = convention_frame(list(truth.values()))
         truth = dict(zip(truth, anchors.tolist(), strict=True))
     strokes = artifact(width, planar=machine == 'slideprinter')
-    calibration_tracking = checkpoint_tracking(source)
     metadata = dict(calibration_tracking=calibration_tracking, servo_tracking=SERVO_TRACKING,
                   checkpoint=sha(source / 'print-start.json'), override=sha(source / 'vsd/sys/config-override.g'),
                   limits=limits, half_width_mm=width, machine=machine, revision=manifest['git_revision'],
@@ -244,7 +246,7 @@ def case_inputs(folder, machine, seed, perturbation=None):
     return machine, path, truth
 
 
-def run_case(folder, case, modes, arms, limits, *, align_bed=True):
+def run_case(folder, case, modes, arms, limits, *, align_bed=True, prebuilt=False):
     dataset = folder / 'sweeps.json'
     source = dataset.with_suffix('.headless')
     row = dict(**case, accepted=False)
@@ -262,7 +264,7 @@ def run_case(folder, case, modes, arms, limits, *, align_bed=True):
         base, scene, truth = case_inputs(folder, case['machine'], case['seed'], case.get('perturbation'))
         write(folder / 'truth.json', truth)
         code = run_autocal(base, dataset, ROOT, folder / 'calibration.log', 55 * 60, scene=scene, save_print_start=True,
-                           extra_args=('--servo-speedup', SERVO_TRACKING))
+                           extra_args=('--servo-speedup', SERVO_TRACKING), prebuilt=prebuilt)
         manifest = json.loads(path.read_text())
         if code and manifest.get('normal_completion'):
             raise RuntimeError(f'Autocal exited with {code} despite a complete manifest')
@@ -271,8 +273,6 @@ def run_case(folder, case, modes, arms, limits, *, align_bed=True):
     if not manifest.get('normal_completion'):
         return dict(row, status='rejected' if reason in REJECTIONS else 'infrastructure-error',
                     reason=manifest.get('error') or reason or 'See calibration.log')
-    if checkpoint_tracking(source) != SERVO_TRACKING:
-        raise ValueError('Unexpected calibration servo tracking mode')
     row['accepted'] = True
     try:
         truth = json.loads((folder / 'truth.json').read_text())
