@@ -25,7 +25,7 @@ if (hash(scene) !== start.baked_scene_sha256 || start.queue_length !== 0 || star
   throw new Error('Unusable calibration checkpoint or scene mismatch');
 }
 const sim = createHeadlessWorld(scene, {
-  baked: true, printContact: true, closedLoopMotorsEnabled: true,
+  baked: true, printContact: !spec.planar, closedLoopMotorsEnabled: true,
   closedLoopServoSpeedup: normalizeServoSpeedup(spec.servo_tracking), physicsSubsteps: 16, lineLayeringEnabled: start.settings.enableLayering,
 });
 const { world, remote } = sim;
@@ -36,7 +36,7 @@ if (start.physics_artifact.sha256 !== world.getResource('physicsArtifact')?.sha2
 world.update(0);
 engine.importCheckpoint(start.checkpoint);
 resetMachineMotorDiagnostics(world);
-const [tool] = world.getResource('printContact').tools.values();
+const [tool] = world.getResource('printContact')?.tools.values() ?? [];
 // The planar fixture has one point carriage and no rigid nozzle/bed contact.
 const [extruder] = world.query([ExtruderComponent]);
 const carriage = spec.planar && world.getComponent(

@@ -270,6 +270,19 @@ def test_bed_plane_uses_settled_clearance_and_preserves_correction_sign():
     """], cwd=fp.ROOT, check=True)
 
 
+@pytest.mark.parametrize("planar", [False, True])
+def test_first_print_rejects_mismatched_nozzle_contact(tmp_path, monkeypatch, planar):
+    (tmp_path / "scene.usda").write_text("")
+    manifest = dict(machine_type="slideprinter" if planar else "hangprinter_4",
+                    rrf_binary="rrf", firmware_final=dict(M666="M666 A1"))
+    folder = tmp_path / "print"
+    folder.mkdir()
+    monkeypatch.setattr(fp.subprocess, "run", lambda *args, **kwargs: None)
+    fp.write(folder / "trace.json", dict(servo_tracking="perfect", print_contact=planar))
+    with pytest.raises(RuntimeError, match="nozzle contact"):
+        fp.evaluate(tmp_path, folder, manifest, "calibrated", None, artifact(planar=planar), False, fp.DEFAULT_LIMITS)
+
+
 def test_observed_probe_failure_survives_firmware_error_but_missing_map_is_infrastructure(tmp_path, monkeypatch):
     (tmp_path / 'scene.usda').write_text('')
     manifest = dict(machine_type='hangprinter_4', rrf_binary='rrf', firmware_final=dict(M666='M666 A1'))
@@ -279,7 +292,7 @@ def test_observed_probe_failure_survives_firmware_error_but_missing_map_is_infra
     monkeypatch.setattr(fp.subprocess, 'run', lambda *args, **kwargs: None)
     monkeypatch.setattr(fp, 'check_readback', lambda *args: None)
     failure = dict(reason='Bed probe clearance 0 mm', readings=[dict(gap=0)])
-    data = dict(servo_tracking='perfect', drive_commands=1, home_step=1, exit_code=1, probing_failure=failure)
+    data = dict(servo_tracking='perfect', print_contact=True, drive_commands=1, home_step=1, exit_code=1, probing_failure=failure)
     args = (tmp_path, folder, manifest, 'calibrated', None, artifact(), False, fp.DEFAULT_LIMITS)
     fp.write(folder / 'trace.json', data)
     assert fp.evaluate(*args) == dict(status='probing-failed', **failure)

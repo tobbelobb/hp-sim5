@@ -120,6 +120,9 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
     trace = json.loads((folder / 'trace.json').read_text())
     if trace.get('servo_tracking') != SERVO_TRACKING:
         raise RuntimeError('Unexpected print servo tracking mode')
+    expected_contact = not planar
+    if trace.get('print_contact') is not expected_contact:
+        raise RuntimeError('Unexpected nozzle contact mode for this machine')
     output = (folder / 'rrf.log').read_text()
     if 'Kinematics is hangprinter,' not in output or 'M666 ' not in output:
         raise RuntimeError(f'Missing firmware readback in {folder / "rrf.log"}')

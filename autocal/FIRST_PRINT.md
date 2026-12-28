@@ -129,6 +129,10 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   The host-only `--simulate-bed-probe` option registers a virtual file
   provider so M375 waits for the simulated survey before reading the map.
   Ordinary firmware sessions read files normally.
+* During collection the [RRF player](../integrations/rrf/README.md#torque-changes)
+  reproduces the firmware's encoder hold when torque control ends. Replaying a
+  previous target instead can tension the cable during the return to origin
+  and change the amount of material wound on a spool for the next sweep.
 * [The drive link](../integrations/shared/driveLink.mjs) translates timed
   firmware commands into simulation steps and answers encoder requests.
   It forwards step targets without controller corrections. The
@@ -159,6 +163,12 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   accepted runs and infrastructure errors remain visible. Time to first print
   includes simulated calibration, homing, motion and settling. It excludes
   compilation, real heater warmup and operator time. Wall time is separate.
+* A collector exit, including a failure of the cable constraints to converge,
+  is recorded as `bootstrap-collection-failed` even during later refinement.
+  The benchmark reports an infrastructure error and retains the interrupted
+  folder on retry. Inspect `sweeps.full_auto.log` for the cause. The headless
+  manifest reports the requested `physicsSubsteps` and the scheduler's
+  `effectivePhysicsSubsteps` separately.
 * A finite survey clearance at or below zero produces `probing-failed`.
   The trace keeps the readings and resume preserves this outcome. Invalid
   samples, incomplete survey data and missing map confirmation remain

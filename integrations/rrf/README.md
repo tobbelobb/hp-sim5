@@ -23,3 +23,12 @@ A live reply and a recording are read the same way (`RrfCanPlayer._playCsvUnit`)
 # Lost live motion replies
 
 The host sends the complete CAN capture after the HTTP headers. Memory use grows with the largest command or macro in progress. If a reply is lost, cut short or times out, the live bridge stops sending G-code because RRF may already have moved. Discard the affected run. Restart RRF in its initial configuration and use `HPSIM_RESET` in the terminal with the simulator connected. Wait for acknowledgement before starting again. The reset clears simulator state only. Without a WebSocket link, restart the terminal as well.
+
+On leaving torque mode, RRF's [SetODrive3PosMode](../../RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp)
+reads the encoder and sends that position to the drive before enabling position control.
+A CSV torque row omits this reading. The player supplies the accumulated step angle
+before the bucket's motion as `holdReferenceRad`. At execution the simulator pairs
+that reference with the current multi-turn encoder angle. Subsequent steps move
+from this hold, including steps in the same bucket. Repeated position commands
+while already holding leave the target intact. The direct CAN drive link receives
+the explicit position from firmware and needs no reconstruction.
