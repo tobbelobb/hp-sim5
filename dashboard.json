@@ -429667,6 +429667,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -430577,6 +430585,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -431495,6 +431511,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -432405,6 +432429,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -433323,6 +433355,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -434233,6 +434273,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -444647,6 +444695,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -473444,6 +473500,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -475473,6 +475537,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -483253,6 +483325,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -491673,6 +491753,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -500026,6 +500114,14 @@
                   "status": "error",
                   "note": "run failed: failed",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -508257,6 +508353,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
@@ -516950,6 +517054,14 @@
                 {
                   "date": "2026-12-27T15:41:04+01:00",
                   "commit": "a52211216ed98eaeebb7cb1c10e16d0306f38608",
+                  "value": null,
+                  "status": "error",
+                  "note": "run failed: failed",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-28T09:15:03+01:00",
+                  "commit": "067086bade8144034cd782897c6611720b8e315b",
                   "value": null,
                   "status": "error",
                   "note": "run failed: failed",
