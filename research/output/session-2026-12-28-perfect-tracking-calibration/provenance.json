@@ -1,0 +1,102 @@
+{
+  "investigation_id": "perfect-tracking-calibration-2026-12-28",
+  "date": "2026-12-28",
+  "source_revision": "976891a69a433da35dc69fe411c0b66ec82389f8",
+  "evidence_type": [
+    "simulation",
+    "replay"
+  ],
+  "status": "exploratory",
+  "machine": [
+    "hangprinter_3",
+    "hangprinter_4",
+    "hangprinter_5",
+    "hangprinter_5_pulley_reduced",
+    "hangprinter_3_hyst_stickslip",
+    "hangprinter_5_pulley_reduced_hyst_stickslip",
+    "slideprinter"
+  ],
+  "runtime": {
+    "offline": {
+      "cpus": 2,
+      "python": "3.14.4",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "node": "v26.13.0"
+    },
+    "colab_refinement": {
+      "cpus": 2,
+      "python": "3.13.18",
+      "numpy": "2.4.6",
+      "scipy": "1.16.3",
+      "node": "v22.23.5"
+    }
+  },
+  "inputs": {
+    "OLD": {
+      "revision": "3f2ffd3530b4c3ab74a35dc7370cad636dba2d88",
+      "servo": 1,
+      "settings": {
+        "enableLayering": false,
+        "closedLoopMotorsEnabled": true,
+        "closedLoopServoSpeedup": 1,
+        "physicsSubsteps": 1,
+        "timeScale": 1
+      },
+      "rrf_sha256": "c3980dceb7d1ea49b38fefe2155646e95a6cd31f9b3cf540ad0e2f02add40788",
+      "archive_sha256": "c535c0c5d9671dc368c60abbf4aab1e9499cbc2b2031d4258d83eb3e4c3e4bd2"
+    },
+    "NEW": {
+      "revision": "138235efb0c43748a4db170ef76fda8321da2b5a",
+      "servo": "perfect",
+      "settings": {
+        "enableLayering": false,
+        "closedLoopMotorsEnabled": true,
+        "closedLoopServoSpeedup": "perfect",
+        "physicsSubsteps": 1,
+        "timeScale": 1
+      },
+      "rrf_sha256": "238bc2efaa0427c53c9d59050116e3a18cb501f4dfc717a3a1ac99caa15cdfab",
+      "archive_sha256": "41c01d7d83dd4c27be7875a902759d126e52bac19e831b780b871f7d3171af74"
+    },
+    "finer": {
+      "revision": "138235efb0c43748a4db170ef76fda8321da2b5a",
+      "rrf_sha256": "238bc2efaa0427c53c9d59050116e3a18cb501f4dfc717a3a1ac99caa15cdfab",
+      "source_bundle_sha256": "511e6b4ebd900cbb5de83f9e341e6e72be71d1db62695237bd00b6df6b744431",
+      "base_step_s": 0.002,
+      "servo": "perfect",
+      "physics_substeps": 2,
+      "repeat_control": "Slideprinter at 1 substep",
+      "runner": "diagnose.py",
+      "workers": 4,
+      "planar_override": {
+        "source": "hp-sim-3d/app/simulationSystems.js",
+        "before_sha256": "c7070d191e75ab034f49a7f34068781108d9ea6a8863225a6a28ac98a29d0687",
+        "after_sha256": "8dc48417807551de0a18c6897020d7b5f8ded7fc8e096bc148c77ea4d283b6b9",
+        "change": "Separate slideprinter run only. Removed the condition requiring a rigid body for physics substeps.",
+        "runner": "planar.py"
+      },
+      "note": "Unmodified Slideprinter request for two substeps executes one. Recorded separately as guard.",
+      "planar_archive_sha256": "677822f6e2e95833154b3825b098199df1403e4100c367d04ca9da68635936b4",
+      "stock_archive_sha256": "054ffa43627fbe54d3dff2281a613fe359242d76e113c7a7ca801e9cb438b80d",
+      "solver_failure_evidence_sha256": "b7fa64d004735991ff872e9ac8a728cd5b5839e1eb6c0a90a0ebaadf49944c1b"
+    }
+  },
+  "native_sha256": "31aede9713bc057eac1f8891c59b6802510a85accbdc05ecb5f28f58ace08774",
+  "limits_mm": {
+    "rough_uncertainty": 25.0,
+    "rough_scale": 0.5,
+    "max_prediction": 0.15,
+    "max_shift": 2.0,
+    "max_uncertainty": 1.0
+  },
+  "diagnostic_variants": "In-memory robust weighting and iteration limit controls in damping.py. No patch to production code.",
+  "replay": [
+    "inspect_fit.py",
+    "deeper.py",
+    "damping.py",
+    "cross_seed.py",
+    "summarize.py",
+    "effective.mjs"
+  ]
+}

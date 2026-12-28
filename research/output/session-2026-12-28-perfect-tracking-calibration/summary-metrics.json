@@ -1,0 +1,546 @@
+{
+  "000-hangprinter_3": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 4,
+      "rough_std_mm": 24.37261,
+      "profiles": 3,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.040033,
+      "last_fit": {
+        "profiles": 3,
+        "worst_path": "rough 3",
+        "error_mm": 0.052321,
+        "shift_mm": 0.968834,
+        "std_mm": 0.823535,
+        "fold_std_mm": 1.860228,
+        "inlier_fraction": 1.0,
+        "extension_scale": 0.969994,
+        "max_anchor_coordinate_error_mm": 0.767336,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 22.72132,
+      "profiles": 7,
+      "failed_fit_attempts": [
+        7,
+        8
+      ],
+      "max_drive_error_mm": 0.030107,
+      "last_fit": {
+        "profiles": 5,
+        "worst_path": "rough 3",
+        "error_mm": 0.341934,
+        "shift_mm": 3.549189,
+        "std_mm": 0.654899,
+        "fold_std_mm": 1.054141,
+        "inlier_fraction": 0.930556,
+        "extension_scale": 1.415491,
+        "max_anchor_coordinate_error_mm": 6.871632,
+        "failed": [
+          "shift after omission",
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 1
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 22.3496,
+      "profiles": 7,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.031849,
+      "last_fit": {
+        "profiles": 7,
+        "worst_path": "profile 1",
+        "error_mm": 0.346253,
+        "shift_mm": 3.827014,
+        "std_mm": 0.572498,
+        "fold_std_mm": 0.762948,
+        "inlier_fraction": 0.886364,
+        "extension_scale": 1.121979,
+        "max_anchor_coordinate_error_mm": 3.825562,
+        "failed": [
+          "inlier fraction",
+          "shift after omission",
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 2
+    }
+  },
+  "001-hangprinter_4": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 4,
+      "rough_std_mm": 18.15479,
+      "profiles": 3,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.024216,
+      "last_fit": {
+        "profiles": 3,
+        "worst_path": "profile 2",
+        "error_mm": 0.07078,
+        "shift_mm": 0.77593,
+        "std_mm": 0.82393,
+        "fold_std_mm": 1.327762,
+        "inlier_fraction": 1.0,
+        "extension_scale": 0.885032,
+        "max_anchor_coordinate_error_mm": 1.247375,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 3,
+      "rough_std_mm": 24.25931,
+      "profiles": 4,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.016188,
+      "last_fit": {
+        "profiles": 4,
+        "worst_path": "profile 4",
+        "error_mm": 0.040974,
+        "shift_mm": 0.663379,
+        "std_mm": 0.719412,
+        "fold_std_mm": 1.338801,
+        "inlier_fraction": 1.0,
+        "extension_scale": 0.954736,
+        "max_anchor_coordinate_error_mm": 1.087686,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 5,
+      "rough_std_mm": 21.12298,
+      "profiles": 4,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.014835,
+      "last_fit": {
+        "profiles": 4,
+        "worst_path": "profile 4",
+        "error_mm": 0.024374,
+        "shift_mm": 0.660352,
+        "std_mm": 0.733686,
+        "fold_std_mm": 1.103728,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.013974,
+        "max_anchor_coordinate_error_mm": 0.817461,
+        "failed": []
+      },
+      "effective_substeps": 2
+    }
+  },
+  "002-hangprinter_5": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 4,
+      "rough_std_mm": 15.96829,
+      "profiles": 4,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.042324,
+      "last_fit": {
+        "profiles": 4,
+        "worst_path": "rough 4",
+        "error_mm": 0.105521,
+        "shift_mm": 1.377136,
+        "std_mm": 0.530813,
+        "fold_std_mm": 1.326795,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.044489,
+        "max_anchor_coordinate_error_mm": 0.541921,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 17.96569,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030252,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "profile 1",
+        "error_mm": 0.494361,
+        "shift_mm": 1.249801,
+        "std_mm": 0.428621,
+        "fold_std_mm": 0.520406,
+        "inlier_fraction": 0.958333,
+        "extension_scale": 0.845884,
+        "max_anchor_coordinate_error_mm": 1.014157,
+        "failed": [
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 1
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 5,
+      "rough_std_mm": 13.9083,
+      "profiles": 3,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.033161,
+      "last_fit": {
+        "profiles": 3,
+        "worst_path": "profile 2",
+        "error_mm": 0.080808,
+        "shift_mm": 1.770492,
+        "std_mm": 0.573648,
+        "fold_std_mm": 1.011466,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.092196,
+        "max_anchor_coordinate_error_mm": 0.947426,
+        "failed": []
+      },
+      "effective_substeps": 2
+    }
+  },
+  "003-hangprinter_5_pulley_reduced": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 4,
+      "rough_std_mm": 15.12318,
+      "profiles": 3,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.016166,
+      "last_fit": {
+        "profiles": 3,
+        "worst_path": "rough 3",
+        "error_mm": 0.054524,
+        "shift_mm": 0.60721,
+        "std_mm": 0.617212,
+        "fold_std_mm": 1.268704,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.00687,
+        "max_anchor_coordinate_error_mm": 1.41329,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 4,
+      "rough_std_mm": 16.118,
+      "profiles": 3,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.015121,
+      "last_fit": {
+        "profiles": 3,
+        "worst_path": "profile 2",
+        "error_mm": 0.068628,
+        "shift_mm": 1.052813,
+        "std_mm": 0.505214,
+        "fold_std_mm": 0.855278,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.036831,
+        "max_anchor_coordinate_error_mm": 0.787707,
+        "failed": []
+      },
+      "effective_substeps": 1
+    }
+  },
+  "004-hangprinter_3_hyst_stickslip": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 5,
+      "rough_std_mm": 18.09116,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.049127,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "profile 2",
+        "error_mm": 0.054008,
+        "shift_mm": 0.743665,
+        "std_mm": 0.982738,
+        "fold_std_mm": 1.200858,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.114883,
+        "max_anchor_coordinate_error_mm": 1.368671,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "unreliable-rough-bootstrap",
+      "accepted": false,
+      "rough_paths": 7,
+      "rough_std_mm": 74.32619,
+      "profiles": 0,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030761,
+      "last_fit": null,
+      "effective_substeps": 1
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "unreliable-rough-bootstrap",
+      "accepted": false,
+      "rough_paths": 10,
+      "rough_std_mm": 47.04944,
+      "profiles": 0,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.029452,
+      "last_fit": null,
+      "effective_substeps": 2
+    }
+  },
+  "005-hangprinter_5_pulley_reduced_hyst_stickslip": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 18.48563,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.026755,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "profile 1",
+        "error_mm": 0.075036,
+        "shift_mm": 1.233099,
+        "std_mm": 1.540981,
+        "fold_std_mm": 2.208915,
+        "inlier_fraction": 1.0,
+        "extension_scale": 1.034954,
+        "max_anchor_coordinate_error_mm": 1.076291,
+        "failed": [
+          "geometry uncertainty"
+        ]
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 22.35636,
+      "profiles": 6,
+      "failed_fit_attempts": [
+        4
+      ],
+      "max_drive_error_mm": 0.016581,
+      "last_fit": {
+        "profiles": 6,
+        "worst_path": "rough 1",
+        "error_mm": 2.775638,
+        "shift_mm": 30.866618,
+        "std_mm": 2.693263,
+        "fold_std_mm": 4.002366,
+        "inlier_fraction": 0.4,
+        "extension_scale": -0.318293,
+        "max_anchor_coordinate_error_mm": 51.390619,
+        "failed": [
+          "inlier fraction",
+          "geometry uncertainty",
+          "uncertainty after omission",
+          "shift after omission",
+          "path prediction",
+          "extension correction"
+        ]
+      },
+      "effective_substeps": 1
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "cable-solver-nonconvergence",
+      "accepted": false,
+      "rough_paths": 10,
+      "rough_std_mm": 41.0449,
+      "profiles": 0,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.016581,
+      "last_fit": null,
+      "manifest_outcome": "unreliable-rough-bootstrap",
+      "effective_substeps": 2
+    }
+  },
+  "006-slideprinter": {
+    "finite": {
+      "servo": 1,
+      "substeps": 1,
+      "outcome": "joint-validation",
+      "accepted": true,
+      "rough_paths": 3,
+      "rough_std_mm": 14.15051,
+      "profiles": 4,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030107,
+      "last_fit": {
+        "profiles": 4,
+        "worst_path": "profile 4",
+        "error_mm": 0.046904,
+        "shift_mm": 0.503844,
+        "std_mm": 0.634408,
+        "fold_std_mm": 1.03246,
+        "inlier_fraction": 1.0,
+        "extension_scale": 0.935721,
+        "max_anchor_coordinate_error_mm": 0.696786,
+        "failed": []
+      },
+      "effective_substeps": 1
+    },
+    "perfect": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 3,
+      "rough_std_mm": 16.53559,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030761,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "rough 2",
+        "error_mm": 0.399974,
+        "shift_mm": 0.439212,
+        "std_mm": 0.498568,
+        "fold_std_mm": 0.557234,
+        "inlier_fraction": 0.954545,
+        "extension_scale": 0.746559,
+        "max_anchor_coordinate_error_mm": 0.334178,
+        "failed": [
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 1
+    },
+    "repeat": {
+      "servo": "perfect",
+      "substeps": 1,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 3,
+      "rough_std_mm": 16.53559,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030761,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "rough 2",
+        "error_mm": 0.399974,
+        "shift_mm": 0.439212,
+        "std_mm": 0.498568,
+        "fold_std_mm": 0.557234,
+        "inlier_fraction": 0.954545,
+        "extension_scale": 0.746559,
+        "max_anchor_coordinate_error_mm": 0.334178,
+        "failed": [
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 1,
+      "identical_to_original_encoder_and_command_history": true
+    },
+    "guard": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 3,
+      "rough_std_mm": 16.53559,
+      "profiles": 8,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.030761,
+      "last_fit": {
+        "profiles": 8,
+        "worst_path": "rough 2",
+        "error_mm": 0.399974,
+        "shift_mm": 0.439212,
+        "std_mm": 0.498568,
+        "fold_std_mm": 0.557234,
+        "inlier_fraction": 0.954545,
+        "extension_scale": 0.746559,
+        "max_anchor_coordinate_error_mm": 0.334178,
+        "failed": [
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 1,
+      "identical_to_original_encoder_and_command_history": true
+    },
+    "finer": {
+      "servo": "perfect",
+      "substeps": 2,
+      "outcome": "joint-budget-exhausted",
+      "accepted": false,
+      "rough_paths": 4,
+      "rough_std_mm": 14.7707,
+      "profiles": 5,
+      "failed_fit_attempts": [],
+      "max_drive_error_mm": 0.033161,
+      "last_fit": {
+        "profiles": 5,
+        "worst_path": "rough 2",
+        "error_mm": 0.416413,
+        "shift_mm": 3.473517,
+        "std_mm": 0.872036,
+        "fold_std_mm": 1.020668,
+        "inlier_fraction": 0.930556,
+        "extension_scale": 0.669873,
+        "max_anchor_coordinate_error_mm": 2.355672,
+        "failed": [
+          "shift after omission",
+          "path prediction"
+        ]
+      },
+      "effective_substeps": 2
+    }
+  }
+}
