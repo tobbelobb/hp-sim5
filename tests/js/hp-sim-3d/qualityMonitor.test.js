@@ -330,27 +330,52 @@ describe('QualityMonitor 3D extrusion scoring', () => {
     expect(penalties[183]).toBe(1);
   });
 
-  test('a small vertical disturbance on the next layer does not snap back to the start of the previous line', () => {
-    // Two identical 100 mm lines on consecutive layers separated by 0.2 mm in Z;
-    // the first sample on layer 2 is displaced downward by 0.15 mm.
+  test.each([0.005, 0.01, 0.02, 0.025, 0.1])(
+    'a small vertical disturbance on the next layer does not snap back to the start of the previous line (length %s m)',
+    (lineLength) => {
+      // Two identical lines on consecutive layers separated by 0.2 mm in Z;
+      // the first sample on layer 2 is displaced downward by 0.15 mm.
+      const reference = [
+        segment([0, 0, 0], [lineLength, 0, 0]),
+        segment([0, 0, 0.0002], [lineLength, 0, 0.0002]),
+      ];
+      const monitor = createMonitor(reference);
+      const count = 100;
+      for (let segIdx = 0; segIdx < reference.length; segIdx += 1) {
+        const seg = reference[segIdx];
+        for (let i = 0; i < count; i += 1) {
+          const x = lineLength * (i / count);
+          const z = seg.start[2] - (segIdx === 1 && i === 0 ? 0.00015 : 0);
+          monitor.recordExtrusion({ pos: [x, 0, z], length: seg.extrusion / count });
+        }
+      }
+      monitor.runFinalCheck();
+      const metrics = monitor.getMetrics();
+      expect(metrics.trackingMax).toBeCloseTo(0.00015, 6);
+      expect(metrics.contourMax).toBeLessThan(0.0002);
+    },
+  );
+
+  test('noisy backward motion near the end of a line stays on that line before a travel', () => {
     const reference = [
-      segment([0, 0, 0], [0.1, 0, 0]),
-      segment([0, 0, 0.0002], [0.1, 0, 0.0002]),
+      { start: [0, 0, 0], end: [0.02, 0, 0], extrusion: 3 },
+      { start: [0, 0.002, 0], end: [0.02, 0.002, 0], extrusion: 3 },
     ];
     const monitor = createMonitor(reference);
-    for (let segIdx = 0; segIdx < reference.length; segIdx += 1) {
-      const seg = reference[segIdx];
-      const count = 100;
-      for (let i = 0; i < count; i += 1) {
-        const x = 0.1 * (i / count);
-        const z = seg.start[2] - (segIdx === 1 && i === 0 ? 0.00015 : 0);
-        monitor.recordExtrusion({ pos: [x, 0, z], length: seg.extrusion / count });
-      }
+    // Walk to the end of line 0 so shapeMatchedArc reaches ~19.8 mm.
+    for (let i = 0; i < 99; i += 1) {
+      monitor.recordExtrusion({ pos: [0.02 * (i / 100), 0, 0], length: 0.03 });
     }
-    monitor.runFinalCheck();
-    const metrics = monitor.getMetrics();
-    expect(metrics.trackingMax).toBeCloseTo(0.00015, 6);
-    expect(metrics.contourMax).toBeLessThan(0.0002);
+    // Jitter backward by 1 mm right as E reaches / slightly exceeds the travel boundary.
+    monitor.recordExtrusion({ pos: [0.0188, 0, 0], length: 0.035 });
+    expect(monitor.entryIndex).toBe(0);
+    // A second backward-jittered sample slightly over the boundary still stays on line 0.
+    monitor.recordExtrusion({ pos: [0.0185, 0, 0], length: 0.01 });
+    expect(monitor.entryIndex).toBe(0);
+    // Once the nozzle actually travels to the start of line 1, it advances and resyncs.
+    monitor.recordExtrusion({ pos: [0, 0.002, 0], length: 0.03 });
+    expect(monitor.entryIndex).toBe(1);
+    expect(monitor.extrusionCursor).toBeCloseTo(3.03, 6);
   });
 
   test('a rigid offset combined with following lag keeps shape error near zero', () => {

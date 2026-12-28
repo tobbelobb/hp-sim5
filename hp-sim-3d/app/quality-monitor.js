@@ -403,7 +403,7 @@ export class QualityMonitor {
       const endEntry = entries[endIndex];
       const fCur = clamp((this.extrusionCursor - endEntry.extrusionStart) / endEntry.extrusion, 0, 1);
       const curArc = endEntry.arcStart + fCur * endEntry.length;
-      const minArc = curArc - this.contourMaxLagWindow;
+      const minArc = Math.min(curArc, Math.max(curArc - this.contourMaxLagWindow, this.shapeMatchedArc));
       let bestSq = Infinity;
       let j = endIndex;
       while (true) {
