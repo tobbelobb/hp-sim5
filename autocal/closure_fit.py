@@ -139,6 +139,10 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
                       + [PRIOR_K_SIGMA, *history.prior_sigmas(force_sigma)])
     x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(len(sigmas))]
     prior = np.diag(np.r_[np.zeros(k), 1 / sigmas**2])
+    # Once half a path is suspect, keep its continuous weights for the rest
+    # of this solve. Re-enabling hard rejection after restoring those points
+    # can cycle between discarding part of a direction and restoring it.
+    protected_paths = set()
     for iteration in range(55):
         anchors = anchor_opt_vec_to_matrix(x[:k], machine, n, d)
         offsets = np.r_[np.zeros(d), x[k:g]]
@@ -155,7 +159,8 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
         if iteration >= 3:
             for group in np.unique(groups[rejected]):
                 rows = groups == group
-                if rejected[rows].mean() >= .5:
+                if group in protected_paths or rejected[rows].mean() >= .5:
+                    protected_paths.add(group)
                     rejected[rows] = False
             weights[rejected] = 0.
         weighted = jac.transpose(0, 2, 1) @ precision * weights[:, None, None]

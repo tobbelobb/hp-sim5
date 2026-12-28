@@ -135,6 +135,10 @@ function traceFirmwareCommand(command) {
   firmwareCommandEvent.payload.commands.push(command);
 }
 
+function effectivePhysicsSubsteps() {
+  return physicsSystem?.physicsSubsteps?.(world) ?? world.getResource('physicsSubsteps') ?? 1;
+}
+
 function status({ includeArtifact = true } = {}) {
   const base = { backend: 'headless-js', physics_engine: world.getResource('physicsEngine'), step, epoch, total_steps: totalSteps, dt_s: dt,
     simulated_s: totalSteps * dt, collector_time_s: collectorTime, wall_s: (performance.now() - started) / 1000,
@@ -144,7 +148,7 @@ function status({ includeArtifact = true } = {}) {
     settings: { enableLayering: world.getResource('enableLayering') === true,
       closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
       closedLoopServoSpeedup: reportedServoSpeedup(closedLoopServoSpeedupOf(world)),
-      physicsSubsteps: world.getResource('physicsSubsteps'), timeScale: speed } };
+      physicsSubsteps: world.getResource('physicsSubsteps'), effectivePhysicsSubsteps: effectivePhysicsSubsteps(), timeScale: speed } };
   if (includeArtifact) base.physics_artifact = world.getResource('physicsArtifact');
   return base;
 }
@@ -183,7 +187,7 @@ async function advance(seconds = 0, drain = false) {
     if (canFastBatch) {
       const idleRun = remote.consumeIdleRun(Math.min(remaining, budgetLeft, 1000));
       if (idleRun > 0) {
-        const substeps = physicsSystem?.physicsSubsteps?.(world) ?? world.getResource('physicsSubsteps') ?? 1;
+        const substeps = effectivePhysicsSubsteps();
         const savedDt = world.getResource('dt');
         const stepDt = dt / substeps;
         try {

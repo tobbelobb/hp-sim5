@@ -330,3 +330,27 @@ def test_drive_link_delivers_filament_in_the_same_bucket_as_winch_motion():
         assert.equal(commands[0].A, 2 * STEP_ANGLE_RAD);
         assert.ok(Math.abs(commands[0].E - 1) < 1e-8);
     """], cwd=fp.ROOT, check=True)
+
+
+def test_collector_exit_during_refinement_is_retryable(tmp_path, monkeypatch):
+    from autocal import autocal as cli
+
+    attempts = iter([[], [{"ready": False}], [{"ready": True}]])
+
+    def collect(machine, dataset, *args, **kwargs):
+        error = subprocess.CalledProcessError(1, ["collector"])
+        reason = cli._bootstrap_stop_reason(error, next(attempts))
+        source = dataset.with_suffix(".headless")
+        source.mkdir()
+        fp.write(source / "manifest.json", dict(stop_reason=reason))
+        return 2
+
+    monkeypatch.setattr(fp, "run_autocal", collect)
+    monkeypatch.setattr(fp, "case_inputs", lambda *args: ("hangprinter_4", None, None))
+    folder = tmp_path / "case"
+    folder.mkdir()
+    case = dict(machine="hangprinter_4", seed=None, half_width_mm=75)
+    for _ in range(3):
+        row = fp.run_case(folder, case, ["print"], fp.ARMS, fp.DEFAULT_LIMITS)
+        assert row["status"] == "infrastructure-error" and not row["accepted"]
+        assert row["stop_reason"] == "bootstrap-collection-failed"

@@ -1,4 +1,5 @@
 import {
+  EncoderComponent,
   OrientationComponent,
   AngularVelocityComponent,
   MomentOfInertiaComponent,
@@ -37,9 +38,17 @@ export function setStepperTorqueMode(world, entity, torqueNm) {
   }
 }
 
-export function setStepperPositionMode(world, entity) {
+export function setStepperPositionMode(world, entity, holdReferenceRad) {
   const stepper = world.getComponent(entity, StepperMotorComponent);
   if (stepper) {
+    // A drive link with an explicit position already supplied its own target.
+    // Only the RRF torque-to-hold event needs to recover it from the encoder.
+    if (stepper.torqueMode && Number.isFinite(holdReferenceRad)) {
+      const angle = world.getComponent(entity, EncoderComponent)?.angle;
+      if (!Number.isFinite(angle)) throw new Error('Cannot hold position without a finite encoder angle');
+      stepper.commandedAngle = holdReferenceRad;
+      stepper.deltaAngle = holdReferenceRad - angle;
+    }
     stepper.torqueMode = false;
     stepper.targetTorque = 0;
   }

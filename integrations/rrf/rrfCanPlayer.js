@@ -198,6 +198,12 @@ export class RrfCanPlayer extends StepBucketPlayer {
         const controls = this.bucketControls.get(bucketIdx);
         if (!controls) return [];
         this.bucketControls.delete(bucketIdx);
+        // RRF SetODrive3PosMode holds the encoder where torque control left it.
+        // T rows omit that reading. Supply the stream coordinate just before
+        // this bucket's steps, so the simulator can latch the encoder at playback.
+        for (const command of controls) {
+            if (command.type === 'SetPositionMode') command.holdReferenceRad = this.axisAngles.get(command.axis) ?? 0;
+        }
         return controls;
     }
 

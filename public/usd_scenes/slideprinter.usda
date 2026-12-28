@@ -262,7 +262,7 @@ def Xform "World"
                 </World/SlideprinterScene/SpoolB>,
                 </World/SlideprinterScene/SpoolC>
             ]
-            rel machine:rigidBody = </World/SlideprinterScene/SpoolTriangle>
+            rel machine:rigidBody = </World/SlideprinterScene/Effector>
             rel material:binding = </World/PhysicsScene/AnchorMaterial>
 
             def Xform "Tip" ()

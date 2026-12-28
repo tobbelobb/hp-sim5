@@ -219,6 +219,18 @@ def _with_compliance_probe(args: Sequence[str], *, enabled: bool) -> List[str]:
     return out
 
 
+def _bootstrap_stop_reason(error, checks):
+    if isinstance(error, KeyboardInterrupt):
+        return "bootstrap-interrupted"
+    # A collector exit (including a cable solver failure) is retryable at
+    # every stage. Only a completed measurement can reject the geometry.
+    if isinstance(error, subprocess.CalledProcessError):
+        return "bootstrap-collection-failed"
+    if isinstance(error, JointBudgetExhausted):
+        return "joint-budget-exhausted"
+    return "joint-validation-failed" if checks and checks[-1]["ready"] else "unreliable-rough-bootstrap"
+
+
 def full_auto_loop(**kwargs) -> int:
     # The collector runs in its own session, so only this process can stop it.
     # Headless runs already have handlers, which also record the interruption.
@@ -702,9 +714,7 @@ def _full_auto_loop(
             raise
         _log_console(f"; bootstrap collection stopped: {error}; partial data retained")
         if headless_sim is not None:
-            headless_sim.manifest["stop_reason"] = (
-                "bootstrap-interrupted" if isinstance(error, KeyboardInterrupt) else "bootstrap-collection-failed"
-            )
+            headless_sim.manifest["stop_reason"] = _bootstrap_stop_reason(error, [])
         return _finalize(130 if isinstance(error, KeyboardInterrupt) else 2)
     _log_line(f"; bootstrap dataset written to {dataset_path}")
 
@@ -816,14 +826,7 @@ def _full_auto_loop(
         if isinstance(error, SystemExit):
             raise
         if headless_sim is not None:
-            if isinstance(error, KeyboardInterrupt):
-                headless_sim.manifest["stop_reason"] = "bootstrap-interrupted"
-            elif isinstance(error, JointBudgetExhausted):
-                headless_sim.manifest["stop_reason"] = "joint-budget-exhausted"
-            elif checks and checks[-1]["ready"]:
-                headless_sim.manifest["stop_reason"] = "joint-validation-failed"
-            else:
-                headless_sim.manifest["stop_reason"] = "unreliable-rough-bootstrap"
+            headless_sim.manifest["stop_reason"] = _bootstrap_stop_reason(error, checks)
         return _finalize(130 if isinstance(error, KeyboardInterrupt) else 2)
 
 

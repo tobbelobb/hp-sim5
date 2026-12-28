@@ -163,3 +163,21 @@ test.each([false, true])('paused scene load resets entity loads only when replac
     else expect(world.getResource(key).size).toBe(0);
   });
 });
+
+test('the planar fixture carries its attachments on one rigid carriage and honors substeps', () => {
+  const source = readFileSync('public/usd_scenes/calibration/slideprinter.usda', 'utf8');
+  const world = applyScene(new World(), source, '/World/SlideprinterScene');
+  registerSimulationSystems(world);
+  const bodies = world.query([RigidBodyComponent]);
+  expect(bodies).toHaveLength(1);
+  const body = world.getComponent(bodies[0], RigidBodyComponent);
+  expect(body.members).toHaveLength(1);
+  const paths = world.query([CablePathComponent]);
+  expect(paths).toHaveLength(3);
+  for (const id of paths) {
+    const end = world.getComponent(id, CablePathComponent).jointEntities.at(-1);
+    expect(world.getComponent(end, CableJointComponent).entityB).toBe(body.members[0]);
+  }
+  setPhysicsSubsteps(world, 2);
+  expect(world.systems.find(s => s.physicsSubstep).physicsSubsteps(world)).toBe(2);
+});
