@@ -77,8 +77,12 @@ current, torque or tracking on hardware.
    fixture and has no hardware safety or material qualification.
 6. Check every stroke's filament amount, the placement of extrusion events,
    and settled endpoints 120 ms after motion. Geometric error measures distance
-   to the intended stroke. A separate progress error measures lag at equal
-   filament progress. Dimensions use endpoint distances, including circle
+   to the intended stroke. Progress error compares each event's XYZ with
+   the intended point at that fraction of the stroke's total filament.
+   The deposition gap is the largest 3D distance between consecutive
+   extrusion events within a stroke, including the distances to the measured
+   start and end of motion. Travel between strokes is excluded. Both checks
+   apply only to prints. Dimensions use endpoint distances, including circle
    diameters. Simulated bead height and contact force are diagnostics.
    These measurements cannot establish adhesion or final cooled-part quality.
 
@@ -150,15 +154,22 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   contain step, filament length and nozzle XYZ. Beads contain step, landed XYZ
   and height. Loads contain seconds and the minimum and maximum distal tension.
 * `summary.json` gives each mode's passes divided by all attempted calibrations.
-  False success is a failed readback, failed home, incomplete job or tolerance
+  False success is a failed readback, failed home, failed probe, incomplete job or tolerance
   miss divided by accepted calibrations with an observed outcome. Unscored
   accepted runs and infrastructure errors remain visible. Time to first print
   includes simulated calibration, homing, motion and settling. It excludes
   compilation, real heater warmup and operator time. Wall time is separate.
+* A finite survey clearance at or below zero produces `probing-failed`.
+  The trace keeps the readings and resume preserves this outcome. Invalid
+  samples, incomplete survey data and missing map confirmation remain
+  infrastructure errors and can be retried.
 * Provisional limits are 1 mm path p95, 2 mm peak path, settled endpoint or
   deposition error, 1 mm maximum dimension error for both settled and deposited
   endpoints, and 0.3 mm first-layer height p95. Override with `--path-p95-mm`,
   `--path-peak-mm`, `--dimension-mm` and `--layer-p95-mm` before a run.
+  Peak progress error has its own 2 mm limit (`--progress-peak-mm`). The
+  0.5 mm gap limit (`--deposition-gap-mm`) allows about three 2 ms steps
+  at the fastest depositing speed of 80 mm/s.
   Treat the limits as engineering targets pending hardware measurements.
 * Existing CI jobs append a 150 mm print to successful HP4 benchmarks on
   branch pushes and to every selected case on the default branch. These

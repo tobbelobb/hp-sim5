@@ -13,7 +13,7 @@ import { PositionComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { sampleForceObservation } from '../hp-sim-3d/app/forceObservation.js';
 import { getMachineMotorDiagnostics, resetMachineMotorDiagnostics } from '../hp-sim-3d/app/motor-diagnostics.js';
 import { SimulatedDrives, serveDriveLink } from '../integrations/shared/driveLink.mjs';
-import { heightMap, surveyBed } from './bed_plane.mjs';
+import { heightMap, ProbeContact, surveyBed } from './bed_plane.mjs';
 
 const [source, out] = process.argv.slice(2).map(p => path.resolve(p));
 const read = file => fs.readFileSync(path.join(source, file), 'utf8');
@@ -109,15 +109,21 @@ try {
   });
   // Drain even the last buffered CAN rows before finishing the motion.
   await new Promise(resolve => server.close(resolve));
-  if (failure) throw failure;
-  if (result.bed_alignment) {
-    fs.copyFileSync(path.join(work, 'sys/applied.csv'), path.join(out, 'applied.csv'));
+  if (failure instanceof ProbeContact) {
+    // The link closed at M375, before the print. Preserve the observed
+    // survey even though the firmware couldn't load a height map.
+    result.probing_failure = { reason: failure.message, readings: failure.readings };
+  } else {
+    if (failure) throw failure;
+    if (result.bed_alignment) {
+      fs.copyFileSync(path.join(work, 'sys/applied.csv'), path.join(out, 'applied.csv'));
+    }
+    drives.settle(.25);
+    if (!remote.isDrained()) throw new Error('Incomplete drive queue');
   }
-  drives.settle(.25);
   result.drives = getMachineMotorDiagnostics(world);
   result.home_step = spec.planar ? 0 : drives.lastEncoderStep;
   result.drive_commands = drives.commands;
-  if (!remote.isDrained()) throw new Error('Incomplete drive queue');
   fs.writeFileSync(path.join(out, 'trace.json'), JSON.stringify(result));
 } finally {
   if (server?.listening) server.close();

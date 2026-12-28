@@ -16,8 +16,10 @@ def trace(strokes, shift=(0, 0, 0), dry=False):
     for stroke in strokes:
         for _ in range(150):
             samples.append([len(samples) * .002, *(point + shift), 0, 0, 0])
-        for point in stroke.at(np.linspace(0, 1, 21)):
-            length = stroke.length * .1 / 21 if stroke.deposit and not dry else 0
+        # At 80 mm/s the tip advances at most 0.16 mm per 2 ms sample.
+        count = math.ceil(stroke.length / .16) + 1 if stroke.deposit else 21
+        for point in stroke.at(np.linspace(0, 1, count)):
+            length = stroke.length * .1 / count if stroke.deposit and not dry else 0
             if length:
                 deposits.append([len(samples), length, *(point + shift)])
             samples.append([len(samples) * .002, *(point + shift), 1, length, 0])
@@ -44,15 +46,54 @@ def test_reference_does_not_confuse_handedness_or_dry_travel_with_deposition():
     west = next(s for s in strokes if s.name == 'west-out')
     assert west.distance(np.array([[-10, -10, .6], [-10, 10, .6]])) == pytest.approx([0, math.sqrt(200)])
     assert ' E' not in job(strokes, True)[0]
-    assert score(trace(strokes, dry=True), strokes, True)['deposition'] is None
+    dry = score(trace(strokes, dry=True), strokes, True)
+    assert dry['deposition'] is None and fp.verdict(dry, fp.DEFAULT_LIMITS) == []
     with pytest.raises(IncompleteJob, match='deposited'):
         score(trace(strokes, dry=True), strokes, False)
     with pytest.raises(IncompleteJob, match='Incomplete motion'):
         score(trace(strokes[:-1]), strokes, False)
     missing = trace(strokes)
-    missing['deposits'].pop()
+    del missing['deposits'][-2:]
     with pytest.raises(IncompleteJob, match='deposited'):
         score(missing, strokes, False)
+
+
+def first_stroke_deposits(measured):
+    deposits = measured['deposits']
+    end = next(i for i, d in enumerate(deposits[1:], 1) if d[0] > deposits[i - 1][0] + 1)
+    return deposits[:end]
+
+
+@pytest.mark.parametrize('half_gap', [.5, 15, 20])
+def test_missing_extrusion_fails_even_with_conserved_filament_and_dimensions(half_gap):
+    strokes = artifact()
+    measured = trace(strokes)
+    original = score(measured, strokes, False)
+    # Bottom edge runs from X-20 to X20. At half_gap=20 only its endpoints remain.
+    bottom = first_stroke_deposits(measured)
+    kept = [d for d in bottom if abs(d[2]) >= half_gap]
+    for event in kept:
+        event[1] *= len(bottom) / len(kept)
+    measured['deposits'][:len(bottom)] = kept
+    metrics = score(measured, strokes, False)
+    assert metrics['filament_mm'] == pytest.approx(original['filament_mm'])
+    assert metrics['deposited_dimensions'] == original['deposited_dimensions']
+    assert metrics['deposition_gap_mm'] >= 2 * half_gap
+    assert metrics['features']['bottom']['deposition_gap_mm'] == metrics['deposition_gap_mm']
+    failures = fp.verdict(metrics, fp.DEFAULT_LIMITS)
+    assert 'deposition_gap_mm' in failures
+    assert ('progress_peak_mm' in failures) == (half_gap >= 15)
+
+
+def test_filament_redistribution_fails_progress_even_without_gaps():
+    strokes = artifact()
+    measured = trace(strokes)
+    deposits = first_stroke_deposits(measured)
+    for i in range(len(deposits) // 2):
+        deposits[i][1] *= 1.5
+        deposits[-1 - i][1] *= .5
+    metrics = score(measured, strokes, False)
+    assert fp.verdict(metrics, fp.DEFAULT_LIMITS) == ['progress_peak_mm']
 
 
 def test_controls_and_reload_are_independent_of_fitter():
@@ -70,11 +111,11 @@ def test_controls_and_reload_are_independent_of_fitter():
 
 
 def test_denominators_include_rejections_and_report_unobserved_prints():
-    rows = [dict(accepted=True, status=s) for s in ('passed', 'homing-failed', 'infrastructure-error')]
+    rows = [dict(accepted=True, status=s) for s in ('passed', 'homing-failed', 'probing-failed', 'infrastructure-error')]
     rows.append(dict(accepted=False, status='rejected'))
     result = fp.summarize(rows, 'print')
-    assert result['success_rate'] == .25
-    assert result['false_success_rate'] == .5
+    assert result['success_rate'] == .2
+    assert result['false_success_rate'] == pytest.approx(2 / 3)
     assert result['unscored_accepted'] == 1
 
 
@@ -162,7 +203,7 @@ def test_blind_plan_persists_and_resume_only_retries_infrastructure_errors(tmp_p
         assert align_bed
         calls.append(case)
         assert modes == ['print', 'dry'] and tuple(arms) == fp.ARMS
-        return dict(case, status='infrastructure-error' if len(calls) == 1 else 'rejected')
+        return dict(case, accepted=True, status='infrastructure-error' if len(calls) == 1 else 'probing-failed')
 
     root = tmp_path / 'jobs'
     monkeypatch.setattr(fp, 'run_case', run)
@@ -175,7 +216,8 @@ def test_blind_plan_persists_and_resume_only_retries_infrastructure_errors(tmp_p
     assert fp.main() == 1
     assert len(calls) == 3 and calls[0] == calls[2]
     summary = json.loads((root / 'summary.json').read_text())
-    assert summary['dry']['outcomes'] == summary['print']['outcomes'] == {'rejected': 2}
+    assert summary['dry']['outcomes'] == summary['print']['outcomes'] == {'probing-failed': 2}
+    assert summary['print']['false_success_rate'] == 1
 
 
 def test_survey_changes_only_the_preamble_and_keeps_absolute_errors():
@@ -202,7 +244,7 @@ def test_survey_changes_only_the_preamble_and_keeps_absolute_errors():
 def test_bed_plane_uses_settled_clearance_and_preserves_correction_sign():
     subprocess.run(['node', '--input-type=module', '-e', """
         import assert from 'node:assert/strict';
-        import { fitBedPlane, heightMap, surveyBed } from './scripts/bed_plane.mjs';
+        import { fitBedPlane, heightMap, ProbeContact, surveyBed } from './scripts/bed_plane.mjs';
         const moves = [[0,0,8], [-80,-80,8], [80,-80,8], [80,80,8], [-80,80,8], [0,0,8]];
         const samples = Array.from({length: 1000}, () => [0,0,0,0,0]);
         for (const [i, [x, y, z]] of moves.entries()) {
@@ -217,10 +259,57 @@ def test_bed_plane_uses_settled_clearance_and_preserves_correction_sign():
         assert.ok(plane.residuals.every(r => Math.abs(r) < 1e-10));
         assert.equal(fitBedPlane(readings.map(p => ({...p, gap:8}))).offset, 0);
         assert.throws(() => fitBedPlane(readings.slice(0, 3).map(p => ({...p, y:p.x}))), /Collinear/);
-        for (const gap of [0, NaN, -1]) {
-            assert.throws(() => fitBedPlane([...readings, {...readings[0], gap}]), /Invalid/);
+        for (const gap of [0, -1]) {
+            samples[175][3] = gap;
+            assert.throws(() => surveyBed(samples, .002, 1, moves),
+                e => e instanceof ProbeContact && e.readings[0].gap === gap);
         }
+        samples[175][3] = NaN;
+        assert.throws(() => surveyBed(samples, .002, 1, moves), /Invalid/);
         assert.throws(() => surveyBed(samples.slice(0,900), .002, 1, moves), /Incomplete/);
+    """], cwd=fp.ROOT, check=True)
+
+
+def test_observed_probe_failure_survives_firmware_error_but_missing_map_is_infrastructure(tmp_path, monkeypatch):
+    (tmp_path / 'scene.usda').write_text('')
+    manifest = dict(machine_type='hangprinter_4', rrf_binary='rrf', firmware_final=dict(M666='M666 A1'))
+    folder = tmp_path / 'print'
+    folder.mkdir()
+    (folder / 'rrf.log').write_text('Kinematics is hangprinter,\\nM666 A1\\nFound the nozzle\\nError: no height map')
+    monkeypatch.setattr(fp.subprocess, 'run', lambda *args, **kwargs: None)
+    monkeypatch.setattr(fp, 'check_readback', lambda *args: None)
+    failure = dict(reason='Bed probe clearance 0 mm', readings=[dict(gap=0)])
+    data = dict(servo_tracking='perfect', drive_commands=1, home_step=1, exit_code=1, probing_failure=failure)
+    args = (tmp_path, folder, manifest, 'calibrated', None, artifact(), False, fp.DEFAULT_LIMITS)
+    fp.write(folder / 'trace.json', data)
+    assert fp.evaluate(*args) == dict(status='probing-failed', **failure)
+    del data['probing_failure']
+    fp.write(folder / 'trace.json', dict(data, exit_code=0))
+    (folder / 'rrf.log').write_text("Kinematics is hangprinter,\\nM666 A1\\nFound the nozzle\\nCompleted G-code 'job.g'")
+    with pytest.raises(RuntimeError, match='No confirmation of bed alignment'):
+        fp.evaluate(*args)
+
+
+def test_winch_and_extruder_on_one_board_have_independent_direction_histories():
+    subprocess.run(['node', '--input-type=module', '-e', """
+        import assert from 'node:assert/strict';
+        import { SimulatedDrives } from './integrations/shared/driveLink.mjs';
+        import { STEP_ANGLE_RAD } from './integrations/rrf/rrfFirmwareModel.js';
+        const directions = ['C D,40.0,1,0', 'C D,40.1,0,0'];
+        for (const order of [directions, directions.toReversed()]) {
+            const commands = [];
+            const remote = { axisToEntity: {}, addCommand: cmd => commands.push(cmd) };
+            const drives = new SimulatedDrives({ dt: .002, remote, world: { update() {} } });
+            drives.drives.set(40, { axis: 'A', angle: 0 });
+            for (const line of order) drives.handle(line);
+            drives.handle('C D,40.1,1,1500');
+            drives.handle('C 0,40,0,0,1500,0,2,95.922,0,0');
+            drives.handle('C 1,40,1500,0,1500,0,2,95.922,0,0');
+            drives.settle();
+            assert.deepEqual(commands.map(c => c.A), [2 * STEP_ANGLE_RAD, 4 * STEP_ANGLE_RAD]);
+            assert.ok(Math.abs(commands[0].E + 1) < 1e-8);
+            assert.ok(Math.abs(commands[1].E - 1) < 1e-8);
+        }
     """], cwd=fp.ROOT, check=True)
 
 

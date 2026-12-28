@@ -1,10 +1,19 @@
+// Only a physical clearance failure counts against an accepted calibration.
+// Malformed data and missing motion remain errors in the benchmark itself.
+export class ProbeContact extends Error {
+  constructor(readings, point) {
+    super(`Bed probe clearance ${point.gap} mm at X${point.x} Y${point.y} (step ${point.step})`);
+    this.readings = readings;
+  }
+}
+
 // Fit the plane z = xSlope*x + ySlope*y + offset in commanded millimetres.
 // A positive value means the nozzle has less clearance than commanded.
 // Only the probe gap and command are available here, never the scene layout.
 export function fitBedPlane(readings) {
   const mean = f => readings.reduce((sum, p) => sum + f(p), 0) / readings.length;
   const error = p => p.z - p.gap;
-  if (readings.length < 3 || readings.some(p => ![p.x, p.y, p.z, p.gap].every(Number.isFinite) || p.gap <= 0)) {
+  if (readings.length < 3 || readings.some(p => ![p.x, p.y, p.z, p.gap].every(Number.isFinite))) {
     throw new Error('Invalid bed probe readings');
   }
   const x = mean(p => p.x), y = mean(p => p.y);
@@ -13,6 +22,8 @@ export function fitBedPlane(readings) {
   const xz = mean(p => (p.x - x) * error(p)), yz = mean(p => (p.y - y) * error(p));
   const det = xx * yy - xy * xy;
   if (!(det > 1e-10 * xx * yy)) throw new Error('Collinear bed probe positions');
+  const contact = readings.find(p => p.gap <= 0);
+  if (contact) throw new ProbeContact(readings, contact);
   const xSlope = (xz * yy - yz * xy) / det;
   const ySlope = (yz * xx - xz * xy) / det;
   const offset = mean(error) - x * xSlope - y * ySlope;

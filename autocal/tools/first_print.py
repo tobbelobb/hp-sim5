@@ -22,7 +22,8 @@ from autocal.tools.print_artifact import PROBE_MOVES, IncompleteJob, artifact, j
 from src.python.hp_sim5_sim.provenance import git_provenance
 
 # Provisional engineering targets, deliberately separate from calibration acceptance.
-DEFAULT_LIMITS = dict(path_p95_mm=1., path_peak_mm=2., dimension_mm=1., layer_p95_mm=.3)
+DEFAULT_LIMITS = dict(path_p95_mm=1., path_peak_mm=2., dimension_mm=1., layer_p95_mm=.3,
+                      deposition_gap_mm=.5, progress_peak_mm=2.)
 SERVO_TRACKING = 'perfect'
 ARMS = ('calibrated', 'initial', 'exact-anchors', 'exact-config')
 REJECTIONS = ('joint-budget-exhausted', 'joint-validation-failed', 'unreliable-rough-bootstrap')
@@ -64,6 +65,8 @@ def settings(arm, truth, stiffness, scene='', spool=''):
 def verdict(metrics, limits):
     measured = dict(path_p95_mm=metrics['path']['p95_mm'], path_peak_mm=metrics['path']['max_mm'],
                     layer_p95_mm=metrics['first_layer']['p95_mm'], dimension_mm=metrics['dimensions']['max_mm'])
+    if metrics['deposition']:
+        measured.update(deposition_gap_mm=metrics['deposition_gap_mm'], progress_peak_mm=metrics['progress_error']['max_mm'])
     failures = [k for k, v in measured.items() if v > limits[k]]
     if metrics['endpoint_max_mm'] > limits['path_peak_mm']:
         failures.append('endpoint_max_mm')
@@ -130,6 +133,8 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
         raise RuntimeError(f'No encoder homing confirmation: see {folder / "rrf.log"}')
     if trace['exit_code'] is None:
         raise RuntimeError('Firmware process killed or timed out')
+    if probes and (failure := trace.get('probing_failure')):
+        return dict(status='probing-failed', reason=failure['reason'], readings=failure['readings'])
     if trace['exit_code'] != 0 or 'Error:' in output or "Completed G-code 'job.g'" not in output:
         return dict(status='incomplete', reason='Firmware did not complete the job cleanly. See rrf.log')
     if probes:
@@ -211,7 +216,7 @@ def summarize(rows, mode):
     name = f'{mode}/calibrated'
     outcomes = Counter(r.get('runs', {}).get(name, r['status']) for r in rows)
     accepted = sum(r.get('accepted', False) for r in rows)
-    failed = sum(outcomes[key] for key in ('readback-failed', 'homing-failed', 'out-of-tolerance', 'incomplete'))
+    failed = sum(outcomes[key] for key in ('readback-failed', 'homing-failed', 'probing-failed', 'out-of-tolerance', 'incomplete'))
     observed = failed + outcomes['passed']
     measured = [r['metrics'] for r in rows if r.get('metrics', {}).get(name)]
     paths = [m[name]['path']['p95_mm'] for m in measured]

@@ -30,7 +30,7 @@ export class SimulatedDrives {
     this.commands = 0; // how many frames told a drive to do something
     this.motion = new Map(); // physics step -> Map(drive -> radians, 'E' -> mm)
     this.lastMotionStep = -1;
-    this.directions = new Map(); // CAN address -> [{ when, forwards }]
+    this.directions = new Map(); // RRF motor ID (board and driver) -> [{ when, forwards }]
     this.drives = new Map();
     for (const [address, axis] of MOTOR_AXIS_MAP) {
       const entity = [remote.axisToEntity[axis] ?? []].flat()[0];
@@ -144,14 +144,13 @@ export class SimulatedDrives {
   _row(row) {
     const turned = parseRrfDirectionRow(row);
     if (turned) {
-      const address = parseInt(turned.driver, 10);
-      this.directions.set(address, [...(this.directions.get(address) ?? []), turned]);
+      this.directions.set(turned.motorId, [...(this.directions.get(turned.motorId) ?? []), turned]);
       return;
     }
     for (const move of parseCanMotionRow(row)) {
       const drive = move.isExtruder ? 'E' : this.drives.get(move.canAddress);
       if (!drive || move.steps === 0) continue;
-      const directions = this.directions.get(move.canAddress) ?? [];
+      const directions = this.directions.get(move.motorId) ?? [];
       const forwards = directions.findLast(d => d.when <= move.whenToExecute)?.forwards ?? true;
       const amount = move.steps * (forwards ? 1 : -1) * (move.isExtruder ? EXTRUDER_MM_PER_STEP_RRF : STEP_ANGLE_RAD);
       const setMaxBucket = step => { this.lastMotionStep = Math.max(this.lastMotionStep, step); };

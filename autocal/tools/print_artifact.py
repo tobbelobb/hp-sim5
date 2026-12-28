@@ -145,6 +145,7 @@ def score(trace, strokes, dry):
         if len(beads):
             result['median_bead_height_mm'] = float(np.median(beads[:, 4]))
     synchronized, bead_lengths = [], {}
+    max_gap = 0.
     filament = 0
     for stroke, group in zip(strokes, groups, strict=True):
         begin, end = group[0], group[-1]
@@ -164,8 +165,13 @@ def score(trace, strokes, dry):
             raise IncompleteJob(f'{stroke.name}: deposited {actual:.4f} mm, expected {expected:.4f} mm')
         if expected:
             deposition.extend(stroke.distance(selected[:, 2:]))
-            # Compare at equal commanded filament progress as a separate
-            # diagnostic: along-path lag is invisible to nearest-path error.
+            # Include uncovered ends in the physical stroke, never travel
+            # between strokes. A gap can hide behind a correct filament total.
+            sites = np.vstack((points[0], selected[:, 2:], points[-1]))
+            gap = float(np.linalg.norm(np.diff(sites, axis=0), axis=1).max())
+            features[stroke.name]['deposition_gap_mm'] = gap
+            max_gap = max(max_gap, gap)
+            # Along-path lag is invisible to nearest-path error.
             ref = stroke.at(np.cumsum(selected[:, 1]) / actual)
             synchronized.extend(np.linalg.norm(selected[:, 2:] - ref, axis=1))
             bead_lengths[stroke.name] = math.dist(selected[0, 2:], selected[-1, 2:]) - math.dist(stroke.start, stroke.end)
@@ -173,7 +179,8 @@ def score(trace, strokes, dry):
     if not math.isclose(filament, deposits[:, 1].sum(), abs_tol=1e-8):
         raise IncompleteJob('Unexpected extrusion between strokes')
     if synchronized:
-        result.update(progress_error=errors(synchronized), deposited_dimension_errors_mm=bead_lengths,
+        result.update(progress_error=errors(synchronized), deposition_gap_mm=max_gap,
+                      deposited_dimension_errors_mm=bead_lengths,
                       deposited_dimensions=errors(list(bead_lengths.values())))
     result.update(features=features, path=errors(distances), first_layer=errors(heights),
                   endpoint_max_mm=max(v['end_error_mm'] for v in features.values()),
