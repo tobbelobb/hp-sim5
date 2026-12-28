@@ -55,7 +55,8 @@ class ColabShutdownError(RuntimeError):
 BUNDLE_TOP_LEVEL_PATHS = (
     "package.json", "machines", "autocal", "hp-sim-3d", "integrations",
     "public/usd_scenes", "public/wasm", "scripts", "src/js", "src/python",
-    "src/wasm/cable_solver", "RRF/CMakeLists.txt", "RRF/host", "RRF/run/vsd/sys",
+    "src/wasm/cable_solver", "RRF/CMakeLists.txt", "RRF/copy_kinematics.cmake", "RRF/host", "RRF/run/vsd/sys",
+    "hp_kinematics/bindings/calibration.mjs", "tests/fixtures/kinematics/autocal-stress-spools.json",
     "RRF/ReprapFirmware/src", "RRF/RRFLibraries/src", "RRF/CANlib/src",
 )
 BUNDLE_EXCLUDE_PARTS = frozenset({".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "target"})

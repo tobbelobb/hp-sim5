@@ -273,6 +273,12 @@ def execution_fingerprint(commit):
     # Keep execution hashes for commits before the composite action was introduced.
     if action in blobs:
         inputs.append((action, blobs[action]))
+    if 'scripts/first_print.mjs' in blobs:
+        inputs.extend((path, blobs.get(path)) for path in (
+            'scripts/first_print.mjs', 'autocal/tools/first_print.py', 'autocal/tools/print_artifact.py',
+            'integrations/shared/driveLink.mjs'))
+    if 'scripts/bed_plane.mjs' in blobs:
+        inputs.append(('scripts/bed_plane.mjs', blobs['scripts/bed_plane.mjs']))
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
 
 
@@ -348,13 +354,20 @@ def settings(max_steps=MAX_PHYSICS_STEPS):
     return result
 
 
-def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_STEPS, scene=None, extra_args=(), *, prebuilt=False):
+def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_STEPS, scene=None, extra_args=(), *,
+                prebuilt=False, save_print_start=False):
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'OPENBLAS_CORETYPE') if key in os.environ}
     if prebuilt:
         env['HP_SIM5_RRF_BINARY'] = str(repo / 'RRF/build/rrf_simulator')
         env['HP_SIM5_NATIVE_ENGINE'] = str(repo / 'src/wasm/cable_solver/target/native/physics.node')
     if scene is not None:
         env['HP_SIM5_AUTOCAL_SCENE'] = str(scene)
+    if save_print_start:
+        env['HP_SIM5_SAVE_PRINT_START'] = '1'
+        # The portable runner supplies the native addon on VMs without Rust.
+        for key in ('HP_SIM5_NATIVE_ENGINE', 'HP_SIM5_RRF_BINARY', 'HP_SIM5_BATCH_BUILD_DIR'):
+            if key in os.environ:
+                env.setdefault(key, os.environ[key])
     env.update(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1',
                XLA_FLAGS='--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1',
                HP_SIM5_AUTOCAL_JOB='1', HP_SIM5_AUTOCAL_MAX_PHYSICS_STEPS=str(max_steps))

@@ -14,6 +14,9 @@ namespace fs = std::filesystem;
 
 namespace
 {
+fs::path providedFile;
+MassStorage::FileProvider fileProvider = nullptr;
+
 fs::path& RootPath() noexcept
 {
     static fs::path root = fs::absolute("host/vsd");
@@ -150,9 +153,16 @@ bool EnsureRootSubdirs() noexcept
 void MassStorage::SetHostRoot(const std::string& absolutePath) noexcept
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
+    fileProvider = nullptr;
     RootPath() = fs::absolute(absolutePath);
     RootString() = RootPath().string();
     EnsureRootSubdirs();
+}
+
+void MassStorage::SetFileProvider(const char* relativePath, FileProvider prepare) noexcept
+{
+    std::lock_guard<std::mutex> lock(FilesMutex());
+    fileProvider = ResolvePath(relativePath, providedFile) ? prepare : nullptr;
 }
 
 void MassStorage::SetSysConfigOverride(const std::string& absolutePath) noexcept
@@ -188,10 +198,17 @@ void MassStorage::Init() noexcept
 FileStore* MassStorage::OpenFile(const char* filePath, OpenMode mode,
                                  uint32_t preAllocSize) noexcept
 {
-    std::lock_guard<std::mutex> lock(FilesMutex());
-
+    std::unique_lock<std::mutex> lock(FilesMutex());
     fs::path hostPath;
     if (!ResolvePath(filePath, hostPath)) return nullptr;
+
+    if (mode == OpenMode::read && fileProvider && hostPath == providedFile)
+    {
+        const auto prepare = fileProvider;
+        lock.unlock();
+        if (!prepare()) return nullptr;
+        lock.lock();
+    }
 
     if (mode == OpenMode::read)
     {

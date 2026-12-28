@@ -395,6 +395,12 @@ async function close() {
   if (stopped) return;
   stopped = true;
   try {
+    // Export only after collection. The scorer runs in a separate process and
+    // consumes this file only for a verified, permanently applied calibration.
+    if (process.env.HP_SIM5_SAVE_PRINT_START === '1' && !failure && physicsBackend.world) {
+      const start = { ...status(), checkpoint: physicsBackend.exportCheckpoint() };
+      fs.writeFileSync(`${directory}/print-start.json`, JSON.stringify(start));
+    }
     if (recorder) {
       try {
         recorder.recordEvent('service_stopped', status());

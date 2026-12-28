@@ -67,6 +67,7 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
     output.mkdir(parents=True, exist_ok=True)
     row = measurement(git('rev-parse', 'HEAD'), machine, ci=True)
     log = output / f'{machine}-{row["measurement_id"].replace(":", "-")}.log'
+    first_print = os.environ.get('AUTOCAL_FIRST_PRINT') == '1'
     try:
         row['environment'] = dependency_environment((ROOT / 'node_modules').resolve())
         base, scene, truth_mm = prepare_benchmark_scene(machine, dataset.parent, ROOT)
@@ -109,6 +110,37 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
             if source.is_file():
                 diagnostics.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, diagnostics / source.name)
+    if first_print:
+        # A finite-servo checkpoint is not a valid starting state for the
+        # perfect-tracking benchmark. Only share the built executables.
+        row['first_print'] = dict(status='infrastructure-error')
+        try:
+            row['first_print'] = run_first_print(machine, output / 'first-print' / log.stem)
+        finally:
+            (output / name).write_text(results_text([row]))
+        print(machine, 'first print', row['first_print'])
+        assert row['first_print']['status'] != 'infrastructure-error', row['first_print']
+
+
+def run_first_print(machine, folder):
+    from autocal.tools.first_print import DEFAULT_LIMITS, SERVO_TRACKING, run_case, write
+
+    folder.mkdir(parents=True, exist_ok=True)
+    case = dict(machine=machine, seed=None, half_width_mm=75)
+    result = run_case(folder, case, ['print'], ['calibrated'], DEFAULT_LIMITS,
+                      prebuilt=os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1')
+    write(folder / 'result.json', result)
+    summary = dict(status=result['status'], servo_tracking=SERVO_TRACKING, stop_reason=result.get('stop_reason'))
+    if not result['accepted'] or 'runs' not in result:
+        return dict(summary, reason=result.get('reason'))
+    report = json.loads((folder / 'first-print.json').read_text())
+    trial = report['runs']['print/calibrated']
+    summary.update(homing=report['homing'], align_bed=report['align_bed'], calibration_tracking=report['calibration_tracking'],
+                   failures=trial.get('failures', []), reason=trial.get('reason'))
+    if scores := trial.get('metrics'):
+        summary.update(path_p95_mm=scores['path']['p95_mm'], dimension_max_mm=scores['dimensions']['max_mm'],
+                       time_to_ready_s=trial['time_to_ready_s'])
+    return summary
 
 
 @pytest.mark.slow

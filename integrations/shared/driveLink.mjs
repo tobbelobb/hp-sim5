@@ -7,7 +7,7 @@
 import net from 'node:net';
 import { EncoderComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
-import { STEP_ANGLE_RAD, MOTOR_AXIS_MAP, computeTicksPerBucket } from '../rrf/rrfFirmwareModel.js';
+import { EXTRUDER_MM_PER_STEP_RRF, STEP_ANGLE_RAD, MOTOR_AXIS_MAP, computeTicksPerBucket } from '../rrf/rrfFirmwareModel.js';
 import { parseCanMotionRow, parseRrfDirectionRow } from '../rrf/rrfCanCsv.js';
 import { createMotionProfile, distributeEvenly, distributeWithProfile } from './motionUtils.js';
 
@@ -16,7 +16,7 @@ const TORQUE_CONTROL = 1, POSITION_CONTROL = 3;
 const TURN = 2 * Math.PI;
 
 export class SimulatedDrives {
-  // sim: what createHeadlessWorld() returned. onStep(timeS) runs after every physics step.
+  // sim: what createHeadlessWorld() returned. onStep(timeS, motion) runs after every physics step.
   // faults: what goes wrong on the bus, as [{ fault, afterS, address, command }]. The last two are
   // optional: a drive's CAN address and an ODrive command number. The faults are
   //   "silent"          the drive neither listens nor answers any more
@@ -28,9 +28,9 @@ export class SimulatedDrives {
     this.ticksPerStep = computeTicksPerBucket(dt);
     this.stepsDone = 0;
     this.commands = 0; // how many frames told a drive to do something
-    this.motion = new Map(); // physics step -> Map(drive -> radians)
+    this.motion = new Map(); // physics step -> Map(drive -> radians, 'E' -> mm)
     this.lastMotionStep = -1;
-    this.directions = new Map(); // CAN address -> [{ when, forwards }]
+    this.directions = new Map(); // RRF motor ID (board and driver) -> [{ when, forwards }]
     this.drives = new Map();
     for (const [address, axis] of MOTOR_AXIS_MAP) {
       const entity = [remote.axisToEntity[axis] ?? []].flat()[0];
@@ -55,12 +55,15 @@ export class SimulatedDrives {
     if (turns) {
       this.motion.delete(this.stepsDone);
       const move = { type: 'Move' };
-      for (const [drive, radians] of turns) move[drive.axis] = drive.angle += radians;
+      for (const [drive, value] of turns) {
+        if (drive === 'E') move.E = value;
+        else move[drive.axis] = drive.angle += value;
+      }
       this.remote.addCommand(move);
     }
     this.world.update(this.dt);
     this.stepsDone++;
-    this.onStep?.(this.timeS);
+    this.onStep?.(this.timeS, turns);
   }
 
   // Finish all motion received so far, and let the machine come to rest
@@ -93,6 +96,7 @@ export class SimulatedDrives {
 
   _read(drive, command) {
     if (command !== GET_ENCODER_ESTIMATES) return '-';
+    this.lastEncoderStep = this.stepsDone;
     const reply = Buffer.alloc(8);
     reply.writeFloatLE(drive.encoder.angle / TURN, 0);
     return reply.toString('hex');
@@ -123,10 +127,10 @@ export class SimulatedDrives {
   }
 
   // Turn a drive by this many radians in the given physics step, or in the next one if that has passed
-  _queue(drive, step, radians) {
+  _queue(drive, step, amount) {
     const at = Math.max(step, this.stepsDone);
     const entry = this.motion.get(at) ?? new Map();
-    this.motion.set(at, entry.set(drive, (entry.get(drive) ?? 0) + radians));
+    this.motion.set(at, entry.set(drive, (entry.get(drive) ?? 0) + amount));
     this.lastMotionStep = Math.max(this.lastMotionStep, at);
   }
 
@@ -140,24 +144,23 @@ export class SimulatedDrives {
   _row(row) {
     const turned = parseRrfDirectionRow(row);
     if (turned) {
-      const address = parseInt(turned.driver, 10);
-      this.directions.set(address, [...(this.directions.get(address) ?? []), turned]);
+      this.directions.set(turned.motorId, [...(this.directions.get(turned.motorId) ?? []), turned]);
       return;
     }
     for (const move of parseCanMotionRow(row)) {
-      const drive = this.drives.get(move.canAddress);
-      if (!drive || move.isExtruder || move.steps === 0) continue;
-      const directions = this.directions.get(move.canAddress) ?? [];
+      const drive = move.isExtruder ? 'E' : this.drives.get(move.canAddress);
+      if (!drive || move.steps === 0) continue;
+      const directions = this.directions.get(move.motorId) ?? [];
       const forwards = directions.findLast(d => d.when <= move.whenToExecute)?.forwards ?? true;
-      const radians = move.steps * (forwards ? 1 : -1) * STEP_ANGLE_RAD;
+      const amount = move.steps * (forwards ? 1 : -1) * (move.isExtruder ? EXTRUDER_MM_PER_STEP_RRF : STEP_ANGLE_RAD);
       const setMaxBucket = step => { this.lastMotionStep = Math.max(this.lastMotionStep, step); };
       const add = (step, value) => this._queue(drive, step, value);
       const profile = createMotionProfile(move);
       const common = { startTick: move.whenToExecute, bucketSize: this.ticksPerStep, setMaxBucket };
       if (profile?.totalTicks > 0) {
-        distributeWithProfile({ ...common, profile, accumulateNormalized: (step, part) => add(step, radians * part) });
+        distributeWithProfile({ ...common, profile, accumulateNormalized: (step, part) => add(step, amount * part) });
       } else {
-        distributeEvenly({ ...common, durationTicks: move.accelTicks + move.steadyTicks + move.decelTicks, totalValue: radians, accumulate: add });
+        distributeEvenly({ ...common, durationTicks: move.accelTicks + move.steadyTicks + move.decelTicks, totalValue: amount, accumulate: add });
       }
     }
   }

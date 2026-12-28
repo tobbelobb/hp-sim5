@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "command",
+    "machine": "hangprinter_4",
+    "command": [
+      "{python}", "-m", "autocal.tools.first_print", "{scratch}/first-print",
+      "--tier", "blind", "--machine", "{machine}", "--count", "8",
+      "--mode", "both", "--controls"
+    ],
+    "env": {"HP_SIM5_RRF_BINARY": "RRF/build/rrf_simulator"},
+    "timeout_s": 14400,
+    "metadata": {"summary": "First print on fresh HP4 draws with matched controls"}
+  }
+]
