@@ -90,13 +90,16 @@ def _validate_command(command, axes, in_frame=False):
         return
     if kind not in ('', 'Move', 'Add to reference', 'SetTorqueMode', 'SetPositionMode'):
         raise ValueError(f'Unsupported command type: {kind}')
-    allowed = axes | {'type', 'axes', 'E', 'axis', 'torqueNm'}
+    numeric = {'E', 'torqueNm'} | axes
+    if kind == 'SetPositionMode':
+        numeric.add('holdReferenceRad')
+    allowed = numeric | {'type', 'axes', 'axis'}
     if set(command) - allowed:
         raise ValueError(f'Unknown command fields: {sorted(set(command) - allowed)}')
     nested = command.get('axes', {})
     if not isinstance(nested, dict) or set(nested) - axes:
         raise ValueError(f'axes must map known motor axes: {sorted(axes)}')
-    numbers = [v for k, v in command.items() if k in axes | {'E', 'torqueNm'}]
+    numbers = [v for k, v in command.items() if k in numeric]
     numbers += list(nested.values())
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numbers):
         raise ValueError('Motor angles, extrusion and torque must be finite numbers')

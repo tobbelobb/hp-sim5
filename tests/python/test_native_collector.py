@@ -77,9 +77,16 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
             await session.advance(float('nan'))
         with pytest.raises(ValueError, match='Unknown command'):
             await session.handle({'commands': [{'type': 'SetTorqueMode', 'axis': 'A', 'torqueNm': 0, 'speed': 1}]})
+        with pytest.raises(ValueError, match='finite'):
+            await session.handle({'commands': [{'type': 'SetPositionMode', 'axis': 'B', 'holdReferenceRad': True}]})
+        with pytest.raises(ValueError, match='Unknown command'):
+            await session.handle({'commands': [{'type': 'SetTorqueMode', 'axis': 'B', 'torqueNm': 0,
+                                                'holdReferenceRad': 0}]})
         # Live RRF motion carries the same scheduled entries as file playback.
         await session.handle({'type': 'command', 'command': {'type': 'Frame', 'commands': [
-            {'type': 'SetPositionMode', 'axis': 'B', 'driver': 41}, {'type': 'Move', 'A': .002}]}})
+            {'type': 'SetPositionMode', 'axis': 'B', 'driver': 41, 'holdReferenceRad': .125},
+            {'type': 'Move', 'A': .002}]}})
+        assert session.remote.commands[-1]['commands'][0]['holdReferenceRad'] == .125
         await session.handle({'type': 'command', 'command': {'type': 'Idle', 'steps': 4}})
         assert session.remote.get_queue_length() == 5
         await session.handle({'type': 'encoder_request', 'requestId': 3, 'axes': ['A']})
