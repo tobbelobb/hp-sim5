@@ -82,7 +82,15 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
         reserve = 180. * gearing * np.asarray(dataset["config"]["mm_per_degree"])
     scores = []
     for cfg in candidates:
-        curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
+        if failed_probe:
+            # A geometrically reachable endpoint need not be coupled. On the
+            # HP3 stress runs the measured spans covered about half the
+            # predicted arc. Rank both rewind room and information on its
+            # middle half, keeping the same number of observations. The
+            # collector still measures the limits and checks each point.
+            curve = predict_sweep_positions(anchors, travel.place(cfg), 4 * count, 0.18)[count:-count]
+        else:
+            curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
         if not len(curve):
             continue
         predicted, _ = line_geometry(anchors, curve, swivel=swivel)
