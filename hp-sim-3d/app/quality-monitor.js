@@ -110,7 +110,8 @@ export class QualityMonitor {
     this.tolerance = 0.0005; // Reporting, corner settling, and the start of extrusion tint.
     this.fineTolerance = 0.00025; // Stricter tolerance for reporting.
     this.penaltyHardThreshold = 0.0015; // Deviation that saturates the extrusion tint.
-    this.contourSearchWindow = 0.005; // Search distance on each side of the intended point.
+    this.contourSearchWindow = 0.005; // Search distance on each side of the matched and intended points.
+    this.contourMaxLagWindow = 0.025; // Maximum following lag tracked before lag itself counts as deviation.
     this.travelSyncExtrusion = 0.1; // Allowed extrusion mismatch at a travel boundary.
     this.cornerAngleThreshold = 45 * DEG_TO_RAD; // Minimum turn angle in radians.
     this.cornerWindow = 0.006; // Path distance on either side used to measure corner deviation.
@@ -192,6 +193,10 @@ export class QualityMonitor {
   _resetAccumulators() {
     this.extrusionCursor = 0;
     this.entryIndex = 0;
+    this.matchedArc = 0;
+    this.matchedIndex = 0;
+    this.shapeMatchedArc = 0;
+    this.shapeMatchedIndex = 0;
     this.nextCornerIndex = 0;
     this.activeCorners = [];
     this.sampleCount = 0;
@@ -380,26 +385,81 @@ export class QualityMonitor {
     }
   }
 
-  _locateIntended(x, y, z, length) {
+  _locateIntended(sx, sy, sz, length) {
     // Firmware rounds extrusion to whole steps, so the extrusion cursor can
-    // lead or lag the reference at a travel move. Use the sample's position to
-    // decide which side of the travel it belongs to and resync on the new line.
+    // lead or lag the reference at a travel move. Resync symmetrically across
+    // real travel jumps once the nozzle has actually arrived on the new line,
+    // without letting lag or a print offset ratchet the cursor forward.
     const entries = this.entries;
-    const upcoming = this.extrusionCursor + 0.5 * length;
+    const isRealTravel = (prev, next) => {
+      if (!next || next.contiguous) return false;
+      const dx = next.start[0] - prev.end[0];
+      const dy = next.start[1] - prev.end[1];
+      const dz = next.start[2] - prev.end[2];
+      return dx * dx + dy * dy + dz * dz > 1e-18;
+    };
+    const distanceToRunSq = (endIndex) => {
+      const ref = this.referenceArrays;
+      const endEntry = entries[endIndex];
+      const fCur = clamp((this.extrusionCursor - endEntry.extrusionStart) / endEntry.extrusion, 0, 1);
+      const curArc = endEntry.arcStart + fCur * endEntry.length;
+      const minArc = Math.min(curArc, Math.max(curArc - this.contourMaxLagWindow, this.shapeMatchedArc));
+      let bestSq = Infinity;
+      let j = endIndex;
+      while (true) {
+        const segStart = ref.arcStart[j];
+        const segLen = ref.arcEnd[j] - segStart;
+        const tMin = segLen > 0 && minArc > segStart ? (minArc - segStart) / segLen : 0;
+        const ax = ref.startX[j], ay = ref.startY[j], az = ref.startZ[j];
+        const bx = ref.deltaX[j], by = ref.deltaY[j], bz = ref.deltaZ[j];
+        const inv = ref.inverseLengthSq[j];
+        let t = ((sx - ax) * bx + (sy - ay) * by + (sz - az) * bz) * inv;
+        t = t < tMin ? tMin : (t > 1 ? 1 : t);
+        const dx = sx - (ax + t * bx), dy = sy - (ay + t * by), dz = sz - (az + t * bz);
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < bestSq) bestSq = d2;
+        if (j === 0 || !entries[j].contiguous || segStart <= minArc) break;
+        j -= 1;
+      }
+      return bestSq;
+    };
+    const arrivedAtNext = (prev, next, dNextSq, dPrevSq) => {
+      if (dNextSq >= dPrevSq) return false;
+      const dx = next.start[0] - prev.end[0];
+      const dy = next.start[1] - prev.end[1];
+      const dz = next.start[2] - prev.end[2];
+      const gapSq = dx * dx + dy * dy + dz * dz;
+      // Require actual proximity to next.start (both within contourSearchWindow
+      // and well inside the new side of the travel jump) so a lagging or
+      // displaced nozzle never snaps the cursor forward across a travel.
+      const maxArriveSq = Math.min(this.contourSearchWindow ** 2, 0.1225 * gapSq);
+      return dNextSq <= maxArriveSq;
+    };
+
+    let upcoming = this.extrusionCursor + 0.5 * length;
     let index = this.entryIndex;
     while (index + 1 < entries.length && entries[index + 1].extrusionStart <= upcoming) {
+      const prev = entries[index];
       const next = entries[index + 1];
-      if (!next.contiguous && this.extrusionCursor - next.extrusionStart <= this.travelSyncExtrusion) {
-        const end = entries[index].end;
-        if (Math.hypot(x - end[0], y - end[1], z - end[2]) < Math.hypot(x - next.start[0], y - next.start[1], z - next.start[2])) break;
+      if (isRealTravel(prev, next) && Math.abs(this.extrusionCursor - next.extrusionStart) <= this.travelSyncExtrusion) {
+        const dNextSq = (sx - next.start[0]) ** 2 + (sy - next.start[1]) ** 2 + (sz - next.start[2]) ** 2;
+        const dPrevSq = distanceToRunSq(index);
+        if (dPrevSq < dNextSq) break;
+        index += 1;
+        if (arrivedAtNext(prev, next, dNextSq, dPrevSq)) {
+          this.extrusionCursor = next.extrusionStart;
+          upcoming = this.extrusionCursor + 0.5 * length;
+        }
+        continue;
       }
       index += 1;
     }
     const next = entries[index + 1];
-    if (next && !next.contiguous && next.extrusionStart - upcoming <= this.travelSyncExtrusion) {
-      const end = entries[index].end;
-      if ((x - next.start[0]) ** 2 + (y - next.start[1]) ** 2 + (z - next.start[2]) ** 2
-        < (x - end[0]) ** 2 + (y - end[1]) ** 2 + (z - end[2]) ** 2) {
+    if (next && isRealTravel(entries[index], next) && next.extrusionStart - upcoming <= this.travelSyncExtrusion) {
+      const prev = entries[index];
+      const dNextSq = (sx - next.start[0]) ** 2 + (sy - next.start[1]) ** 2 + (sz - next.start[2]) ** 2;
+      const dPrevSq = distanceToRunSq(index);
+      if (arrivedAtNext(prev, next, dNextSq, dPrevSq)) {
         index += 1;
         this.extrusionCursor = next.extrusionStart;
       }
@@ -413,46 +473,102 @@ export class QualityMonitor {
     this._intendedZ = entry.start[2] + f * entry.delta[2];
   }
 
-  _scanReference(x, y, z, sx, sy, sz) {
+  _scanPointWindow(low, high, seedIndex, px, py, pz) {
     const ref = this.referenceArrays;
-    const low = this._intendedArc - this.contourSearchWindow;
-    const high = this._intendedArc + this.contourSearchWindow;
-    let first = this.entryIndex;
+    let first = seedIndex;
     while (first > 0 && ref.arcEnd[first - 1] >= low) first -= 1;
-    let last = this.entryIndex;
+    while (first + 1 < ref.count && ref.arcEnd[first] < low) first += 1;
+    let last = Math.max(first, seedIndex);
+    while (last > first && ref.arcStart[last] > high) last -= 1;
     while (last + 1 < ref.count && ref.arcStart[last + 1] <= high) last += 1;
 
-    let best = Infinity, bestDx = 0, bestDy = 0, bestDz = 0;
-    let shapeBest = Infinity, shapeDx = 0, shapeDy = 0, shapeDz = 0;
     for (let i = first; i <= last; i += 1) {
+      const segStart = ref.arcStart[i];
+      const segEnd = ref.arcEnd[i];
+      const segLen = segEnd - segStart;
+      let tMin = 0;
+      let tMax = 1;
+      if (segLen > 0) {
+        if (low > segStart) tMin = (low - segStart) / segLen;
+        if (i !== this.entryIndex && high < segEnd) tMax = (high - segStart) / segLen;
+        if (tMin > tMax) continue;
+      }
       const ax = ref.startX[i], ay = ref.startY[i], az = ref.startZ[i];
       const bx = ref.deltaX[i], by = ref.deltaY[i], bz = ref.deltaZ[i];
       const inv = ref.inverseLengthSq[i];
-      let t = ((x - ax) * bx + (y - ay) * by + (z - az) * bz) * inv;
-      t = t < 0 ? 0 : (t > 1 ? 1 : t);
-      let dx = x - (ax + t * bx), dy = y - (ay + t * by), dz = z - (az + t * bz);
-      let d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < best) { best = d2; bestDx = dx; bestDy = dy; bestDz = dz; }
 
-      t = ((sx - ax) * bx + (sy - ay) * by + (sz - az) * bz) * inv;
-      t = t < 0 ? 0 : (t > 1 ? 1 : t);
-      dx = sx - (ax + t * bx); dy = sy - (ay + t * by); dz = sz - (az + t * bz);
-      d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < shapeBest) { shapeBest = d2; shapeDx = dx; shapeDy = dy; shapeDz = dz; }
+      let t = ((px - ax) * bx + (py - ay) * by + (pz - az) * bz) * inv;
+      t = t < tMin ? tMin : (t > tMax ? tMax : t);
+      const dx = px - (ax + t * bx), dy = py - (ay + t * by), dz = pz - (az + t * bz);
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < this._scanBest) {
+        this._scanBest = d2;
+        this._scanDx = dx; this._scanDy = dy; this._scanDz = dz;
+        this._scanArc = segStart + t * segLen;
+        this._scanIndex = i;
+      }
     }
-    this._contourDistance = Math.sqrt(best);
-    this._contourDx = bestDx; this._contourDy = bestDy; this._contourDz = bestDz;
-    this._shapeDistance = Math.sqrt(shapeBest);
-    this._shapeDx = shapeDx; this._shapeDy = shapeDy; this._shapeDz = shapeDz;
+  }
+
+  _scanPoint(px, py, pz, matchedArc, matchedIndex) {
+    const w = this.contourSearchWindow;
+    const minLagArc = Math.max(0, this._intendedArc - this.contourMaxLagWindow);
+    const intendedLow = Math.max(minLagArc, this._intendedArc - w);
+    const intendedHigh = this._intendedArc + w;
+    const anchorArc = clamp(matchedArc, minLagArc, this._intendedArc);
+    const lagLow = Math.max(minLagArc, anchorArc - w);
+    const lagHigh = anchorArc + w;
+
+    this._scanBest = Infinity;
+    this._scanDx = 0; this._scanDy = 0; this._scanDz = 0;
+    this._scanArc = anchorArc;
+    this._scanIndex = matchedIndex;
+
+    if (lagHigh >= intendedLow) {
+      this._scanPointWindow(lagLow, intendedHigh, this.entryIndex, px, py, pz);
+    } else {
+      this._scanPointWindow(lagLow, lagHigh, matchedIndex, px, py, pz);
+      this._scanPointWindow(intendedLow, intendedHigh, this.entryIndex, px, py, pz);
+    }
+
+    const nextArc = clamp(this._scanArc, Math.max(matchedArc, minLagArc), this._intendedArc);
+    let nextIndex = matchedIndex;
+    if (nextArc > matchedArc) {
+      nextIndex = clamp(this._scanIndex, 0, this.entryIndex);
+    } else if (matchedArc < minLagArc) {
+      const ref = this.referenceArrays;
+      while (nextIndex < this.entryIndex && ref.arcEnd[nextIndex] < nextArc) {
+        nextIndex += 1;
+      }
+    }
+    this._scanNextArc = nextArc;
+    this._scanNextIndex = nextIndex;
+  }
+
+  _scanReference(x, y, z, sx, sy, sz) {
+    this._scanPoint(x, y, z, this.matchedArc, this.matchedIndex);
+    this._contourDistance = Math.sqrt(this._scanBest);
+    this._contourDx = this._scanDx; this._contourDy = this._scanDy; this._contourDz = this._scanDz;
+    this.matchedArc = this._scanNextArc;
+    this.matchedIndex = this._scanNextIndex;
+
+    // Track the offset-corrected shape match independently so rigid placement
+    // offsets and following lag cannot cancel in raw coordinates and hide the
+    // shape match's true arc position.
+    this._scanPoint(sx, sy, sz, this.shapeMatchedArc, this.shapeMatchedIndex);
+    this._shapeDistance = Math.sqrt(this._scanBest);
+    this._shapeDx = this._scanDx; this._shapeDy = this._scanDy; this._shapeDz = this._scanDz;
+    this.shapeMatchedArc = this._scanNextArc;
+    this.shapeMatchedIndex = this._scanNextIndex;
   }
 
   _recordNormalizedExtrusion(x, y, z, length, sourceEvent = null) {
-    this._locateIntended(x, y, z, length);
+    const offset = this._updateOffsetEstimate();
+    const sx = x - offset[0], sy = y - offset[1], sz = z - offset[2];
+    this._locateIntended(sx, sy, sz, length);
     this.extrusionCursor += length;
     const tx = x - this._intendedX, ty = y - this._intendedY, tz = z - this._intendedZ;
     const [t0, t1, t2] = this.entries[this.entryIndex].tangent;
-    const offset = this._updateOffsetEstimate();
-    const sx = x - offset[0], sy = y - offset[1], sz = z - offset[2];
     this._scanReference(x, y, z, sx, sy, sz);
 
     const contourDist = this._contourDistance;
