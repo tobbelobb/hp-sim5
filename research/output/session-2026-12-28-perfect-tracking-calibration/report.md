@@ -1,5 +1,7 @@
 # Why five first-print calibrations stopped with perfect tracking
 
+**[Follow-up with the fix and Colab reruns](followup.md)** · Holding the encoder when torque mode ends brought the first-print result to five of seven.
+
 The seven regression fixtures in [PR #311](https://github.com/tobbelobb/hp-sim5/pull/311) produced two accepted calibrations. Both printed within tolerance. Five stopped before a print was attempted. The separate 32/32 blind result measures variations on HP4 only.
 
 **The five rejections need different responses.** One machine has a fitting cycle, two have localized measurement discrepancies, and two stress fixtures have large geometry errors. The eight-path budget tells us when collection stopped. It does not explain the underlying failures. Keep the validation limits in place.
