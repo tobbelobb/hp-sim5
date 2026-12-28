@@ -828,6 +828,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 067086bade | v2 4a753a7e23948fc4a65b | 2026-12-28T09:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #312 from tobbelobb/t3/quality-monitor-lag-and-resync |
 | 6a33693c9a | v2 4a753a7e23948fc4a65b | 2026-12-27T15:40 | 0/2 | – | – | – | – | – |  | failed | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
 | e0f08a5c11 | v2 b1250b43c5e620c55ad6 | 2026-12-27T12:10 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
 | 2965e8cca9 | v2 ea5128def099ad89ed0b | 2026-12-27T10:50 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #306 from tobbelobb/t3/rrf-motion-memory |

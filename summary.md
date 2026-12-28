@@ -984,6 +984,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 067086bade | v2 4a753a7e23948fc4a65b | 2026-12-28T09:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #312 from tobbelobb/t3/quality-monitor-lag-and-resync |
 | a52211216e | v2 4a753a7e23948fc4a65b | 2026-12-27T15:41 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #310 from tobbelobb/t3/physics-gap-ranking |
 | 6a33693c9a | v2 4a753a7e23948fc4a65b | 2026-12-27T15:40 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
 | e0f08a5c11 | v2 b1250b43c5e620c55ad6 | 2026-12-27T12:10 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #308 from tobbelobb/t3/autocal-shared-range-model |
