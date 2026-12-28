@@ -132,15 +132,16 @@ def test_rejected_upper_excursion_brackets_other_lower_line_choices(tmp_path):
     assert _joint_grid(rough)[1][3][0] == -580.
 
 
-def test_failed_coupling_prefers_room_for_sensor_rewind_without_banning_short_arcs(tmp_path, monkeypatch):
+@pytest.mark.parametrize("targets", [(-500., -400.), (-450., 0.)])
+def test_failed_coupling_prefers_room_for_sensor_rewind_without_banning_short_arcs(tmp_path, monkeypatch, targets):
     rough, _ = measurements()
-    short = SweepConfig((0, 3), (-500., -400.), 1, 2)
+    short = SweepConfig((0, 3), targets, 1, 2)
     wide = SweepConfig((0, 3), (360., 0.), 1, 2)
     candidates = [short, wide]
     monkeypatch.setattr("autocal.design.generate_candidate_sweeps", lambda **kwargs: candidates)
     profile = tmp_path / "forces.json"
-    # The short path scores better for geometry, but its entire 84 mm
-    # sensor travel is less than a half-turn of the 30 mm drum.
+    # The first arc has only 84 mm of travel. The second appears to have
+    # 609 mm, but its middle half has only 300 mm for four 94 mm reserves.
     assert design_profile(rough, ANCHORS, profile, 4) == short
     rough["acquisition_rejections"] = [dict(
         fixed_anchors=[2, 3], fixed_lengths=[200., 0.], drive_anchor=0, sensor_anchor=1,
