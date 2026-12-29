@@ -233,14 +233,15 @@ static void check_landing(void)
         h.moving = 1;
         h.waypoint = HPH_LAST;
         h.leg_done = h.leg_time = 1.0f;
-        h.from[1] = -c.reach;
+        h.from[1] = worn ? -c.reach : 0.0f;
         h.to[2] = HPH_LANDING_Z;
         h.pos[2] = 18.0f;
-        h.push[1] = -12.0f;
-        h.drag = worn ? 157.0f : 0.0f;
+        h.push[1] = worn ? -12.0f : 0.0f;
+        h.drag = worn ? 157.0f : 29.0f;
         hph_geometry(&c, h.pos, h.start_length, dir);
         do {
             assert(hph_tick(&h, turns, 1) == HPH_RUNNING);
+            assert(h.drag_limited == worn);
             assert(h.ticks < 10);
             assert(fabsf(h.force[1] - h.force[3]) < 0.01f);
             for (int i = 0; i < c.n; ++i) {

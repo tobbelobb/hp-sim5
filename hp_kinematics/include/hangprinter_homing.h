@@ -81,7 +81,7 @@ struct hph_state {
 	uint8_t moving, landing, releasing, waypoint, num_samples, quiet;
 	uint16_t phase_ticks;
 	float dt;                             /* s since the last tick */
-	uint8_t laps, stuck;
+	uint8_t laps, stuck, drag_limited;
 	float drag;                           /* learned: force per rotor mass and line speed, 1/s */
 	float limit;                          /* strongest pull so far allowed, N */
 	float start_turns[HPH_MAX_LINES], last_turns[HPH_MAX_LINES];
@@ -320,6 +320,7 @@ static bool hph_fit(struct hph_state *h, int iterations)
 #define HPH_TOO_FAR 6.0f                  /* no line should move this far, in units of cfg->reach */
 #define HPH_LANDING_Z 12.0f               /* the route ends this far above the origin, mm ... */
 #define HPH_LANDING_SPEED 50.0f           /* ... and from there it goes down gently, mm/s */
+#define HPH_FORCE_FLOOR 0.6f             /* minimum fraction of min_force after drag correction */
 #define HPH_NEAR_BED 4.0f                 /* a stop higher than this is only believed after a firm push, mm */
 #define HPH_DOUBT 6.0f                    /* the bed may show up this many times the expected error too high */
 #define HPH_NO_BED 20.0f                  /* going down this far below Z 0 means there is no bed, mm */
@@ -612,9 +613,20 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		h->leg_done = 1.0f;
 		hph_reference(h, ref, ref_vel, ref_acc);
 		if (last) {
-			/* The approach is over. Do not keep pushing sideways against drag
-			 * accumulated while chasing the moving waypoint. */
-			if (!h->landing) { memset(h->push, 0, sizeof(h->push)); }
+			/* At landing speed, would a paying-out winch need more relief than
+			 * the gap from minimum tension to the in-flight floor? Decide once,
+			 * before the angles change. Leave ordinary landings alone. */
+			if (!h->landing) {
+				for (int i = 0; i < n; ++i) {
+					const float payout = -dir[i][2] * HPH_LANDING_SPEED;
+					if (h->drag * c->rotor_kg[i] * payout * 1.0e-3f > (1.0f - HPH_FORCE_FLOOR) * c->min_force) {
+						h->drag_limited = 1;
+						/* Discard the accumulated push from chasing the moving waypoint. */
+						memset(h->push, 0, sizeof(h->push));
+						break;
+					}
+				}
+			}
 			h->landing = 1;
 			h->highest = HPH_NEAR_BED + HPH_DOUBT * hph_expected_error(h);
 		} else {
@@ -628,9 +640,8 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		}
 	}
 	hph_reference(h, ref, ref_vel, ref_acc);
-	/* At its endpoint the cubic has zero velocity but still has acceleration.
-	 * Landing holds XY and controls descent separately. */
-	if (h->landing) { memset(ref_acc, 0, sizeof(ref_acc)); }
+	/* In the drag-limited descent, hold XY without the completed cubic's acceleration. */
+	if (h->drag_limited) { memset(ref_acc, 0, sizeof(ref_acc)); }
 	/* Modest forces first. If the nozzle stays stuck, allow more, up to the configured limit. */
 	h->stuck = pace > 0.0f ? 0 : (uint8_t)(h->stuck + 1);
 	if (h->stuck > 20) { h->limit *= 1.3f; h->stuck = 0; }
@@ -671,7 +682,7 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		h->drag = hph_clamp(h->drag + kp * along / (rotors * 1.0e-3f * speed2) * (HPH_TICK_S / 0.1f), 0.0f, 2000.0f);
 	}
 	float lower = c->min_force;
-	if (h->landing) {
+	if (h->drag_limited) {
 		/* The route has stopped, but the upper lines must still pay out. Project
 		 * the learned drag onto Z at the landing speed. Allocate the extra pull
 		 * before clipping so the other lines can help when a winch reaches its
@@ -681,14 +692,14 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		const float effort = hph_clamp(h->sink / c->min_force, 0.0f, 1.0f);
 		const float loss = hph_clamp(h->drag * vertical * HPH_LANDING_SPEED * 1.0e-3f, 0.0f, c->min_force) * effort;
 		wrench[2] -= loss;
-		lower -= hph_clamp(loss, 0.0f, 0.4f * c->min_force);
+		lower = hph_clamp(lower - loss, HPH_FORCE_FLOOR * c->min_force, c->min_force);
 	}
 	hph_distribute(c, (const float (*)[3])dir, wrench, c->hold_force, lower, limit, h->force);
 	/* The rest of the push goes into friction and the rotors. The lines themselves carry this: */
 	hph_distribute(c, (const float (*)[3])dir, carried, h->force, 0.0f, c->max_force, h->tension);
 	for (int i = 0; i < n; ++i) {
 		const float payout = pace * (dir[i][0] * ref_vel[0] + dir[i][1] * ref_vel[1] + dir[i][2] * ref_vel[2]);
-		h->force[i] = hph_clamp(h->force[i] - h->drag * c->rotor_kg[i] * payout * 1.0e-3f, 0.6f * c->min_force, limit);
+		h->force[i] = hph_clamp(h->force[i] - h->drag * c->rotor_kg[i] * payout * 1.0e-3f, HPH_FORCE_FLOOR * c->min_force, limit);
 	}
 
 	if (h->landing) {
