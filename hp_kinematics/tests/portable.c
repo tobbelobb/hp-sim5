@@ -227,7 +227,11 @@ static void check_landing(void)
         c.hold_force[i] = i < 4 ? 16.0f : 10.0f;
     }
     hph_geometry(&c, origin, c.origin_length, dir);
-    for (int worn = 0; worn <= 1; ++worn) {
+    /* A second case puts the top winch just inside its correction range
+     * alone. The projected drag on the four lower lines uses up the rest. */
+    const float drag[] = {29.0f, 89.0f, 157.0f};
+    for (int k = 0; k < 3; ++k) {
+        const bool worn = k != 0;
         struct hph_state h;
         hph_start(&h, &c);
         h.moving = 1;
@@ -237,7 +241,7 @@ static void check_landing(void)
         h.to[2] = HPH_LANDING_Z;
         h.pos[2] = 18.0f;
         h.push[1] = worn ? -12.0f : 0.0f;
-        h.drag = worn ? 157.0f : 29.0f;
+        h.drag = drag[k];
         hph_geometry(&c, h.pos, h.start_length, dir);
         do {
             assert(hph_tick(&h, turns, 1) == HPH_RUNNING);
@@ -250,9 +254,10 @@ static void check_landing(void)
         } while (!h.quiet);
         float down = 0;
         for (int i = 0; i < c.n; ++i) { down += dir[i][2] * h.force[i]; }
-        /* At 50 mm/s, the top rotor alone accounts for about 7 N of drag.
-         * Its pull can fall only 4 N, so the low lines must take the rest. */
-        assert(worn ? (down > 16.0f && down < 18.0f) : (down > 10.0f && down < 11.0f));
+        /* At 50 mm/s the projected mass is about 0.91 kg. Top tension
+         * can fall only 4 N, so the low lines must take the rest. */
+        const float loss = worn ? 0.91f * 0.05f * drag[k] : 0.0f;
+        assert(fabsf(down - (10.3f + loss)) < 0.2f);
         assert(hph_tick(&h, turns, 1) == HPH_FAILED);
         assert(h.error == HPH_OBSTRUCTED && !h.touched);
     }

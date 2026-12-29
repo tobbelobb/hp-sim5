@@ -564,6 +564,16 @@ static enum hph_status hph_release(struct hph_state *h, const float rel[], const
 	return (enum hph_status)h->status;
 }
 
+/* At landing speed each line moves at its Z projection of that speed.
+ * Project the learned loss at each rotor back onto Z to get newtons. */
+static float hph_landing_drag(const struct hph_state *h, const float dir[][3])
+{
+	const struct hph_config *c = h->cfg;
+	float vertical = 0.0f;
+	for (int i = 0; i < c->n; ++i) { vertical += c->rotor_kg[i] * dir[i][2] * dir[i][2]; }
+	return hph_clamp(h->drag * vertical * HPH_LANDING_SPEED * 1.0e-3f, 0.0f, c->min_force);
+}
+
 static enum hph_status hph_step(struct hph_state *h, const float turns[])
 {
 	const struct hph_config *c = h->cfg;
@@ -613,19 +623,13 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		h->leg_done = 1.0f;
 		hph_reference(h, ref, ref_vel, ref_acc);
 		if (last) {
-			/* At landing speed, would a paying-out winch need more relief than
-			 * the gap from minimum tension to the in-flight floor? Decide once,
-			 * before the angles change. Leave ordinary landings alone. */
+			/* Can the vertical drag be covered by the gap from minimum tension
+			 * to the in-flight floor? Decide once so changing line angles cannot
+			 * switch the correction on and off during descent. */
 			if (!h->landing) {
-				for (int i = 0; i < n; ++i) {
-					const float payout = -dir[i][2] * HPH_LANDING_SPEED;
-					if (h->drag * c->rotor_kg[i] * payout * 1.0e-3f > (1.0f - HPH_FORCE_FLOOR) * c->min_force) {
-						h->drag_limited = 1;
-						/* Discard the accumulated push from chasing the moving waypoint. */
-						memset(h->push, 0, sizeof(h->push));
-						break;
-					}
-				}
+				h->drag_limited = hph_landing_drag(h, (const float (*)[3])dir) > (1.0f - HPH_FORCE_FLOOR) * c->min_force;
+				/* Discard the accumulated push from chasing the moving waypoint. */
+				if (h->drag_limited) { memset(h->push, 0, sizeof(h->push)); }
 			}
 			h->landing = 1;
 			h->highest = HPH_NEAR_BED + HPH_DOUBT * hph_expected_error(h);
@@ -687,10 +691,8 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		 * the learned drag onto Z at the landing speed. Allocate the extra pull
 		 * before clipping so the other lines can help when a winch reaches its
 		 * floor. Ramp with the descent effort and keep the same floor as in flight. */
-		float vertical = 0.0f;
-		for (int i = 0; i < n; ++i) { vertical += c->rotor_kg[i] * dir[i][2] * dir[i][2]; }
 		const float effort = hph_clamp(h->sink / c->min_force, 0.0f, 1.0f);
-		const float loss = hph_clamp(h->drag * vertical * HPH_LANDING_SPEED * 1.0e-3f, 0.0f, c->min_force) * effort;
+		const float loss = hph_landing_drag(h, (const float (*)[3])dir) * effort;
 		wrench[2] -= loss;
 		lower = hph_clamp(lower - loss, HPH_FORCE_FLOOR * c->min_force, c->min_force);
 	}
