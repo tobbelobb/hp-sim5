@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from autocal.tools.benchmark_history import (  # noqa: E402
     BACKFILL_DIR, HISTORY_REF, MACHINES, METRICS, ROOT, execution_fingerprint, fingerprint, git,
     markdown_summary, measurement,
-    merge_results, metric_medians, protocol, read_results, regressions, results_text, verified_results,
+    merge_results, metric_medians, protocol, read_results, regressions, results_text, verified_rejection, verified_results,
 )
 
 
@@ -24,6 +24,18 @@ def remote_history():
     git('fetch', '--no-tags', 'origin', HISTORY_REF)
     head = git('rev-parse', 'FETCH_HEAD')
     return head, [json.loads(line) for line in git('show', f'{head}:results.jsonl').splitlines()]
+
+
+def completed(row):
+    """A stress rejection is reusable only with its separate perfect-tracking result."""
+    trial = row.get('first_print', {})
+    if trial.get('status') == 'infrastructure-error':
+        return False
+    if row.get('status') == 'ok':
+        return True
+    return (verified_rejection(row) and trial.get('servo_tracking') == 'perfect'
+            and trial.get('status') in ('rejected', 'passed', 'homing-failed', 'readback-failed',
+                                        'probing-failed', 'incomplete', 'out-of-tolerance'))
 
 
 def should_run(candidate, rows, parent):
@@ -39,7 +51,7 @@ def should_run(candidate, rows, parent):
                 and row.get('settings') == candidate['settings'] and row.get('scorer') == candidate['scorer']
                 and row.get('runner_arch') == candidate.get('runner_arch')]
     last = max(matching, key=lambda row: row['recorded_at'], default={})
-    return last.get('status') != 'ok' or last.get('first_print', {}).get('status') == 'infrastructure-error'
+    return not completed(last)
 
 
 def metrics_table(current, baseline=None):
@@ -70,6 +82,13 @@ def review_measurement(current, rows, *, smoke=None):
         heading += [line, '']
     if smoke in ('success', 'failure'):
         heading += [f'HP5r replay and smoke on this revision: **{smoke}**.', '']
+    if verified_rejection(current):
+        fit = current['rejected_fit_mm']
+        return [*heading, '**Finite-servo calibration rejected** after eight attempts. '
+                'Only geometry uncertainty failed. No calibration was applied or saved.', '',
+                f"Unapplied fit uncertainty {fit['uncertainty']:.4f} mm (limit 1 mm), "
+                f"path prediction error {fit['prediction']:.4f} mm, "
+                f"maximum coordinate error against simulator truth {fit['coordinate_error']:.4f} mm."]
     if current['status'] != 'ok':
         return [*heading, f'Benchmark status: **{current["status"]}**. See the benchmark artifact.']
     candidates = [row for row in rows if row['machine'] == machine and row['status'] == 'ok']
@@ -198,7 +217,7 @@ def run_benchmark(machine, directory):
         row.update(status='setup-failed', reason='Benchmark job failed before recording a result')
         path.write_text(results_text([row]))
     current, = read_results(path)
-    failed |= current['status'] != 'ok'
+    failed |= current['machine'] != machine or not completed(current)
     rows = remote_history()[1] if current['status'] == 'ok' else []
     smoke = os.environ.get('HP5R_SMOKE_OUTCOME') if machine == HP5R_STRESS else None
     summary = review_measurement(current, rows, smoke=smoke)

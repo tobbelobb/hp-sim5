@@ -860,6 +860,28 @@ class ProgressMeasurementTests(unittest.TestCase):
         self.assertEqual([s["name"] for s in stiffness["series"]], ["HP3"])
         self.assertEqual(next(c for c in speed if c["id"] == "speed-total")["series"][0]["points"][0]["value"], 10.0)
 
+    def test_rejected_autocal_is_a_labelled_gap_even_when_no_fit_has_passed(self):
+        from physics_dashboard_html import line_chart
+        from physics_progress import autocal_charts
+        machine = 'hangprinter_3_hyst_stickslip'
+        rejected = dict(machine=machine, status='rejected', date='2026-12-29T10:00:00Z', commit='c2',
+                        observation_protocol='hardware-v1', rejected_fit_mm=dict(
+                            uncertainty=1.049, prediction=.0557, coordinate_error=.612))
+        good = dict(rejected, commit='c1', date='2026-12-28T10:00:00Z', status='ok', accuracy_mm=.6, total_sim_s=60)
+        alone = next(c for c in autocal_charts([rejected])[0] if c['id'] == 'accuracy-' + machine)
+        self.assertIn('Calibration rejected', line_chart(alone, 'r'))
+        accuracy, robustness, speed = autocal_charts([good, rejected])
+        for charts, name in [(accuracy, 'accuracy-' + machine), (robustness, 'robustness-autocal-anchors'),
+                             (speed, 'speed-total')]:
+            chart = next(c for c in charts if c['id'] == name)
+            gap = chart['series'][0]['points'][-1]
+            self.assertIsNone(gap['value'])
+            self.assertEqual(gap['status'], 'rejected')
+            self.assertIn('1.0490', gap['note'])
+            html = line_chart(chart, 'r')
+            self.assertIn('band rejected', html)
+            self.assertIn('Calibration rejected before application', html)
+
     def test_chart_clips_outliers_hides_dev_layers_and_escapes_names(self):
         from physics_dashboard_html import line_chart
         from physics_progress import chart, point

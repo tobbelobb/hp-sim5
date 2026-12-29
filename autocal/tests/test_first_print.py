@@ -129,6 +129,29 @@ def test_rejected_calibration_does_not_launch_a_job(tmp_path):
     assert not (tmp_path / 'print').exists()
 
 
+def test_shutdown_failure_precedes_rejection_and_is_retried(tmp_path, monkeypatch):
+    calls = []
+
+    def collect(machine, dataset, *args, **kwargs):
+        calls.append(kwargs)
+        source = dataset.with_suffix('.headless')
+        source.mkdir()
+        manifest = dict(stop_reason='joint-budget-exhausted')
+        if len(calls) == 1:
+            manifest['service_error'] = 'simulator disconnected'
+        (source / 'manifest.json').write_text(json.dumps(manifest))
+        return 2
+
+    monkeypatch.setattr(fp, 'run_autocal', collect)
+    monkeypatch.setattr(fp, 'case_inputs', lambda *args: ('hangprinter_3', None, None))
+    folder = tmp_path / 'case'
+    folder.mkdir()
+    for status in ('infrastructure-error', 'rejected', 'rejected'):
+        result = fp.run_case(folder, dict(machine='hangprinter_3', seed=None), ['print'], fp.ARMS, fp.DEFAULT_LIMITS)
+        assert result['status'] == status
+    assert len(calls) == 2
+
+
 def test_standalone_calibration_requests_perfect_tracking_and_checks_the_checkpoint(tmp_path, monkeypatch):
     source = tmp_path / 'sweeps.headless'
 
@@ -270,6 +293,19 @@ def test_bed_plane_uses_settled_clearance_and_preserves_correction_sign():
     """], cwd=fp.ROOT, check=True)
 
 
+@pytest.mark.parametrize("planar", [False, True])
+def test_first_print_rejects_mismatched_nozzle_contact(tmp_path, monkeypatch, planar):
+    (tmp_path / "scene.usda").write_text("")
+    manifest = dict(machine_type="slideprinter" if planar else "hangprinter_4",
+                    rrf_binary="rrf", firmware_final=dict(M666="M666 A1"))
+    folder = tmp_path / "print"
+    folder.mkdir()
+    monkeypatch.setattr(fp.subprocess, "run", lambda *args, **kwargs: None)
+    fp.write(folder / "trace.json", dict(servo_tracking="perfect", print_contact=planar))
+    with pytest.raises(RuntimeError, match="nozzle contact"):
+        fp.evaluate(tmp_path, folder, manifest, "calibrated", None, artifact(planar=planar), False, fp.DEFAULT_LIMITS)
+
+
 def test_observed_probe_failure_survives_firmware_error_but_missing_map_is_infrastructure(tmp_path, monkeypatch):
     (tmp_path / 'scene.usda').write_text('')
     manifest = dict(machine_type='hangprinter_4', rrf_binary='rrf', firmware_final=dict(M666='M666 A1'))
@@ -279,7 +315,7 @@ def test_observed_probe_failure_survives_firmware_error_but_missing_map_is_infra
     monkeypatch.setattr(fp.subprocess, 'run', lambda *args, **kwargs: None)
     monkeypatch.setattr(fp, 'check_readback', lambda *args: None)
     failure = dict(reason='Bed probe clearance 0 mm', readings=[dict(gap=0)])
-    data = dict(servo_tracking='perfect', drive_commands=1, home_step=1, exit_code=1, probing_failure=failure)
+    data = dict(servo_tracking='perfect', print_contact=True, drive_commands=1, home_step=1, exit_code=1, probing_failure=failure)
     args = (tmp_path, folder, manifest, 'calibrated', None, artifact(), False, fp.DEFAULT_LIMITS)
     fp.write(folder / 'trace.json', data)
     assert fp.evaluate(*args) == dict(status='probing-failed', **failure)
@@ -330,3 +366,27 @@ def test_drive_link_delivers_filament_in_the_same_bucket_as_winch_motion():
         assert.equal(commands[0].A, 2 * STEP_ANGLE_RAD);
         assert.ok(Math.abs(commands[0].E - 1) < 1e-8);
     """], cwd=fp.ROOT, check=True)
+
+
+def test_collector_exit_during_refinement_is_retryable(tmp_path, monkeypatch):
+    from autocal import autocal as cli
+
+    attempts = iter([[], [{"ready": False}], [{"ready": True}]])
+
+    def collect(machine, dataset, *args, **kwargs):
+        error = subprocess.CalledProcessError(1, ["collector"])
+        reason = cli._bootstrap_stop_reason(error, next(attempts))
+        source = dataset.with_suffix(".headless")
+        source.mkdir()
+        fp.write(source / "manifest.json", dict(stop_reason=reason))
+        return 2
+
+    monkeypatch.setattr(fp, "run_autocal", collect)
+    monkeypatch.setattr(fp, "case_inputs", lambda *args: ("hangprinter_4", None, None))
+    folder = tmp_path / "case"
+    folder.mkdir()
+    case = dict(machine="hangprinter_4", seed=None, half_width_mm=75)
+    for _ in range(3):
+        row = fp.run_case(folder, case, ["print"], fp.ARMS, fp.DEFAULT_LIMITS)
+        assert row["status"] == "infrastructure-error" and not row["accepted"]
+        assert row["stop_reason"] == "bootstrap-collection-failed"

@@ -120,6 +120,9 @@ def evaluate(source, folder, manifest, arm, truth, strokes, dry, limits, *, alig
     trace = json.loads((folder / 'trace.json').read_text())
     if trace.get('servo_tracking') != SERVO_TRACKING:
         raise RuntimeError('Unexpected print servo tracking mode')
+    expected_contact = not planar
+    if trace.get('print_contact') is not expected_contact:
+        raise RuntimeError('Unexpected nozzle contact mode for this machine')
     output = (folder / 'rrf.log').read_text()
     if 'Kinematics is hangprinter,' not in output or 'M666 ' not in output:
         raise RuntimeError(f'Missing firmware readback in {folder / "rrf.log"}')
@@ -251,6 +254,16 @@ def case_inputs(folder, machine, seed, perturbation=None):
     return machine, path, truth
 
 
+def calibration_error(manifest):
+    """A shutdown failure can coexist with a recorded calibration stop reason."""
+    for key in ('error', 'service_error', 'recording_error'):
+        if manifest.get(key):
+            return manifest[key]
+    if manifest.get('physics_returncode'):
+        return f"Physics exited with status {manifest['physics_returncode']}"
+    return None
+
+
 def run_case(folder, case, modes, arms, limits, *, align_bed=True, prebuilt=False):
     dataset = folder / 'sweeps.json'
     source = dataset.with_suffix('.headless')
@@ -260,8 +273,9 @@ def run_case(folder, case, modes, arms, limits, *, align_bed=True, prebuilt=Fals
         manifest = json.loads(path.read_text())
     except (FileNotFoundError, json.JSONDecodeError):
         manifest = {}
-    if manifest.get('stop_reason') not in REJECTIONS and not (
-            manifest.get('normal_completion') and (source / 'print-start.json').exists()):
+    reusable = manifest.get('stop_reason') in REJECTIONS or (
+        manifest.get('normal_completion') and (source / 'print-start.json').exists())
+    if not reusable or calibration_error(manifest):
         if any(folder.iterdir()):
             # Autocal requires a fresh dataset. Preserve interrupted diagnostics.
             folder.rename(folder.with_name(f'{folder.name}.interrupted-{time.time_ns()}'))
@@ -275,6 +289,8 @@ def run_case(folder, case, modes, arms, limits, *, align_bed=True, prebuilt=Fals
             raise RuntimeError(f'Autocal exited with {code} despite a complete manifest')
     reason = manifest.get('stop_reason')
     row.update(calibration_s=manifest.get('simulated_s'), stop_reason=reason, revision=manifest.get('git_revision'))
+    if error := calibration_error(manifest):
+        return dict(row, status='infrastructure-error', reason=error)
     if not manifest.get('normal_completion'):
         return dict(row, status='rejected' if reason in REJECTIONS else 'infrastructure-error',
                     reason=manifest.get('error') or reason or 'See calibration.log')

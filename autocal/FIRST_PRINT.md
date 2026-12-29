@@ -129,6 +129,11 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   The host-only `--simulate-bed-probe` option registers a virtual file
   provider so M375 waits for the simulated survey before reading the map.
   Ordinary firmware sessions read files normally.
+* During collection the [RRF player](../integrations/rrf/README.md#torque-changes)
+  reproduces the firmware's encoder hold on every `M569.4 T0`, even when
+  the drive is already in position mode. Replaying a
+  previous target instead can tension the cable during the return to origin
+  and change the amount of material wound on a spool for the next sweep.
 * [The drive link](../integrations/shared/driveLink.mjs) translates timed
   firmware commands into simulation steps and answers encoder requests.
   It forwards step targets without controller corrections. The
@@ -159,6 +164,12 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   accepted runs and infrastructure errors remain visible. Time to first print
   includes simulated calibration, homing, motion and settling. It excludes
   compilation, real heater warmup and operator time. Wall time is separate.
+* A collector exit, including a failure of the cable constraints to converge,
+  is recorded as `bootstrap-collection-failed` even during later refinement.
+  The benchmark reports an infrastructure error and retains the interrupted
+  folder on retry. Inspect `sweeps.full_auto.log` for the cause. The headless
+  manifest reports the requested `physicsSubsteps` and the scheduler's
+  `effectivePhysicsSubsteps` separately.
 * A finite survey clearance at or below zero produces `probing-failed`.
   The trace keeps the readings and resume preserves this outcome. Invalid
   samples, incomplete survey data and missing map confirmation remain
@@ -171,8 +182,8 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   0.5 mm gap limit (`--deposition-gap-mm`) allows about three 2 ms steps
   at the fastest depositing speed of 80 mm/s.
   Treat the limits as engineering targets pending hardware measurements.
-* Existing CI jobs append a 150 mm print to successful HP4 benchmarks on
-  branch pushes and to every selected case on the default branch. These
+* CI requests a 150 mm print for HP4 and the selected stress fixtures on
+  branch pushes and for every selected case on the default branch. These
   jobs keep the ordinary Autocal benchmark's original motor settings for
   historical comparability. They share the binaries and perform a separate
   calibration with perfect tracking for the print test. This avoids
@@ -180,3 +191,37 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   summary, benchmark artifact and history row keep the result separate from
   calibration timing and success. Infrastructure errors fail the job. Print
   quality is reported for review while the thresholds are provisional.
+
+## What counts as a completed stress benchmark
+
+**Both stress fixtures still need to calibrate successfully within eight
+attempts.** Improving the measurements and reaching that goal is separate
+work. Production still requires at most 1 mm estimated uncertainty and all
+other validation checks. A successful exit must pass the existing application,
+persistence and readback assertions, including the HP5r extra-sensor checks.
+
+For the two finite-servo fixtures below, CI can also verify that Autocal
+correctly refused a fit. The verifier requires eight completed acquisition
+attempts, a finite fit covering the last measurement, and geometry
+uncertainty as the sole failed check. Missing evidence, simulation errors,
+an attempted write or a saved override fail CI. A rejected fit must stay
+within all three regression ceilings in the table.
+
+| Fixture | Uncertainty (mm) | Prediction error (mm) | Coordinate error (mm) |
+| --- | ---: | ---: | ---: |
+| `hangprinter_3_hyst_stickslip` | 1.09 | 0.061 | 0.67 |
+| `hangprinter_5_pulley_reduced_hyst_stickslip` | 1.70 | 0.089 | 0.92 |
+
+These ceilings leave about 4% for uncertainty and 9–10% for the two errors
+above the [29 December finite-servo measurements](../research/output/session-2026-12-29-repeated-holds/report.md).
+They would catch the worse HP3 result from the middle-half sweep experiment.
+Uncertainty is the largest estimated anchor coordinate standard deviation.
+Prediction error is the worst median cable error on an omitted path.
+Only the independent scorer uses simulator truth to measure the largest
+absolute anchor coordinate error in the common anchor frame.
+
+History records `rejected` with `rejected_fit_mm` and keeps these fits out
+of successful calibration medians. Dashboard gaps distinguish rejections
+from execution failures. The separate perfect-tracking calibration still
+runs. Only its own acceptance permits the print. A print result cannot
+turn the finite-servo rejection into a success.

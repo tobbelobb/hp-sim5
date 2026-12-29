@@ -26,7 +26,7 @@ runs:
         MACHINE: ${{ inputs.machine }}
         BUILD_OUTCOME: ${{ inputs.build-outcome }}
         HP5R_SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
-        AUTOCAL_FIRST_PRINT: ${{ (github.ref_name == github.event.repository.default_branch || inputs.machine == 'hangprinter_4') && '1' || '0' }}
+        AUTOCAL_FIRST_PRINT: ${{ (github.ref_name == github.event.repository.default_branch || inputs.machine == 'hangprinter_4' || endsWith(inputs.machine, '_hyst_stickslip')) && '1' || '0' }}
       run: python3 scripts/autocal_benchmark_ci.py run "$RUNNER_TEMP/autocal-benchmark" "$MACHINE"
     - name: Upload benchmark results, logs, and sweeps
       if: "!cancelled()"

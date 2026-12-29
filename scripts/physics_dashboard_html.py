@@ -105,6 +105,7 @@ border-radius:.45rem;padding:.25rem .6rem;cursor:pointer;display:flex;align-item
 .chart svg .end,.chart svg .lone{stroke:var(--panel);stroke-width:2}
 .chart svg .hollow{fill:var(--panel);stroke-width:2}
 .chart svg .band.error{fill:url(#hatch-error)}
+.chart svg .band.rejected{fill:rgba(229,171,67,.22)}
 .chart svg .band.unavailable{fill:url(#hatch-unavailable)}
 .chart svg .band-label{font-size:11px;fill:#8a9a93;letter-spacing:.02em}
 .chart svg .event line{stroke:var(--amber);stroke-width:1;stroke-dasharray:2 3;opacity:.75}
@@ -117,6 +118,7 @@ border-radius:.45rem;padding:.25rem .6rem;cursor:pointer;display:flex;align-item
 .k-event{width:0;height:12px;border-left:1px dashed var(--amber)}
 .k-band{width:14px;height:10px;border-radius:2px}
 .k-band.error{background:repeating-linear-gradient(45deg,rgba(235,98,99,.45) 0 1.5px,transparent 1.5px 4px)}
+.k-band.rejected{background:rgba(229,171,67,.45)}
 .k-band.unavailable{background:repeating-linear-gradient(45deg,rgba(176,190,182,.35) 0 1.5px,transparent 1.5px 4px)}
 .tip{position:absolute;pointer-events:none;background:#0d1412;border:1px solid var(--line);border-radius:.5rem;
 padding:.55rem .7rem;font-size:.8rem;line-height:1.4;visibility:hidden;z-index:2;min-width:13rem;max-width:24rem;
@@ -421,11 +423,11 @@ def _day(date):
 
 
 def _reading(point):
-    """Cell text for one point: the value, 'failed' for an execution error, '—' for no value."""
+    """Distinguish a rejected calibration from a failed run or a missing measurement."""
     if point is None:
         return ''
     if point['value'] is None:
-        return 'failed' if point['status'] == 'error' else '—'
+        return {'error': 'failed', 'rejected': 'rejected'}.get(point['status'], '—')
     return _format(point['value']) + (' ○' if point['status'] == 'failed' else '')
 
 
@@ -444,6 +446,9 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
         f'<p class="note">{escape(spec.get("note", ""))}</p>')
     kind = 'chart compact' if compact else 'chart'
     if not values:
+        rejected = [s['name'] for s in series if any(p['status'] == 'rejected' for p in s['points'])]
+        if rejected:
+            empty = 'Calibration rejected for ' + ', '.join(rejected) + '. No applied calibration to score.'
         return f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{head}<p class="empty">{escape(empty)}</p></figure>'
     use_dates = all(p['date'] for s in series for p in s['points'])
     # Revisions in plotting order, shared by all series so the crosshair reads one revision.
@@ -501,7 +506,8 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
         points = [p for p in (lookup[s].get(key) for s in main) if p]
         state = None
         if points and all(p['value'] is None for p in points):
-            state = 'error' if all(p['status'] == 'error' for p in points) else 'unavailable'
+            statuses = {p['status'] for p in points}
+            state = next(iter(statuses)) if statuses in ({'error'}, {'rejected'}) else 'unavailable'
         if state and bands and bands[-1][2] == state and bands[-1][1] == i - 1:
             bands[-1][1] = i
         elif state:
@@ -509,7 +515,7 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
     for start, end, state in bands:
         x0, width = LEFT + slot * start, slot * (end - start + 1)
         count = end - start + 1
-        name = 'Runs failed' if state == 'error' else 'No value'
+        name = {'error': 'Runs failed', 'rejected': 'Rejected', 'unavailable': 'No value'}[state]
         parts.append(f'<rect class="band {state}" x="{x0:.1f}" y="{TOP}" width="{width:.1f}" height="{BOTTOM - TOP}"/>')
         text = f'{name} · {count} revisions' if count > 1 and width >= 190 else name if width >= 90 else ''
         if text:
@@ -593,6 +599,8 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
         keys.append('<span><i class="k-event"></i>Measurement protocol changed; the line breaks there</span>')
     if any(b[2] == 'error' for b in bands):
         keys.append('<span><i class="k-band error"></i>Every run failed</span>')
+    if any(b[2] == 'rejected' for b in bands):
+        keys.append('<span><i class="k-band rejected"></i>Calibration rejected before application</span>')
     if any(b[2] == 'unavailable' for b in bands):
         keys.append('<span><i class="k-band unavailable"></i>No value (not scored, or some runs failed)</span>')
     if over_limit:

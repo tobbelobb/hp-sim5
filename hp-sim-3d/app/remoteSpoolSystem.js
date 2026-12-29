@@ -374,7 +374,7 @@ export class RemoteSpoolSystem {
         if (commandType === 'SetTorqueMode') {
           setStepperTorqueMode(world, entityId, command.torqueNm || 0);
         } else {
-          setStepperPositionMode(world, entityId);
+          setStepperPositionMode(world, entityId, command.holdReferenceRad);
         }
       }
       return;

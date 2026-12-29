@@ -74,11 +74,12 @@ def test_corrupt_ranges_cannot_silently_move_solution(damaged):
     for sweep in profiles["sweeps"][-(2 if damaged == "late_bias" else 1):]:
         points = sweep["data_points"]
         bias_sensor(sweep, points[:1] if damaged == "single_point" else points)
-    if damaged == "late_bias":
-        with pytest.raises(RecoverableFitError, match="did not converge"):
-            solve(rough, profiles)
-        return
     plan, checks = solve(rough, profiles)
+    if damaged == "late_bias":
+        # Previously cycled between removing and restoring part of a path.
+        assert not checks["accepted"] and "path prediction" in checks["failed_checks"]
+        assert checks["rejected_points"] == []
+        assert len(checks["point_errors_mm"]) == 72
     if damaged == "single_point":
         assert np.max(np.abs(plan["anchors"] - ANCHORS)) < .25
         assert checks["rejected_points"] == [64]

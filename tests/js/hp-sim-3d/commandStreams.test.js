@@ -13,7 +13,7 @@ import { DEFAULT_UPLOAD_PRESET_EXTENSIONS, DEFAULT_UPLOAD_PRESET_MATCHES } from 
 import { createExternalCommandController } from '../../../hp-sim-3d/app/externalCommandSocket.js';
 import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
-import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
+import { EncoderComponent, MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
 import { createKlipperTerminalBridge } from '../../../integrations/klipper/klipperTerminalBridge.js';
 import { STEP_ANGLE_RAD } from '../../../integrations/klipper/klipperFirmwareModel.js';
 import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
@@ -58,6 +58,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
     const spool = world.createEntity();
     world.addComponent(spool, new SpoolTagComponent());
     world.addComponent(spool, new SpoolStateComponent('A'));
+    world.addComponent(spool, new EncoderComponent());
     world.addComponent(spool, new MachineTagComponent(machineId));
     steppers[machineId] = new StepperMotorComponent();
     world.addComponent(spool, steppers[machineId]);

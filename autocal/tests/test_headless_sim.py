@@ -145,6 +145,7 @@ def test_headless_geometry_and_control_settings_survive_reset(tmp_path, layering
         assert reset['settings']['enableLayering'] is layering
         assert reset['settings']['closedLoopMotorsEnabled'] is True
         assert reset['settings']['physicsSubsteps'] == 4
+        assert reset['settings']['effectivePhysicsSubsteps'] == 4
         assert reset['baked_scene_sha256'] == initial['baked_scene_sha256']
         service.request('payload', payload={'type': 'simulation_settings', 'lineLayeringEnabled': not layering})
         toggled = service.request('status')

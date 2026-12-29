@@ -329,13 +329,24 @@ def _aggregate(rows, value, missing="not recorded"):
     result = defaultdict(list)
     for (machine, commit, protocol), group in groups.items():
         successes = [r for r in group if r["status"] == "ok"]
+        rejected = [r for r in group if r["status"] == "rejected"]
         found = [v for v in (value(r) for r in successes) if v is not None]
         date = group[0]["date"]
+        notice = None
+        if rejected:
+            notice = f"{len(rejected)} of {len(group)} calibrations rejected. No parameters applied."
+            if fit := rejected[-1].get("rejected_fit_mm"):
+                notice += (f" Last rejected fit in mm, uncertainty {fit['uncertainty']:.4f}, "
+                           f"prediction error {fit['prediction']:.4f}, coordinate error {fit['coordinate_error']:.4f}.")
         if found:
-            result[machine].append(point(date, commit, median(found), protocol=protocol))
+            result[machine].append(point(date, commit, median(found), note=notice, protocol=protocol))
         elif successes:
             reason = missing(successes[0]) if callable(missing) else missing
+            if notice:
+                reason += ". " + notice
             result[machine].append(point(date, commit, None, "unavailable", reason, protocol))
+        elif len(rejected) == len(group):
+            result[machine].append(point(date, commit, None, "rejected", notice, protocol))
         else:
             reasons = ", ".join(sorted({r["status"] for r in group}))
             result[machine].append(point(date, commit, None, "error", f"run failed: {reasons}", protocol))

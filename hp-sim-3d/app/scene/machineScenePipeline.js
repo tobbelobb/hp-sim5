@@ -406,7 +406,8 @@ function applyRigidBodies(world, context, registry) {
     const memberEntities = memberPaths
       .map((path) => registry.nameToEntityId.get(scopedKeyFromPath(namespace, context.sceneRootPath, path)))
       .filter((id) => id !== undefined);
-    if (memberEntities.length < 2) continue;
+    // A single carriage can carry the full mass and all line attachments.
+    if (!memberEntities.length || (memberEntities.length === 1 && memberPaths.length > 1)) continue;
 
     const com = new Vector3();
     const vel = new Vector3();

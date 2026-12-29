@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
+import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { EncoderComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 // RRF motion streamed live through HTTP replies and the same motion played from a
 // capture go through one decoder, so they give the same per-step inputs.
 import { RrfHttpBridge } from '../../../integrations/rrf/rrfHttpBridge.js';
@@ -174,5 +178,48 @@ test('an HTTP error releases the request timeout', async () => {
     expect(jest.getTimerCount()).toBe(0);
   } finally {
     jest.useRealTimers();
+  }
+});
+
+test('each RRF T0 holds the current encoder, including repeated T0 before more steps', async () => {
+  const { bridge, entries } = liveBridge([
+    ['T,40,0.05,0'],
+    ['T,40,0,1500', '0,40,1500,1500,0,0,4,0,0'],
+    ['T,40,0,3000'],
+    ['1,40,4500,1500,0,0,4,0,0'],
+  ]);
+  const { world, remote } = createHeadlessWorld(readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
+  try {
+    await bridge.sendGCode('M569.4 P40.0 T0.05');
+    await bridge.sendGCode('M569.4 P40.0 T0');
+    await bridge.sendGCode('M569.4 P40.0 T0');
+    await bridge.sendGCode('G1 A1');
+    remote._ensureAxisMapping(world);
+    const id = remote.axisToEntity.A[0];
+    const motor = world.getComponent(id, StepperMotorComponent);
+    const encoder = world.getComponent(id, EncoderComponent);
+    const hold = -4 * Math.PI + 2.71;
+    remote.commands = entries;
+    remote.update(world, .002);
+    expect(motor.torqueMode).toBe(true);
+    encoder.angle = hold;
+    remote.update(world, .002);
+    expect(motor.torqueMode).toBe(false);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(hold + 4 * STEP_ANGLE_RAD, 10);
+
+    // The encoder has moved off target while the motor is still in position mode.
+    const displaced = hold + 4 * STEP_ANGLE_RAD + .010;
+    encoder.angle = displaced;
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced, 10);
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced + 4 * STEP_ANGLE_RAD, 10);
+
+    // Direct CAN supplies an explicit target and no CSV reference.
+    remote.addCommand({ type: 'SetPositionMode', axis: 'A' });
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced + 4 * STEP_ANGLE_RAD, 10);
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
   }
 });

@@ -177,9 +177,15 @@ def Xform "World"
             custom token cablePath:initPolicy = "deriveMissing"
         }
 
+        def RigidBody "Effector"
+        {
+            rel rigidBody:members = [</World/SlideprinterScene/Carriage>]
+        }
+
         def Xform "Extruder"
         {
             token[] ecs:tags = ["Extruder"]
+            rel machine:rigidBody = </World/SlideprinterScene/Effector>
             rel machine:centerSources = [</World/SlideprinterScene/Carriage>]
         }
     }

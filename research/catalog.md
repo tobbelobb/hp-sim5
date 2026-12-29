@@ -61,6 +61,7 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 The following comparisons use simulated machines and datasets.
 
+- **Perfect tracking in first-print calibration.** [Five rejections](output/session-2026-12-28-perfect-tracking-calibration/report.md) led to a [correction to the encoder hold](output/session-2026-12-28-perfect-tracking-calibration/followup.md). HP3, HP5 and Slideprinter recovered. Both stress fixtures still missed the uncertainty limit. [Repeated position holds](output/session-2026-12-29-repeated-holds/report.md) gave the same five acceptances with both finite and perfect tracking.
 - **Motor friction and cogging in position mode (EX7).** While the drive has
   torque to spare, the losses move a held drum by at most their torque over the
   drive's stiffness, tens of µm of line at the approved stress scales. A moving
