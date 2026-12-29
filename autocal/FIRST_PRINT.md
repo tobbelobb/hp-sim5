@@ -130,7 +130,8 @@ Sensor offsets, drift, bed warp and probe repeatability are untested here.
   provider so M375 waits for the simulated survey before reading the map.
   Ordinary firmware sessions read files normally.
 * During collection the [RRF player](../integrations/rrf/README.md#torque-changes)
-  reproduces the firmware's encoder hold when torque control ends. Replaying a
+  reproduces the firmware's encoder hold on every `M569.4 T0`, even when
+  the drive is already in position mode. Replaying a
   previous target instead can tension the cable during the return to origin
   and change the amount of material wound on a spool for the next sweep.
 * [The drive link](../integrations/shared/driveLink.mjs) translates timed

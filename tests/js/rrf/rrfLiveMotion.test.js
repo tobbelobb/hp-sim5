@@ -181,15 +181,19 @@ test('an HTTP error releases the request timeout', async () => {
   }
 });
 
-test('RRF takes up position at the encoder, then applies the next steps once', async () => {
+test('each RRF T0 holds the current encoder, including repeated T0 before more steps', async () => {
   const { bridge, entries } = liveBridge([
     ['T,40,0.05,0'],
     ['T,40,0,1500', '0,40,1500,1500,0,0,4,0,0'],
+    ['T,40,0,3000'],
+    ['1,40,4500,1500,0,0,4,0,0'],
   ]);
   const { world, remote } = createHeadlessWorld(readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
   try {
     await bridge.sendGCode('M569.4 P40.0 T0.05');
     await bridge.sendGCode('M569.4 P40.0 T0');
+    await bridge.sendGCode('M569.4 P40.0 T0');
+    await bridge.sendGCode('G1 A1');
     remote._ensureAxisMapping(world);
     const id = remote.axisToEntity.A[0];
     const motor = world.getComponent(id, StepperMotorComponent);
@@ -202,6 +206,19 @@ test('RRF takes up position at the encoder, then applies the next steps once', a
     remote.update(world, .002);
     expect(motor.torqueMode).toBe(false);
     expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(hold + 4 * STEP_ANGLE_RAD, 10);
+
+    // The encoder has moved off target while the motor is still in position mode.
+    const displaced = hold + 4 * STEP_ANGLE_RAD + .010;
+    encoder.angle = displaced;
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced, 10);
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced + 4 * STEP_ANGLE_RAD, 10);
+
+    // Direct CAN supplies an explicit target and no CSV reference.
+    remote.addCommand({ type: 'SetPositionMode', axis: 'A' });
+    remote.update(world, .002);
+    expect(motor.commandedAngle - motor.deltaAngle).toBeCloseTo(displaced + 4 * STEP_ANGLE_RAD, 10);
   } finally {
     world.getResource('cableSolverBackend').dispose();
   }
