@@ -1,5 +1,7 @@
 # What changed when RRF held the current encoder position
 
+**Update, 29 December 2026.** [The repeated-hold rerun](../session-2026-12-29-repeated-holds/report.md) extends the encoder hold to every position command. The results below describe the earlier transition-only implementation.
+
 [The original investigation](report.md) found large closure errors in just one direction of two paths. We traced them to the **return from the preceding sweep**. The drive was holding a stale target after the shaft turned in torque mode.
 
 ## From return motion to a biased measurement

@@ -1,6 +1,6 @@
 # Autocal stretch and identifiability
 
-[Perfect tracking on the first-print fixtures](../output/session-2026-12-28-perfect-tracking-calibration/report.md) led to a [correction to the encoder hold](../output/session-2026-12-28-perfect-tracking-calibration/followup.md). HP3, HP5 and Slideprinter recovered. Both stress fixtures still missed the uncertainty limit.
+[Perfect tracking on the first-print fixtures](../output/session-2026-12-28-perfect-tracking-calibration/report.md) led to a [correction to the encoder hold](../output/session-2026-12-28-perfect-tracking-calibration/followup.md). HP3, HP5 and Slideprinter recovered. Both stress fixtures still missed the uncertainty limit. [Repeated position holds](../output/session-2026-12-29-repeated-holds/report.md) gave the same five acceptances with both finite and perfect tracking.
 
 The [original HP3 investigation](../output/autocal_research_with_Fable5p2/report.md) identifies smooth elastic bias hidden by tiny residuals: substituting geometric lengths removes the simulated error. Height diversity and more cable-solver iterations alone did not remove it. Direct-collector experiments with weighted per-strand force targets and a home-length offset gave promising shape accuracy, but those used different data and an independent fitter, not the whole firmware/autocal pipeline.
 

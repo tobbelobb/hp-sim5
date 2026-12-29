@@ -1,0 +1,69 @@
+{
+  "investigation_id": "repeated-holds-2026-12-29",
+  "date": "2026-12-29",
+  "status": "exploratory",
+  "evidence_type": [
+    "simulation",
+    "replay"
+  ],
+  "source_revision": "e0f75c54b098d7c86df340808cd3e3182a905e6a",
+  "candidate_revision": "1ed733dbf9f9e0ca281617cc716a5de88f9142b6",
+  "runtime": {
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "node": "v22.23.5",
+    "platform": "Google Colab",
+    "cpus": 8,
+    "physics_engine": "rust-native",
+    "base_step_s": 0.002,
+    "physics_substeps": 1,
+    "physics_sha256": "31aede9713bc057eac1f8891c59b6802510a85accbdc05ecb5f28f58ace08774",
+    "rrf_revision": "7211c760bdc56117880fc67773dc53b09731dea9",
+    "rrf_sha256": "238bc2efaa0427c53c9d59050116e3a18cb501f4dfc717a3a1ac99caa15cdfab"
+  },
+  "inputs": {
+    "base_bundle_revision": "138235efb0c43748a4db170ef76fda8321da2b5a",
+    "base_bundle_sha256": "511e6b4ebd900cbb5de83f9e341e6e72be71d1db62695237bd00b6df6b744431",
+    "patch": "overlay.tgz replaces runtime source files. candidate additionally replaces autocal/design.py with planner.py.",
+    "cases": "expected.json from the previous experiment. finite uses regression inputs. blind and fresh are replays of 8 and 32 previous HP4 draws.",
+    "tracking": {
+      "finite": "1",
+      "regression": "perfect",
+      "blind": "perfect",
+      "fresh": "perfect"
+    },
+    "print": "Only accepted regression calibrations. Calibrated 150 mm job with the default limits."
+  },
+  "commands": [
+    "In a clean Colab VM, bootstrap the base bundle under /content/hp_sim5_work. Stage batch.py, expected.json, overlay.tgz, variant-final.py and planner.py under /content.",
+    "tar -xzf /content/overlay.tgz -C /content/hp_sim5_work && printf %s e0f75c54b098d7c86df340808cd3e3182a905e6a > /content/hp_sim5_work/.hp_sim5_git_revision && printf false > /content/hp_sim5_work/.hp_sim5_git_dirty",
+    "cd /content/hp_sim5_work && python3 -u /content/batch.py mainfix > /content/mainfix.log 2>&1",
+    "python3 /content/variant-final.py",
+    "From the repository root set OUT to the extracted evidence, FIX to the earlier directional-fix directory and NEW to the report directory.",
+    ".venv/bin/python -c \"import os; exec(open(os.environ['OUT']+'/audit.py').read())\"",
+    ".venv/bin/python \"$OUT/summarize.py\""
+  ],
+  "evidence_sha256": {
+    "run-env.json": "b3b5f4b0ebd00bfcd5061c4f99d57e4be9094750b69595d1806d077bfdd6e813",
+    "batch.py": "e39e4e846e248c0de9f8924312948c22a21bb6a1d38676ffa173e7e947b25c6e",
+    "start.py": "1676eca390d1213ed0e6fc00aa75cf5d9557af61a3b5ec6daaebc38284633717",
+    "expected.json": "acb5bc39c6eca4bcbc1d93c39a97dabd53379b5d7afb23467a0110639c25912b",
+    "overlay.tgz": "19904f9631afb61bafc225184e62bb837fa823d4760cf4288cb6cde143db3c15",
+    "planner.py": "9dabdc80c739bbb60d6715781f008afdd5950bc444833f951d1744f0d82ceb4d",
+    "variant-final.py": "140ff941100bb8c8330d83aefc4a771f4f382872e8afea3ef0f48dbb93802a8a",
+    "audit.py": "91145001ad28e7f0db836a0fe81b18226b2db00e8dc5b67a8c735d1728c562eb",
+    "summarize.py": "4d659ec733fea1d6d0fb78a9b33effacaab3e6c917238318e9e20ab3fba24a71",
+    "verified.csv": "f3785218a32c92c431f95cfb31add3dec5ddca51973f780f3cd6d741909ae1a1",
+    "mainfix.log": "0ba4ba9c79eec663b0579c71c9d1e812768fe3b33512f501c0bbc50f900c1d77",
+    "candidate.log": "bb2f024f1abe6d629508c100bc8f2c0ced26d288632e68a012e427a2ccfab6d2",
+    "mainfix/finite.tgz": "b05696d063fcb30b0fa1427d803bcebbcd1f264b833a8aef877102dfd515a236",
+    "mainfix/regression.tgz": "461f5c65ad73859209d37f0fe71fb2d1a01f87d18c830544f46be75efe5ffb64",
+    "mainfix/blind.tgz": "b44c28d46ac0d8e6ea1831b5eb4e05190cef6a05c5ecf5aebd48b987a9ffe09e",
+    "mainfix/fresh.tgz": "fa4bf61b2529380ac7df7a908ad5551c2dea2a354eaef4760e87e9d55b56f6b5",
+    "candidate/blind.tgz": "902bf9bacbfec72da562e23270711cd578485a5b21e585f0ce381c74913e58ce",
+    "candidate/finite.tgz": "e292731406f4fefc827f391bc73b9b03637fb62064dd44e5ac30e91221cb07b9",
+    "candidate/fresh.tgz": "a2db02e3f184bf6f22237359e24f6169f67305b6811fdefa4811304ea2c7ef08",
+    "candidate/regression.tgz": "a7514e3247eea1a8aba37cf1e6095423c8d5e15c234bcaa5f5ccd2970a9961fe"
+  }
+}
