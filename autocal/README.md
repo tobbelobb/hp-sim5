@@ -58,12 +58,9 @@ direction are collected by default. Choose a count of at least three with
 `--sweep-points` or use `--dense-sweeps` for ten. The estimator and validation
 are the same at every density.
 
-After a rejected sweep with a failed coupling probe, the planner estimates
-travel and information from the middle half of each candidate arc. This
-heuristic discounts endpoints the geometric model can reach but the sensor
-may not follow. It favors paths with room to rewind the sensor spool half a
-turn in the first measurement bin in both directions. The collector still
-checks the actual encoder motion over the full sweep.
+When a coupling probe fails, the planner favors paths with enough predicted
+travel to rewind the sensor spool half a turn in the first measurement bin
+in both directions. The collector still checks the actual encoder motion.
 
 After at least three profiled paths, Autocal checks range consistency and
 estimates the effect of omitting each whole path. `--precision` sets the
