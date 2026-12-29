@@ -6,6 +6,7 @@ from functools import lru_cache
 import hashlib
 from importlib import metadata
 import json
+import math
 import os
 import platform
 from pathlib import Path
@@ -47,6 +48,12 @@ MACHINES = (
 MAX_PHYSICS_STEPS = 4_500_000
 PATIENCE = 8
 METRICS = ('accuracy_mm', 'precision_mm', 'convergence_sim_s', 'total_sim_s')
+# Regression ceilings for *unapplied* fits, measured independently of Autocal.
+# See FIRST_PRINT.md and the 2026-12-29 finite-servo replays.
+REJECTION_LIMITS_MM = {
+    'hangprinter_3_hyst_stickslip': dict(uncertainty=1.09, prediction=.061, coordinate_error=.67),
+    'hangprinter_5_pulley_reduced_hyst_stickslip': dict(uncertainty=1.70, prediction=.089, coordinate_error=.92),
+}
 BACKFILL_DIR = ROOT / 'output/autocal-benchmark-backfill'
 HISTORY_REF = 'refs/heads/benchmark-history'
 FINGERPRINT_VERSION = 2
@@ -508,6 +515,19 @@ def metric_medians(rows):
     return result
 
 
+def verified_rejection(row):
+    """Only the benchmark verifier emits these rows. Recheck bounds at the CI boundary."""
+    limits = REJECTION_LIMITS_MM.get(row.get('machine'))
+    metrics = row.get('rejected_fit_mm')
+    return (row.get('status') == 'rejected' and limits is not None
+            and row.get('stop_reason') == 'joint-budget-exhausted' and row.get('attempts') == 8
+            and row.get('failed_checks') == ['geometry uncertainty']
+            and isinstance(metrics, dict)
+            and all(type(metrics.get(k)) in (int, float) and math.isfinite(metrics[k])
+                    and 0 <= metrics[k] <= limit for k, limit in limits.items())
+            and metrics['uncertainty'] > 1)
+
+
 def markdown_summary(rows, *, by_fingerprint=False):
     group_name = 'runtime fingerprint' if by_fingerprint else 'tested commit'
     review_note = '' if by_fingerprint else (
@@ -545,8 +565,13 @@ def markdown_summary(rows, *, by_fingerprint=False):
                 previous[config] = m
             sweeps = [row['sweeps'] for row in successes if row.get('sweeps') is not None]
             sweeps = f'{median(sweeps):g}' if sweeps else '–'
-            stops = ', '.join(sorted({row['stop_reason'] for row in successes if row.get('stop_reason')}))
+            stops = ', '.join(sorted({row['stop_reason'] for row in group if row.get('stop_reason')}))
             status = ', '.join(sorted({row['status'] for row in group}))
+            for row in group:
+                if verified_rejection(row):
+                    fit = row['rejected_fit_mm']
+                    status += (f" (unapplied fit in mm, uncertainty {fit['uncertainty']:.4f}, "
+                               f"prediction {fit['prediction']:.4f}, coordinate error {fit['coordinate_error']:.4f})")
             if first.get('settings') is None:
                 status += ' (legacy)'
             subject = first['subject'][:80].replace('|', '&#124;')

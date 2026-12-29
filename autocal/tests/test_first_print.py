@@ -129,6 +129,29 @@ def test_rejected_calibration_does_not_launch_a_job(tmp_path):
     assert not (tmp_path / 'print').exists()
 
 
+def test_shutdown_failure_precedes_rejection_and_is_retried(tmp_path, monkeypatch):
+    calls = []
+
+    def collect(machine, dataset, *args, **kwargs):
+        calls.append(kwargs)
+        source = dataset.with_suffix('.headless')
+        source.mkdir()
+        manifest = dict(stop_reason='joint-budget-exhausted')
+        if len(calls) == 1:
+            manifest['service_error'] = 'simulator disconnected'
+        (source / 'manifest.json').write_text(json.dumps(manifest))
+        return 2
+
+    monkeypatch.setattr(fp, 'run_autocal', collect)
+    monkeypatch.setattr(fp, 'case_inputs', lambda *args: ('hangprinter_3', None, None))
+    folder = tmp_path / 'case'
+    folder.mkdir()
+    for status in ('infrastructure-error', 'rejected', 'rejected'):
+        result = fp.run_case(folder, dict(machine='hangprinter_3', seed=None), ['print'], fp.ARMS, fp.DEFAULT_LIMITS)
+        assert result['status'] == status
+    assert len(calls) == 2
+
+
 def test_standalone_calibration_requests_perfect_tracking_and_checks_the_checkpoint(tmp_path, monkeypatch):
     source = tmp_path / 'sweeps.headless'
 

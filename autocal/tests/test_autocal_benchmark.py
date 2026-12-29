@@ -9,11 +9,15 @@ import numpy as np
 import pytest
 
 from autocal._autocal_common import catalogued_machine
+from autocal.design import MAX_PATH_ERROR_MM
 from autocal.pose_fit import dataset_line_lengths, dataset_stretch
+from autocal.sweep_strategy import JOINT_ATTEMPTS, MIN_PROFILED_PATHS, STABLE_STEP_MM
 from autocal.tools.autocal_benchmark import benchmark_metrics, scoring_recording
 from autocal.tools.benchmark_history import (
-    ROOT, dependency_environment, git, measurement, prepare_benchmark_scene, results_text, run_autocal,
+    REJECTION_LIMITS_MM, ROOT, base_machine, dependency_environment, git, measurement,
+    prepare_benchmark_scene, results_text, run_autocal, verified_rejection,
 )
+from autocal.tools.imperfect_machine import convention_frame
 
 
 def verify_extra_sensor_run(dataset):
@@ -61,6 +65,68 @@ def verify_applied_calibration(dataset):
     return manifest
 
 
+def verify_stress_rejection(machine, dataset, manifest, truth_mm):
+    """Score only a completed finite-servo budget rejection. Never feed truth back to the fit."""
+    assert machine in REJECTION_LIMITS_MM
+    assert JOINT_ATTEMPTS == 8 and STABLE_STEP_MM == 1
+    assert manifest['machine_type'] == base_machine(machine)
+    assert manifest['settings']['closedLoopMotorsEnabled'] is True
+    assert manifest['settings']['closedLoopServoSpeedup'] == 1
+    assert manifest['status'] == 'failed' and manifest['normal_completion'] is False
+    assert manifest['stop_reason'] == 'joint-budget-exhausted' and manifest['exit_code'] == 2
+    assert manifest['physics_returncode'] == 0 and manifest['kept_alive'] is False
+    assert not any(v for k, v in manifest.items() if k == 'error' or k.endswith('_error'))
+    assert not manifest.get('applied_parameters') and not manifest.get('saved_parameters_permanent')
+    writes = {'apply_parameter_replies', 'save_parameters_reply', 'config_override_file', 'firmware_final'}
+    assert writes.isdisjoint(manifest)
+    sys_dir = dataset.with_suffix('.headless') / 'vsd/sys'
+    assert sys_dir.is_dir() and not (sys_dir / 'config-override.g').exists()
+
+    # A missing acquisition, a deferred final fit or an old fit followed by a
+    # failed last path cannot establish why this run rejected.
+    state = json.loads(dataset.with_suffix('.bootstrap_state.json').read_text())
+    assert state['stage'] == 'failed'
+    assert state['reason'] == 'Measurement budget exhausted without a validated joint fit'
+    attempts = [json.loads(dataset.with_suffix(f'.joint_{n}.json').read_text())
+                for n in range(1, JOINT_ATTEMPTS + 1)]
+    assert not dataset.with_suffix(f'.joint_{JOINT_ATTEMPTS + 1}.json').exists()
+    assert all(a['sweeps'] or a.get('acquisition_rejections') for a in attempts)
+    assert attempts[-1]['sweeps']
+    profiles = json.loads(dataset.read_text())['sweeps']
+    assert [s['data_points'] for s in profiles] == [s['data_points'] for a in attempts for s in a['sweeps']]
+    events = [json.loads(line) for line in dataset.with_suffix('.full_auto_log.jsonl').read_text().splitlines()]
+    assert all(e['event'] == 'joint_fit_deferred' or
+               (e['event'] == 'joint_fit' and e['checks']['accepted'] is False) for e in events)
+    fit = events[-1]
+    assert fit['event'] == 'joint_fit'
+    json.dumps(fit, allow_nan=False)  # Includes diagnostics and all fitted coordinates.
+    checks = fit['checks']
+    assert checks['failed_checks'] == ['geometry uncertainty']
+    assert checks['profiled_paths'] == len(profiles) >= MIN_PROFILED_PATHS
+    rough = json.loads(dataset.with_suffix('.rough_bootstrap.json').read_text())['sweeps']
+    assert checks['sweeps'] == len(rough) + len(profiles)
+    assert len(checks['path_shifts_mm']) == len(checks['path_errors_mm']) == checks['sweeps']
+    assert checks['points'] == sum(len(s['data_points']) for s in rough + profiles) > 0
+    assert .9 <= checks['inlier_fraction'] <= 1
+    assert 0 <= checks['max_fold_std_mm'] <= 3 * STABLE_STEP_MM
+    assert 0 <= checks['max_shift_mm'] == max(checks['path_shifts_mm']) <= 2 * STABLE_STEP_MM
+    assert 0 <= checks['max_path_error_mm'] == max(checks['path_errors_mm']) <= MAX_PATH_ERROR_MM
+    assert .45 <= checks['effective_extension_scale'] <= 2.2
+
+    # Same coordinate convention as benchmark_metrics, using the *unapplied* anchors.
+    anchors = np.asarray(fit['anchors'], dtype=float)
+    truth = np.asarray(list(truth_mm.values()), dtype=float)
+    assert anchors.shape == truth.shape == (5 if machine.startswith('hangprinter_5_') else 4, 3)
+    assert np.isfinite(anchors).all() and np.isfinite(truth).all()
+    error = np.max(np.abs(convention_frame(anchors)[0] - convention_frame(truth)[0]))
+    metrics = dict(uncertainty=checks['max_std_mm'], prediction=checks['max_path_error_mm'],
+                   coordinate_error=float(error))
+    result = dict(status='rejected', attempts=len(attempts), stop_reason=manifest['stop_reason'],
+                  failed_checks=checks['failed_checks'], rejected_fit_mm=metrics)
+    assert verified_rejection(dict(machine=machine, **result)), (metrics, REJECTION_LIMITS_MM[machine])
+    return result
+
+
 def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
     dataset = tmp_path / machine / 'sweeps.json'
     output = Path(os.environ.get('AUTOCAL_BENCHMARK_OUTPUT', ROOT / 'output/autocal-benchmark'))
@@ -77,14 +143,17 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         if os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1':
             override['prebuilt'] = True
         result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
-        assert result == 0, log.read_text(errors='replace')[-4000:]
-        verify(dataset)
+        assert result == 0 or (result == 2 and machine in REJECTION_LIMITS_MM), log.read_text(errors='replace')[-4000:]
         manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
         row['artifacts'] = {key: manifest[key] for key in ('rrf_sha256', 'physics_artifact') if key in manifest}
-        # The scene autocal ran against is the truth for the line stiffness it applies.
-        truth_scene = scene if scene is not None else ROOT / catalogued_machine(machine)['scene']
-        metrics = benchmark_metrics(dataset, ROOT, truth_mm=truth_mm, scene=truth_scene)
-        row.update(metrics, status='ok')
+        if result == 2:
+            row.update(verify_stress_rejection(machine, dataset, manifest, truth_mm))
+        else:
+            verify(dataset)
+            # The scene autocal ran against is the truth for the line stiffness it applies.
+            truth_scene = scene if scene is not None else ROOT / catalogued_machine(machine)['scene']
+            metrics = benchmark_metrics(dataset, ROOT, truth_mm=truth_mm, scene=truth_scene)
+            row.update(metrics, status='ok')
     except Exception as error:
         status = 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'failed'
         details = log.read_text(errors='replace')[-4000:] if log.exists() else ''
@@ -96,7 +165,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         if 'status' in row:
             name = f'{machine}.jsonl' if row['github_run_id'] else f'{row["measurement_id"]}.jsonl'
             (output / name).write_text(results_text([row]))
-            print(machine, row['status'], {key: row[key] for key in ('accuracy_mm', 'total_sim_s') if key in row})
+            fields = ('accuracy_mm', 'total_sim_s', 'rejected_fit_mm')
+            print(machine, row['status'], {key: row[key] for key in fields if key in row})
         diagnostics = output / 'diagnostics' / log.stem
         headless = dataset.with_suffix('.headless')
         # Preserve the final dataset, individual acquisitions, and points streamed
@@ -106,6 +176,7 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
                       if path.suffix == '.json' or path.name.endswith('.partial-points.jsonl')]
         for source in (headless / 'manifest.json', headless / 'physics.log', headless / 'rrf.log', headless / 'build.log',
                        dataset.with_suffix('.full_auto.log'), dataset.with_suffix('.full_auto_log.jsonl'),
+                       headless / 'vsd/sys/config-override.g',
                        *sweep_data):
             if source.is_file():
                 diagnostics.mkdir(parents=True, exist_ok=True)

@@ -177,6 +177,9 @@ starting firmware.
 The [extended reference guide](data/references/extended-reference.md) covers
 recording options. The [headless benchmark tests](tests/test_autocal_benchmark.py)
 exercise all five supported machine types with verified application.
+The [two stress fixtures](FIRST_PRINT.md#what-counts-as-a-completed-stress-benchmark)
+also check for bounded, unapplied rejections. Calibrating both within eight
+attempts remains open.
 The [calibration-to-first-print benchmark](FIRST_PRINT.md) carries the same
 machine state through a firmware restart, homing, a simulated bed survey
 on the Hangprinters and a measured print.
