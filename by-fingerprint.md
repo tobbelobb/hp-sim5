@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 c5c6c9b4c3d54dc48aef | 2026-12-30T17:51 | 1/1 | 0.63 | 0.56 | 1129 | 1136 | 7 | joint-validation | ok | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 877c4f7fb43e5237b5a9 | 2026-12-29T19:13 | 1/1 | 0.63 | 0.56 | 1129 | 1136 | 7 | joint-validation | ok | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 f5dd4f8f9db7a162ba1c | 2026-12-28T10:52 | 1/1 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 9282ba253df2a618092c | 2026-12-27T15:40 | 2/2 | 0.77 | 0.63 | 1398 | 1405 | 7 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
@@ -189,6 +190,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 e7d5045faae35c2d2940 | 2026-12-30T17:51 | 1/1 | 1.28 | 0.95 | 963 | 973 | 7 | joint-validation | ok | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 3981a87a0f1d124a747c | 2026-12-29T19:13 | 1/1 | 1.28 | 0.95 | 963 | 973 | 7 | joint-validation | ok | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 947f0a1b73783f00b44e | 2026-12-28T10:52 | 1/1 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 903dab868c94fea3d309 | 2026-12-27T15:40 | 2/2 | 1.25 | 1.10 | 964 | 973 | 7 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
@@ -370,6 +372,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 42cc87e26f1b48b2be61 | 2026-12-30T17:51 | 1/1 | 0.67 | 0.86 | 739 | 749 | 7 | joint-validation | ok | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 2bd244689b9a18e68dc7 | 2026-12-29T19:13 | 1/1 | 0.67 | 0.86 | 739 | 749 | 7 | joint-validation | ok | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 897b8520d795ee898fc5 | 2026-12-28T10:52 | 1/1 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 69a8078cfa70ddb3aa95 | 2026-12-27T15:40 | 2/2 | 0.54 | 0.88 | 811 | 822 | 8 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
@@ -551,6 +554,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 62bafa6504c051994103 | 2026-12-30T17:51 | 1/1 | 1.34 | 1.76 | 728 | 738 | 7 | joint-validation | ok | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 173575d70854d05feb0c | 2026-12-29T19:13 | 1/1 | 1.34 | 1.76 | 728 | 738 | 7 | joint-validation | ok | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 3b030696526f6b4ff269 | 2026-12-28T10:52 | 1/1 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 20c876a1dc431fe0fcd7 | 2026-12-27T15:40 | 2/2 | 1.31 | 0.69 | 728 | 739 | 7 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
@@ -732,6 +736,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 428c40305aec13758e52 | 2026-12-30T17:51 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.0490, prediction 0.0557, coordinate error 0.6120) | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 dad5d566aa36667ae5c3 | 2026-12-29T19:13 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.0490, prediction 0.0557, coordinate error 0.6120) | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 c4d5a0ef7779d93c3209 | 2026-12-28T10:52 | 1/1 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 5eb5ee211eb71ecc7681 | 2026-12-27T15:40 | 2/2 | 1.37 | 1.97 | 1729 | 1737 | 13 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
@@ -838,6 +843,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 290c5492893e4cde3c13 | 2026-12-30T17:51 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.5068, prediction 0.0465, coordinate error 0.7129) | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 a92a09e972cfbc4aa4d3 | 2026-12-29T19:13 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.5068, prediction 0.0465, coordinate error 0.7129) | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 0c31870d8d1468148e17 | 2026-12-28T10:52 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 067086bade | v2 4a753a7e23948fc4a65b | 2026-12-28T09:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #312 from tobbelobb/t3/quality-monitor-lag-and-resync |
@@ -945,6 +951,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 34d659c3f5 | v2 ef65cec68780428fc161 | 2026-12-30T17:51 | 1/1 | 0.83 | 1.41 | 1004 | 1009 | 7 | joint-validation | ok | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 80531275e9ea80fd9741 | 2026-12-29T19:13 | 1/1 | 0.83 | 1.41 | 1004 | 1009 | 7 | joint-validation | ok | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 062e71c3d3f9a26d14b3 | 2026-12-28T10:52 | 1/1 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 6a33693c9a | v2 8e9aeadb026c603d7915 | 2026-12-27T15:40 | 2/2 | 0.70 | 0.54 | 997 | 1003 | 7 | joint-validation | ok | Merge pull request #309 from tobbelobb/t3/collector-stop-and-gap-ranking |
