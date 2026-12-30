@@ -400891,6 +400891,13 @@
                   "value": 0.6300000000001091,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.6300000000001091,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -402368,6 +402375,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.5024937810560445,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.5024937810560445,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -403851,6 +403865,13 @@
                   "value": 0.6169278726074873,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.6169278726074873,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -405331,6 +405352,13 @@
                   "value": 0.3672873534441392,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.3672873534441392,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -406808,6 +406836,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.63,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.63,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -408317,6 +408352,13 @@
                   "value": 1.2799999999999727,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 1.2799999999999727,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -409801,6 +409843,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.8852683209061534,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.8852683209061534,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -411291,6 +411340,13 @@
                   "value": 0.7410128204019144,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.7410128204019144,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -412778,6 +412834,13 @@
                   "value": 0.3570714214271425,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.3570714214271425,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -414262,6 +414325,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 1.28,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 1.28,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -415792,6 +415862,13 @@
                   "value": 0.6700000000000728,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.6700000000000728,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -417297,6 +417374,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.5110772935672255,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.5110772935672255,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -418808,6 +418892,13 @@
                   "value": 0.38691084244306206,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.38691084244306206,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -420313,6 +420404,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.20024984394500786,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.20024984394500786,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -421824,6 +421922,13 @@
                   "value": 0.7204165461731151,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.7204165461731151,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -423329,6 +423434,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.14,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.14,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -424867,6 +424979,13 @@
                   "value": 1.3399999999999181,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 1.3399999999999181,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -426380,6 +426499,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.904433524367601,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.904433524367601,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -427899,6 +428025,13 @@
                   "value": 0.27,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.27,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -429412,6 +429545,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.8722958213817146,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.8722958213817146,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -430931,6 +431071,13 @@
                   "value": 0.43058100283221973,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.43058100283221973,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -432447,6 +432594,13 @@
                   "value": 1.34,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 1.34,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -433385,6 +433539,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -434300,6 +434462,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -435223,6 +435393,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -436142,6 +436320,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -437057,6 +437243,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -438018,6 +438212,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -438952,6 +439154,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
@@ -439894,6 +440104,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -440828,6 +441046,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
@@ -441770,6 +441996,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -442708,6 +442942,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -443204,6 +443446,13 @@
                   "value": 0.8299999999999272,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.8299999999999272,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -443678,6 +443927,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.83,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.83,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -444158,6 +444414,13 @@
                   "value": 0.07071067811865477,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.07071067811865477,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -444632,6 +444895,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 0.14,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 0.14,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -446295,6 +446565,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -447942,6 +448220,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -449577,6 +449863,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -451228,6 +451522,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -452247,6 +452549,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -453282,6 +453592,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -453822,6 +454140,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -481612,6 +481938,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -482546,6 +482880,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
@@ -483592,6 +483934,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -484619,6 +484969,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
@@ -486130,6 +486488,13 @@
                   "value": 18.94023333333333,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 18.94023333333333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -487614,6 +487979,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 16.2109,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 16.2109,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -489122,6 +489494,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 12.4786,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 12.4786,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -490641,6 +491020,13 @@
                   "value": 12.308233333333334,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 12.308233333333334,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -491556,6 +491942,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -492498,6 +492892,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -492972,6 +493374,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 16.811799999999998,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 16.811799999999998,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -494501,6 +494910,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 18.823666666566755,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 18.823666666566755,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -496040,6 +496456,13 @@
                   "value": 16.057866666607357,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 16.057866666607357,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -497546,6 +497969,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 12.311133333317377,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 12.311133333317377,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -499067,6 +499497,13 @@
                   "value": 12.132399999983445,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 12.132399999983445,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -500017,6 +500454,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -501023,6 +501468,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -501497,6 +501950,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 16.72569999994894,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 16.72569999994894,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -503048,6 +503508,13 @@
                   "value": 0.4578110876666661,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.32582646381666697,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -504577,6 +505044,13 @@
                   "value": 0.8918300298999999,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 1.0223282166999998,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -506097,6 +506571,13 @@
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
                   "value": 0.2629876021333331,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.23734722666666716,
                   "status": "ok",
                   "protocol": "hardware-v1"
                 }
@@ -507628,6 +508109,13 @@
                   "value": 0.8786689469166665,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.5865829195833333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -508543,6 +509031,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -509485,6 +509981,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -509960,6 +510464,13 @@
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
                   "value": 0.16271572404999973,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 0.14820865383333343,
                   "status": "ok",
                   "protocol": "hardware-v1"
                 }
@@ -511461,6 +511972,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -512945,6 +513463,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -514453,6 +514978,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -515972,6 +516504,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -516887,6 +517426,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -517829,6 +518376,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -518303,6 +518858,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -519915,6 +520477,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -521505,6 +522074,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -523085,6 +523661,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -524678,6 +525261,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -525641,6 +526231,14 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": null,
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.0490, prediction error 0.0557, coordinate error 0.6120.",
@@ -526631,6 +527229,14 @@
                   "status": "rejected",
                   "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
+                  "value": null,
+                  "status": "rejected",
+                  "note": "1 of 1 calibrations rejected. No parameters applied. Last rejected fit in mm, uncertainty 1.5068, prediction error 0.0465, coordinate error 0.7129.",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -527105,6 +527711,13 @@
                 {
                   "date": "2026-12-29T19:13:23+01:00",
                   "commit": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-30T17:51:37+01:00",
+                  "commit": "34d659c3f543df8bd4ecb8c1d2d94540a3bc155b",
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
