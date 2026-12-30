@@ -38,11 +38,15 @@ def turns_from_origin(table, length):
     return 2 * paid_out / (a + np.sqrt(a * a + 4 * b * paid_out))
 
 
-def home(core, table, late=lambda call: 1, nudge_at=None, at=(130., -90., 0.)):
+def home(core, table, late=lambda call: 1, nudge_at=None, at=(130., -90., 0.), *,
+         weight=WEIGHT_N, line_drag=None, **settings):
     """Rigid lines, so the motors turn with the nozzle. late() says how many ticks have passed at each call.
     At the call nudge_at, one motor turns a little more than the nozzle moved."""
-    assert start(core, table) == 0
+    assert start(core, table, weight=weight, **settings) == 0
     anchors, step = table[:, :3].astype(float), .001
+    rotors = table[:, 8].astype(float)
+    impact = None
+    lifted = False
     at, speed = np.array(at), np.zeros(3)
     first = turns_from_origin(table, np.linalg.norm(at - anchors, axis=1))
     for call in range(2000):
@@ -52,17 +56,37 @@ def home(core, table, late=lambda call: 1, nudge_at=None, at=(130., -90., 0.)):
         report = core.tick(turns, late(call))
         status, force, found = report.status, report.force_n, report.pos_mm
         if status != RUNNING:
-            return SimpleNamespace(status=status, off_mm=np.linalg.norm(found - at), found=found, calls=call + 1)
+            return SimpleNamespace(status=status, off_mm=np.linalg.norm(found - at), found=found, calls=call + 1,
+                                   touched=report.touched, impact_mm_s=impact)
         for _ in range(20 * late(call + 1)):
             directions = (at - anchors) / np.linalg.norm(at - anchors, axis=1)[:, None]
-            mass = WEIGHT_N / 9.81 * np.eye(3) + ROTOR_KG * directions.T @ directions
-            pull = -directions.T @ force - [0, 0, WEIGHT_N] - .004 * speed
+            mass = weight / 9.81 * np.eye(3) + (directions.T * rotors) @ directions
+            pull = -directions.T @ force - [0, 0, weight] - .004 * speed
+            if line_drag is not None:
+                # Viscous drag per winch in 1/s, opposing its line velocity in m/s.
+                pull -= directions.T @ (line_drag * rotors * (directions @ speed) * .001)
             speed = speed + np.linalg.solve(mass, pull) * 1000 * step
             at = at + speed * step
+            lifted |= at[2] > 50
             if at[2] < 0:
+                if lifted and impact is None:
+                    impact = -speed[2]  # First contact after lift, before the bed arrests motion.
                 at[2] = 0
                 speed[:] = 0
     raise AssertionError('Homing went on forever')
+
+
+@pytest.mark.parametrize('lower, upper', [(180., 10.), (120., 0.), (80., 200.)])
+def test_unequal_winch_drag_does_not_drive_the_nozzle_into_the_bed(core, lower, upper):
+    table = machine(5)
+    table[:4, :2] = [[1900, 0], [0, 1900], [-1900, 0], [0, -1900]]
+    table[:4, [4, 8, 9]] = [94, .22, 16]
+    table[4, [4, 8, 9]] = [47, .89, 10]
+    result = home(core, table, weight=.8, low=10., high=40., reach=230.,
+                  line_drag=np.array([lower] * 4 + [upper]))
+    assert result.status == DONE and result.touched
+    # The target is 50 mm/s. Allow for the 20 ms encoder sampling interval.
+    assert result.impact_mm_s is not None and 0 < result.impact_mm_s < 75
 
 
 @pytest.mark.parametrize('lines', range(4, 9))

@@ -82,6 +82,7 @@ struct hph_state {
 	uint16_t phase_ticks;
 	float dt;                             /* s since the last tick */
 	uint8_t laps, stuck;
+	float approach_gain;                  /* fraction of the last leg retained during landing */
 	float drag;                           /* learned: force per rotor mass and line speed, 1/s */
 	float limit;                          /* strongest pull so far allowed, N */
 	float start_turns[HPH_MAX_LINES], last_turns[HPH_MAX_LINES];
@@ -320,6 +321,7 @@ static bool hph_fit(struct hph_state *h, int iterations)
 #define HPH_TOO_FAR 6.0f                  /* no line should move this far, in units of cfg->reach */
 #define HPH_LANDING_Z 12.0f               /* the route ends this far above the origin, mm ... */
 #define HPH_LANDING_SPEED 50.0f           /* ... and from there it goes down gently, mm/s */
+#define HPH_FORCE_FLOOR 0.6f             /* minimum fraction of min_force after drag correction */
 #define HPH_NEAR_BED 4.0f                 /* a stop higher than this is only believed after a firm push, mm */
 #define HPH_DOUBT 6.0f                    /* the bed may show up this many times the expected error too high */
 #define HPH_NO_BED 20.0f                  /* going down this far below Z 0 means there is no bed, mm */
@@ -563,6 +565,23 @@ static enum hph_status hph_release(struct hph_state *h, const float rel[], const
 	return (enum hph_status)h->status;
 }
 
+/* Start fading the approach or adding drag compensation at half the available
+ * force margin. Use the full correction by the time the margin is exhausted. */
+static float hph_landing_fraction(float force, float margin)
+{
+	return hph_clamp(2.0f * force / margin - 1.0f, 0.0f, 1.0f);
+}
+
+/* At landing speed each line moves at its Z projection of that speed.
+ * Project the learned loss at each rotor back onto Z to get newtons. */
+static float hph_landing_drag(const struct hph_state *h, const float dir[][3])
+{
+	const struct hph_config *c = h->cfg;
+	float vertical = 0.0f;
+	for (int i = 0; i < c->n; ++i) { vertical += c->rotor_kg[i] * dir[i][2] * dir[i][2]; }
+	return hph_clamp(h->drag * vertical * HPH_LANDING_SPEED * 1.0e-3f, 0.0f, c->min_force);
+}
+
 static enum hph_status hph_step(struct hph_state *h, const float turns[])
 {
 	const struct hph_config *c = h->cfg;
@@ -587,6 +606,7 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 	/* Sample along the way, but not while the forces jump. A better fit moves the whole picture, so
 	 * the route is replanned from where the nozzle turned out to be. */
 	const bool last = h->waypoint == HPH_LAST;
+	const float margin = (1.0f - HPH_FORCE_FLOOR) * c->min_force;
 	float jump = 0.0f;
 	for (int i = 0; i < n; ++i) {
 		jump += fabsf(h->force[i] - h->last_force[i]);
@@ -612,6 +632,13 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		h->leg_done = 1.0f;
 		hph_reference(h, ref, ref_vel, ref_acc);
 		if (last) {
+			/* A large accumulated push is still chasing the moving waypoint.
+			 * Fade it and the endpoint acceleration together, independently of
+			 * the estimate of vertical drag. Keep subsequent feedback intact. */
+			if (!h->landing) {
+				h->approach_gain = 1.0f - hph_landing_fraction(hph_norm(h->push), margin);
+				for (int j = 0; j < 3; ++j) { h->push[j] *= h->approach_gain; }
+			}
 			h->landing = 1;
 			h->highest = HPH_NEAR_BED + HPH_DOUBT * hph_expected_error(h);
 		} else {
@@ -625,6 +652,9 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 		}
 	}
 	hph_reference(h, ref, ref_vel, ref_acc);
+	if (h->landing) {
+		for (int j = 0; j < 3; ++j) { ref_acc[j] *= h->approach_gain; }
+	}
 	/* Modest forces first. If the nozzle stays stuck, allow more, up to the configured limit. */
 	h->stuck = pace > 0.0f ? 0 : (uint8_t)(h->stuck + 1);
 	if (h->stuck > 20) { h->limit *= 1.3f; h->stuck = 0; }
@@ -664,12 +694,28 @@ static enum hph_status hph_step(struct hph_state *h, const float turns[])
 	if (speed2 > 50.0f * 50.0f) {
 		h->drag = hph_clamp(h->drag + kp * along / (rotors * 1.0e-3f * speed2) * (HPH_TICK_S / 0.1f), 0.0f, 2000.0f);
 	}
-	hph_distribute(c, (const float (*)[3])dir, wrench, c->hold_force, c->min_force, limit, h->force);
+	float lower = c->min_force;
+	if (h->landing) {
+		/* The shared drag estimate can be dominated by horizontal motion.
+		 * Only add pull once the normal descent effort exceeds the margin.
+		 * Limit it using this tick's velocity, without waiting for the sink
+		 * integrator to unwind. Apply it before allocating forces so the
+		 * other winches can help when one reaches its tension floor. */
+		const float drag = hph_landing_drag(h, (const float (*)[3])dir);
+		const float blend = hph_landing_fraction(drag, margin);
+		const float effort = hph_clamp((h->sink - margin) / (c->min_force - margin), 0.0f, 1.0f);
+		/* Allow two margins at rest, one at the target speed, none at twice it. */
+		const float cap = margin * hph_clamp(2.0f + h->vel[2] / HPH_LANDING_SPEED, 0.0f, 2.0f);
+		const float loss = hph_clamp(drag * blend, 0.0f, cap) * effort;
+		wrench[2] -= loss;
+		lower = hph_clamp(lower - loss, HPH_FORCE_FLOOR * c->min_force, c->min_force);
+	}
+	hph_distribute(c, (const float (*)[3])dir, wrench, c->hold_force, lower, limit, h->force);
 	/* The rest of the push goes into friction and the rotors. The lines themselves carry this: */
 	hph_distribute(c, (const float (*)[3])dir, carried, h->force, 0.0f, c->max_force, h->tension);
 	for (int i = 0; i < n; ++i) {
 		const float payout = pace * (dir[i][0] * ref_vel[0] + dir[i][1] * ref_vel[1] + dir[i][2] * ref_vel[2]);
-		h->force[i] = hph_clamp(h->force[i] - h->drag * c->rotor_kg[i] * payout * 1.0e-3f, 0.6f * c->min_force, limit);
+		h->force[i] = hph_clamp(h->force[i] - h->drag * c->rotor_kg[i] * payout * 1.0e-3f, HPH_FORCE_FLOOR * c->min_force, limit);
 	}
 
 	if (h->landing) {

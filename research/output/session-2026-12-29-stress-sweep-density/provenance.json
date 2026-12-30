@@ -1,0 +1,89 @@
+{
+  "investigation_id": "stress-sweep-density-2026-12-29",
+  "date": "2026-12-29",
+  "status": "exploratory",
+  "evidence_type": [
+    "simulation",
+    "replay"
+  ],
+  "source_revision": "eb7407d043c9afdb7af92ab24824cc3a64fc8114",
+  "runtime": {
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "node": "v22.23.5",
+    "platform": "Google Colab",
+    "cpus": 8,
+    "physics_engine": "rust-native",
+    "base_step_s": 0.002,
+    "physics_substeps": 1,
+    "physics_sha256": "31aede9713bc057eac1f8891c59b6802510a85accbdc05ecb5f28f58ace08774",
+    "rrf_revision": "7211c760bdc56117880fc67773dc53b09731dea9",
+    "rrf_sha256": "238bc2efaa0427c53c9d59050116e3a18cb501f4dfc717a3a1ac99caa15cdfab",
+    "print_physics_substeps": 16
+  },
+  "inputs": {
+    "base_bundle_revision": "138235efb0c43748a4db170ef76fda8321da2b5a",
+    "base_bundle_sha256": "511e6b4ebd900cbb5de83f9e341e6e72be71d1db62695237bd00b6df6b744431",
+    "patch": "overlay.tgz updates the earlier portable bundle to the merged runtime. No experimental source edits.",
+    "baseline": "session-2026-12-29-repeated-holds, mainfix finite and regression, cases 004 and 005",
+    "baseline_revision": "e0f75c54b098d7c86df340808cd3e3182a905e6a",
+    "seeds": {
+      "hangprinter_3_hyst_stickslip": 1,
+      "hangprinter_5_pulley_reduced_hyst_stickslip": 1
+    },
+    "cases": "Fixed stress scenarios, no blind draws. Each JSON plan names machine indices in benchmark_history.MACHINES and the extra arguments.",
+    "tracking": {
+      "finite": 1,
+      "perfect": "perfect"
+    },
+    "profiled_attempt_limit": 8,
+    "print": "Accepted perfect calibrations only. Calibrated 150 mm job with bed alignment, default limits. Separate HP5r controls at ten points after calibration."
+  },
+  "commands": [
+    "In a clean Colab VM stage the pinned base bundle as /content/hp_sim5_bundle.tar.gz and RRF binary as /content/rrf_simulator. Copy evidence scripts, plans and overlay to /content.",
+    "cd /content && python3 bootstrap.py && tar xzf overlay.tgz -C hp_sim5_work && printf %s eb7407d043c9afdb7af92ab24824cc3a64fc8114 > hp_sim5_work/.hp_sim5_git_revision && printf false > hp_sim5_work/.hp_sim5_git_dirty",
+    "cd /content/hp_sim5_work && for b in density paired extended extendedpair margin fold; do python3 -u /content/batch.py \"$b\" > \"/content/$b.log\" 2>&1; done",
+    "python3 -u /content/control.py > /content/control.log 2>&1",
+    "For offline verification, set OUT to the absolute path of the restored evidence directory and LAST to the earlier directory containing mainfix/{finite,regression}. Extract each trial archive inside its batch directory and create the matching .ok marker only after verifying its SHA-256 against its batch log.",
+    ".venv/bin/python -c \"import os; exec(open(os.environ['OUT']+'/audit.py').read())\" density paired extended extendedpair margin fold"
+  ],
+  "evidence_sha256": {
+    "bootstrap.py": "70e5d60300633c9bca617589a72efeddea6a6f6ff2e9b48b3e85f4e07f5f7b1b",
+    "batch.py": "470d6bbbd039dff38d380daa11b0e571f9e308f26daa03f8dbc07f1d6e6f620a",
+    "overlay.tgz": "3785f4937c2c9d9b543f28bc5cec19ed44cc803462923ab0b357e1be1b1eaa82",
+    "audit.py": "bca361c7d8d2c3d885c36025466f57d6bf2ce4bddc25894f0b58ab913f88e38d",
+    "runtime.json": "9cc8356bd6c097a60d390190414c91873f61387adb6095a82fb2520f5ace54db",
+    "verified.csv": "6bd1d71c058f57ea0d7f1933a8e8f39ccdff3c05adf2b4f52dabf93b65afa5be",
+    "control.py": "96625d9ad94e96a1c0e8ceee61c670cb85585c064746e291fed3ede11a492806",
+    "controls.json": "9059e691f45068296a8939e8132489c95fafce52d9bc493eb462929007f6a9fe",
+    "density.log": "254758c0c9ecf71e9430ec5f9004b67e89824f9ffb8792c53ee393251342a86a",
+    "density.json": "3c86b53d7ff988b747034e6704db8606929a6d11f1e42ce04ef087c7fe3025f5",
+    "density/p10.tgz": "07fd006f3d639510a3948fc251a85a9cf7965906fcd20cc6b6da71f38da78988",
+    "density/p5.tgz": "9aa6b54f3dd4b4d15576d958bb808981d14649b2946d3ddd8ab318513831b6b9",
+    "density/p6.tgz": "ced530045e71bc23079958d2b7cc73d986def38ec6b47cec8ff7b20efefb700f",
+    "density/p8.tgz": "e0deee525b5e8c6b9199a14eaab6e2fd191819ef0cd4eec42e76a77b65add100",
+    "paired.log": "eb4f5b643178f63f58518129b29937da25246efcf8111a85b315bec3a7735356",
+    "paired.json": "93ec31951a1af8ce446cebf9077ea188351698acb3780075b01ad0077ff5e056",
+    "paired/p10.tgz": "9e75ab4db60bb92e6450faa61692a2f14ba31f8ebc725a57ddf9047c22f65f0b",
+    "paired/p8.tgz": "68bf50c206b6e56c8fd591c699731e1163dae23d46797daaeecf31f2ec9bfa36",
+    "extended.log": "2d34df9fd6d89773a318b453809e30eedfd97e5d66b2dcfc187f6a14b3a0d56d",
+    "extended.json": "bac80a7dcfba3c796ec6752911cc3dc11a35d25afd4e84468d7ecb286f161723",
+    "extended/p12.tgz": "6b0a2b5375556bdf9962973a72f2184b07a4f4f445ac9e6e159bded2f1e0a0d7",
+    "extended/p14.tgz": "067b91f277feb08b7e27d4ace3f1b022fbff086ed8c60c83d5a3c33ff349b8be",
+    "extendedpair.log": "79ccb203d7b02c0f5b460e1c2d53cdf439f82e0cc2cbead7dbd7ba18987a2edd",
+    "extendedpair.json": "755d2cd494b3fa7a18b419350a63651631ef170aa81946959c61c08c975c3931",
+    "extendedpair/p12.tgz": "2c1be7d47e748e05f80a06817b2fe08f390e918ddb1cb7d7a242e177c1c3cb07",
+    "extendedpair/p14.tgz": "a3066d94e04b46c372af2f1b94b92dccf39caf56a46656e04f89c9014df4ad3c",
+    "margin.log": "ffb5b35ffe3c6ab7f44a3933bbe442eeada00a1ebdf324eecabfcf3942e4adca",
+    "margin.json": "439092be2a5840472351fa050a8ebb6bfaaee27b163fe01c023961a272bd8018",
+    "margin/p16.tgz": "f527eceff2965fa6780d4370246122e2f575baa0eb3d728a7adda5377430e72e",
+    "margin/p16perfect.tgz": "9fd46ade663131f0f2656240e2d688ed1f001ce1c5dfab19343640c046057801",
+    "fold.log": "33028e759420cc7f2476bb05f2794fc3c5e24f5ca958efce8beaaca7ff3ea735",
+    "fold.json": "6188d21af610ee32e92239d0eea6e03a04ac7aafef823d22291667efa9c393b3",
+    "fold/p12.tgz": "7c2df584c3a57e842189cacea7e3ebc6fdf4aa8bca2a729da67f6dd4df59d466",
+    "fold/p12perfect.tgz": "519bca9c620dd4e5d30e5cdf88df5620db68160be3cfcea4e6735529256e28a0",
+    "control.log": "1ba67b8103bb31f1ed7e21af15162ece984d49334c7d7e5823a2e93e292e9a35",
+    "control/p10.tgz": "4bb6c9ce7b72191550deb85464512681cca1068d2503d963f0f2a2060dbb9227"
+  }
+}
