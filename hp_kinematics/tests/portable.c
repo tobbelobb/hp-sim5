@@ -227,25 +227,24 @@ static void check_landing(void)
         c.hold_force[i] = i < 4 ? 16.0f : 10.0f;
     }
     hph_geometry(&c, origin, c.origin_length, dir);
-    /* A second case puts the top winch just inside its correction range
-     * alone. The projected drag on the four lower lines uses up the rest. */
-    const float drag[] = {29.0f, 89.0f, 157.0f};
-    for (int k = 0; k < 3; ++k) {
-        const bool worn = k != 0;
+    /* Hold the approach state constant on either side of the old switch
+     * at 4 N projected drag. Neither Z nor XY may jump there. */
+    const float drag[] = {29.0f, 66.0f, 87.8f, 87.9f, 157.0f};
+    float previous[HPH_MAX_LINES];
+    for (int k = 0; k < 5; ++k) {
         struct hph_state h;
         hph_start(&h, &c);
         h.moving = 1;
         h.waypoint = HPH_LAST;
         h.leg_done = h.leg_time = 1.0f;
-        h.from[1] = worn ? -c.reach : 0.0f;
+        h.from[1] = -c.reach;
         h.to[2] = HPH_LANDING_Z;
         h.pos[2] = 18.0f;
-        h.push[1] = worn ? -12.0f : 0.0f;
+        h.push[1] = -12.0f;
         h.drag = drag[k];
         hph_geometry(&c, h.pos, h.start_length, dir);
         do {
             assert(hph_tick(&h, turns, 1) == HPH_RUNNING);
-            assert(h.drag_limited == worn);
             assert(h.ticks < 10);
             assert(fabsf(h.force[1] - h.force[3]) < 0.01f);
             for (int i = 0; i < c.n; ++i) {
@@ -253,11 +252,27 @@ static void check_landing(void)
             }
         } while (!h.quiet);
         float down = 0;
-        for (int i = 0; i < c.n; ++i) { down += dir[i][2] * h.force[i]; }
+        for (int i = 0; i < c.n; ++i) {
+            down += dir[i][2] * h.force[i];
+            if (k == 3) { assert(fabsf(h.force[i] - previous[i]) < 0.05f); }
+            previous[i] = h.force[i];
+        }
         /* At 50 mm/s the projected mass is about 0.91 kg. Top tension
          * can fall only 4 N, so the low lines must take the rest. */
-        const float loss = worn ? 0.91f * 0.05f * drag[k] : 0.0f;
+        /* At 3 N projected loss the correction is halfway in. */
+        const float loss = k == 0 ? 0.0f : k == 1 ? 1.5f : 0.91f * 0.05f * drag[k];
         assert(fabsf(down - (10.3f + loss)) < 0.2f);
+        /* Same full sink and downward motion. Once overspeed is measured
+         * the shared drag estimate must have no influence on the forces. */
+        struct hph_state fast = h, clean = h;
+        clean.drag = 0;
+        fast.vel[2] = clean.vel[2] = -400.0f;
+        assert(hph_tick(&fast, turns, 1) == HPH_RUNNING);
+        assert(hph_tick(&clean, turns, 1) == HPH_RUNNING);
+        assert(fast.vel[2] < -2.0f * HPH_LANDING_SPEED && fast.sink > 0);
+        for (int i = 0; i < c.n; ++i) {
+            assert(fabsf(fast.force[i] - clean.force[i]) < 0.01f);
+        }
         assert(hph_tick(&h, turns, 1) == HPH_FAILED);
         assert(h.error == HPH_OBSTRUCTED && !h.touched);
     }
