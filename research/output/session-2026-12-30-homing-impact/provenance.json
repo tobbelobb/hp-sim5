@@ -1,0 +1,53 @@
+{
+  "investigation_id": "homing-impact-2026-12-30",
+  "date": "2026-12-30",
+  "status": "exploratory",
+  "evidence_type": [
+    "simulation",
+    "replay"
+  ],
+  "source_revision": "b60c867f938110870c720cfabc33220d30052ef9",
+  "runtime": {
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "node": "v22.23.5",
+    "platform": "Google Colab",
+    "cpus": 8,
+    "physics_engine": "rust-native",
+    "base_step_s": 0.002,
+    "physics_substeps": 1,
+    "physics_sha256": "31aede9713bc057eac1f8891c59b6802510a85accbdc05ecb5f28f58ace08774",
+    "rrf_revision": "ba43f9dd60b7855f1db45790d2a9dfe4b04fe3b0",
+    "rrf_sha256": "56ecfa52d77790cfdb528c45142964f8a6587e27ddd92e9b1db5a90948e6a9a5",
+    "print_physics_substeps": 16,
+    "klipper_pin": "e186617576673e85280f12eae7aa18bc47376ab8",
+    "original_rrf_revision": "7211c760bdc56117880fc67773dc53b09731dea9",
+    "original_rrf_sha256": "238bc2efaa0427c53c9d59050116e3a18cb501f4dfc717a3a1ac99caa15cdfab"
+  },
+  "inputs": {
+    "base_bundle_revision": "138235efb0c43748a4db170ef76fda8321da2b5a",
+    "base_bundle_sha256": "511e6b4ebd900cbb5de83f9e341e6e72be71d1db62695237bd00b6df6b744431",
+    "patch": "overlay.tgz restores the application. The RRF builds differ by homing header. base.h precedes #315, reviewed.h is bc137d6 and final.h matches the updated pins.",
+    "seeds": {
+      "hangprinter_3_hyst_stickslip": 1,
+      "hangprinter_5_pulley_reduced_hyst_stickslip": 1
+    },
+    "cases": "inputs.tgz contains the captured scenes, checkpoints, overrides and jobs from session-2026-12-29-repeated-holds and session-2026-12-29-stress-sweep-density. Cases hp5r10 through hp5r16 and hp3s and hp3s12 are stress cases. Four other machines are ordinary regression controls.",
+    "tracking": "Perfect closed-loop tracking for the saved checkpoints. Rigid-line grids use 1 ms motion integration and no servo model.",
+    "target": "Replay the existing ten 150 mm jobs and ten diagnostic homing plans. No new calibration or tolerance changes.",
+    "grids": "Cross all 14 lower-line drag coefficients with all 14 top-line coefficients in phase.c. Repeat with the separately specified holdout.c values."
+  },
+  "commands": [
+    "In Colab stage the base bundle and original RRF binary as /content/hp_sim5_bundle.tar.gz and /content/rrf_simulator, and copy the restored evidence files into /content.",
+    "cd /content && python3 bootstrap.py && tar xzf overlay.tgz -C hp_sim5_work && mkdir -p inputs && tar xzf inputs.tgz -C inputs",
+    "bash toy.sh base reviewed && bash phase.sh > validate.log && bash send.sh > prints.log",
+    "Optional diagnostic builds, each with a separate output directory. For v in a r cap, run bash build.sh \"$v\" followed by python3 -u home.py \"$v\".",
+    "For offline verification set OUT to this restored evidence directory and OLD to the restored evidence from session-2026-12-29-hp5-homing, with aggregate.tgz and extra.tgz extracted there. Run the following from the repository root.",
+    "(cd \"$OUT\" && mkdir -p inputs && tar xzf inputs.tgz -C inputs && tar xzf prints.tgz && tar xzf extra.tgz && tar xzf validate.tgz)",
+    "(cd \"$OUT\" && python3 analyze.py)",
+    ".venv/bin/python -c \"import os; exec(open(os.environ['OUT']+'/audit2.py').read())\"",
+    "cc -std=c99 -I hp_kinematics/include \"$OUT/probe.c\" -lm -o \"$OUT/probe\" && \"$OUT/probe\""
+  ],
+  "notes": "Base bundle and prior checkpoint sources follow the linked HP5 study. Runtime metadata for the simulator stack comes from that study. The grid outputs end in a landing flag captured at the first return to the bed. The probe is the local portable test with extra output for the force comparison."
+}
