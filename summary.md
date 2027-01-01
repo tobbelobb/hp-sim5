@@ -1000,6 +1000,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 34d659c3f5 | v2 290c5492893e4cde3c13 | 2026-12-30T17:51 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.5068, prediction 0.0465, coordinate error 0.7129) | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
+| 34d659c3f5 | v2 290c5492893e4cde3c13 | 2026-12-30T17:51 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.5068, prediction 0.0465, coordinate error 0.7129) | Merge pull request #315 from tobbelobb/t3/hp5-stress-homing |
 | eb7407d043 | v2 a92a09e972cfbc4aa4d3 | 2026-12-29T19:13 | 0/1 | – | – | – | – | – | joint-budget-exhausted | rejected (unapplied fit in mm, uncertainty 1.5068, prediction 0.0465, coordinate error 0.7129) | Merge pull request #313 from tobbelobb/t3/perfect-tracking-calibration-investiga |
 | 976891a69a | v2 0c31870d8d1468148e17 | 2026-12-28T10:52 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #311 from tobbelobb/t3/calibration-to-print |
 | 067086bade | v2 4a753a7e23948fc4a65b | 2026-12-28T09:15 | 0/1 | – | – | – | – | – |  | failed | Merge pull request #312 from tobbelobb/t3/quality-monitor-lag-and-resync |
